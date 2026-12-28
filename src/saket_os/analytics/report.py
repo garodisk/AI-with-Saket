@@ -132,6 +132,8 @@ class Report:
                 if edition_for(snapshot.read) != self.week:
                     continue
                 numbers = ", ".join(f"{k} {shown(v)}" for k, v in sorted(snapshot.numbers.items()))
+                if snapshot.unclear:
+                    numbers += f", {' and '.join(sorted(snapshot.unclear))} 0 or not reported"
                 lines.append(
                     f"{NAMES[track.where]}, {_labels(track)}, after "
                     f"{track.hours(snapshot.at):.0f} hours (counts as {AGES[age]}): {numbers}. "

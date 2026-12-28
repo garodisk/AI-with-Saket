@@ -829,12 +829,17 @@ def test_results_hold_the_numbers_buffer_has() -> None:
         "channelId": "c1",
         "sentAt": "2026-12-20T10:00:00Z",
         "externalLink": None,
-        "metrics": [{"type": "views", "value": 120}, {"type": "saves", "value": None}],
+        "metrics": [
+            {"type": "views", "value": 120},
+            {"type": "saves", "value": None},
+            {"type": "reach", "value": 0},
+        ],
         "metricsUpdatedAt": "2026-12-27T01:00:00Z",
     }
     client, _ = buffer(page([node, node | {"sentAt": None}]))
     [result] = client.results(datetime.fromisoformat("2026-12-01T00:00:00+00:00"))
     assert result.numbers == {"views": 120}
+    assert result.unclear == ("reach",)
     assert result.updated and result.updated.day == 27
 
 

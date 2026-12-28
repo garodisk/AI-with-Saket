@@ -22,6 +22,7 @@ class Snapshot(Record):
     at: datetime  # when these numbers were true
     read: datetime  # when we read them
     numbers: dict[str, float]
+    unclear: list[str] = Field(default_factory=list)  # 0, or not reported. Nobody knows which
 
 
 class Track(Record):
@@ -41,14 +42,20 @@ class Track(Record):
     def note(
         self, snapshot: Snapshot, settings: AnalyticsSettings, corrects: bool = False
     ) -> Age | None:
-        """Keeps the numbers if they are the closest yet to an age, or correct what is there."""
-        hours = self.hours(snapshot.at)
+        """Keeps the numbers if they are the closest yet to an age, or correct what is there.
+
+        Numbers with the one that posts are compared by win over numbers without it.
+        """
+        hours, main = self.hours(snapshot.at), settings.main_number[self.where]
+
+        def worse(seen: Snapshot, target: float) -> tuple[bool, float]:
+            return main not in seen.numbers, abs(self.hours(seen.at) - target)
+
         for age, window in settings.ages.items():
             if window.from_hours <= hours <= window.to_hours:
                 known = self.seen.get(age)
                 target = window.target_hours
-                closer = known and abs(hours - target) <= abs(self.hours(known.at) - target)
-                if corrects or not known or closer:
+                if corrects or not known or worse(snapshot, target) <= worse(known, target):
                     self.seen[age] = snapshot
                 return age
         return None
@@ -101,7 +108,12 @@ def collect(workspace: Workspace, settings: AnalyticsSettings) -> Results:
             results.tracks.append(track)
         track.about, track.url = about or track.about, found.url or track.url
         if found.numbers:
-            seen = Snapshot(at=found.updated or now, read=now, numbers=dict(found.numbers))
+            seen = Snapshot(
+                at=found.updated or now,
+                read=now,
+                numbers=dict(found.numbers),
+                unclear=sorted(found.unclear),
+            )
             track.note(seen, settings)
     results.collected = now
     save(workspace.store, FROM_BUFFER, results)

@@ -12,7 +12,7 @@ import pytest
 from saket_os.analytics import commands
 from saket_os.analytics.answers import Proposal
 from saket_os.analytics.experiments import load_experiments
-from saket_os.analytics.report import Report, compared
+from saket_os.analytics.report import Report, compared, main_number
 from saket_os.analytics.results import (
     FROM_BUFFER,
     Snapshot,
@@ -171,6 +171,29 @@ def test_the_age_is_counted_to_the_moment_buffer_read_the_numbers(world: World) 
     world.publisher.posts = [replace(stale, updated=world.now() - timedelta(hours=22))]
     assert run("collect") == 0
     assert tracks(world)["p"].seen == {}  # the numbers are from its eighth hour
+
+
+def test_a_zero_from_buffer_is_not_taken_for_a_result(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Buffer sends 0 both for "none" and for "the site didn't say"."""
+    day_old = result(world, "p", 23, views=500)
+    world.publisher.posts = [replace(day_old, numbers={"views": 500, "reactions": 9})]
+    assert run("collect") == 0
+    world.pass_time(hours=1)  # exactly a day old, but the site left the views out
+    unclear = replace(day_old, numbers={"reactions": 10}, unclear=("views", "comments"))
+    silent = replace(
+        result(world, "q", 24), numbers={"reactions": 3}, unclear=("views", "comments")
+    )
+    world.publisher.posts = [replace(unclear, updated=world.now()), silent]
+    assert run("collect") == 0
+    found = tracks(world)
+    assert found["p"].seen[Age.DAY].numbers["views"] == 500  # a real number isn't replaced
+    assert found["q"].seen[Age.DAY].unclear == ["comments", "views"]
+    assert main_number(found["q"], Age.DAY, SETTINGS) is None
+    capsys.readouterr()
+    assert run("report") == 0
+    assert "reactions 3, comments and views 0 or not reported" in capsys.readouterr().out
 
 
 def test_our_posts_keep_their_labels(world: World) -> None:

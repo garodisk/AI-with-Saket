@@ -67,6 +67,7 @@ class Result:
     published: datetime
     numbers: Mapping[str, float]
     updated: datetime | None
+    unclear: tuple[str, ...] = ()  # Buffer sends 0 for these, which also means "not reported"
 
 
 class Publisher(Protocol):
@@ -255,6 +256,14 @@ class Buffer:
             status=["sent"],
             startDate=since.isoformat(),
         )
+        numbers = {
+            post["id"]: {
+                metric["type"]: float(metric["value"])
+                for metric in post.get("metrics") or []
+                if metric.get("value") is not None
+            }
+            for post in posts
+        }
         return [
             Result(
                 id=post["id"],
@@ -262,12 +271,9 @@ class Buffer:
                 text=post["text"],
                 channel=post["channelId"],
                 published=datetime.fromisoformat(post["sentAt"]),
-                numbers={
-                    metric["type"]: float(metric["value"])
-                    for metric in post.get("metrics") or []
-                    if metric.get("value") is not None
-                },
+                numbers={name: value for name, value in numbers[post["id"]].items() if value},
                 updated=_moment(post.get("metricsUpdatedAt")),
+                unclear=tuple(n for n, value in numbers[post["id"]].items() if not value),
             )
             for post in posts
             if post.get("sentAt")
