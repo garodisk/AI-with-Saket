@@ -1,8 +1,10 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 import pytest
 
 from saket_os.editions import NEW_YORK, edition_for
+
+NINE = time(21)
 
 
 @pytest.mark.parametrize(
@@ -40,7 +42,7 @@ def test_edition_is_the_monday_of_the_new_york_week(moment: datetime, monday: da
 def test_scheduled_start_is_nine_in_the_evening_all_year(
     day: datetime, utc_start: datetime
 ) -> None:
-    assert edition_for(day).scheduled_start == utc_start
+    assert edition_for(day).scheduled_start(NINE) == utc_start
 
 
 def test_id_is_the_monday() -> None:

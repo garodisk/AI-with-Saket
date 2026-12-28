@@ -1,0 +1,7 @@
+# Speech to text, for voice memos and videos. It runs on the computer itself and costs nothing.
+# Larger models are slower and better, above all for Hindi: small, medium, large-v3-turbo.
+# Don't use base: it turned spoken Hindi into English in our test
+model = "large-v3-turbo"
+
+# Names and words to expect, so that they are spelled right. Public: don't list private names.
+words = ["AI with Saket", "Claude", "ChatGPT", "Gemini", "Codex", "Substack"]

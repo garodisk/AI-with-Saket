@@ -1,0 +1,57 @@
+# Backlog
+
+Bugs, requests, experiments and known limits that come out of real use. The phases are in `plan.md`, and what is proved is in `STATUS.md`.
+
+**To add something,** tell Claude Code or Codex in plain words, or add a line yourself. Give it the next number, a type, a date and what you saw or want. Say how you'll know it is done. Keep private details out: this file is public.
+
+**To work on something,** move it to "Now", follow the six stages in `AGENTS.md`, and move it to "Done" with the commit.
+
+Types: `bug`, `request`, `experiment`, `limit`.
+
+## Now
+
+Nothing yet.
+
+## Next
+
+| # | Type | Added | What | Done when |
+|---|---|---|---|---|
+| 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
+| 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
+
+## Known limits
+
+| # | Added | Limit |
+|---|---|---|
+| 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
+| 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
+| 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run, and publish from one Mac only |
+| 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
+| 11 | 2026-12-28 | The speech model often leaves out "um" without a trace, so some fillers stay in the video. Ask for a cut by the words around it |
+| 12 | 2026-12-28 | Video projects stay in `data/` on one Mac. Copy that folder to move them |
+| 13 | 2026-12-28 | Captions follow the times the speech model gives, which can be a tenth of a second off |
+| 14 | 2026-12-28 | A landscape recording is cropped to its middle. It doesn't follow the speaker |
+| 15 | 2026-12-28 | More than about a second without words is always shortened, also when something is being shown silently. `review.md` lists it, and `longest_pause` in `config/video.toml` changes it for every video |
+| 16 | 2026-12-28 | HEIC photos can't be shown in a video. Save them as JPEG |
+| 17 | 2026-12-28 | Buffer's guide and reference disagree: whether a new post must say `needsApproval` and `assets`, and whether posts are sorted by one rule or a list. We send the first two and don't sort. The first test draft settles it |
+| 18 | 2026-12-28 | A video over 100 MB can't be sent, because it goes to Buffer in one piece. That is about ten minutes at our quality |
+| 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
+| 20 | 2026-12-28 | A post made directly in Buffer has no audience, format or language, so it is counted but not compared. Make posts with `saket publish` to have labels |
+| 21 | 2026-12-28 | A piece published on Sunday evening isn't in that Sunday's count of pieces |
+| 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
+| 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
+| 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
+| 8 | 2026-12-28 | If GitHub stops a run at its time limit of 150 minutes, no failure alert is sent. The next run still continues from the saved steps |
+
+## Ideas
+
+- Muse or Seedance for B-roll, with the same approval and price rules as HeyGen.
+- Quiet background music from a folder of the owner's own licensed tracks.
+- Send an edit to a normal video editor, as an OpenTimelineIO or FCPXML file.
+- Look up a note's unsourced facts with web search, so they can be used with a source.
+- An independent spot check of ten claims a month, kept as a score.
+- Apify, only if a permitted source turns out to be unreachable without it.
+
+## Done
+
+Nothing yet.

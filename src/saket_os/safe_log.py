@@ -1,5 +1,7 @@
 """Log lines that anyone may read. GitHub shows this repo's logs to strangers."""
 
+import os
+import re
 import sys
 import traceback
 from datetime import date
@@ -11,13 +13,31 @@ from saket_os.errors import OwnerError
 
 PACKAGE = Path(__file__).parent
 
+
+class PublicId(str):
+    """A name the program made itself, such as linkedin-2. Anything like a sentence is refused."""
+
+    def __new__(cls, value: str) -> "PublicId":
+        if not re.fullmatch(r"[a-z0-9][a-z0-9./-]{0,60}", value):
+            raise ValueError("this isn't a name the program made")
+        return super().__new__(cls, value)
+
+
 # Free text is missing on purpose: it could be a source's words, a draft or a key.
-SafeValue = int | float | Decimal | date | Enum
+SafeValue = int | float | Decimal | date | Enum | PublicId
 
 
 class Event(StrEnum):
     EDITION = "edition"
     JOB = "job"
+    COLLECTION = "collection"
+    CREDENTIAL = "credential"
+    GOOGLE = "google"
+    DRAFT = "draft"
+    INBOX = "inbox"
+    VIDEO = "video"
+    PUBLISH = "publish"
+    ANALYTICS = "analytics"
 
 
 def log(event: Event, **fields: SafeValue) -> None:
@@ -39,3 +59,10 @@ def log_error(error: BaseException) -> None:
     ours = [frame for frame in frames if Path(frame.filename).is_relative_to(PACKAGE)]
     place = f" at {Path(ours[-1].filename).name}:{ours[-1].lineno}" if ours else ""
     print(f"error: {type(error).__name__}{place}. The message is hidden", file=sys.stderr)
+
+
+def show_private(text: str) -> None:
+    """Prints private text for the owner at their own computer, and nowhere else."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        raise OwnerError("This shows private text, so it doesn't run on GitHub")
+    print(text)

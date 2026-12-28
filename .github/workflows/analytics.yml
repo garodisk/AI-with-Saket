@@ -1,0 +1,50 @@
+name: Analytics
+
+# Anyone can read these logs. The program prints only counts, states and fixed names.
+#
+# The schedule does nothing until the repository variable ANALYTICS_SCHEDULE is "on".
+# docs/SETUP.md has the steps. A start by hand always works.
+on:
+  schedule:
+    # Every day, a little after report_time in config/analytics.toml. The run makes Sunday's
+    # report, or the one from a Sunday that was dropped. A test checks the order.
+    - cron: "17 17 * * *"
+      timezone: America/New_York
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. Drive has no locks of its own.
+concurrency:
+  group: analytics
+  cancel-in-progress: false
+
+jobs:
+  analytics:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.ANALYTICS_SCHEDULE == 'on')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Read results and report
+        env:
+          SAKET_CLAUDE_SUBSCRIPTION_TOKEN: ${{ secrets.SAKET_CLAUDE_SUBSCRIPTION_TOKEN }}
+          SAKET_CLAUDE_API_KEY: ${{ secrets.SAKET_CLAUDE_API_KEY }}
+          SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
+          SAKET_GEMINI_FREE_KEY: ${{ secrets.SAKET_GEMINI_FREE_KEY }}
+          SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_BUFFER_API_KEY: ${{ secrets.SAKET_BUFFER_API_KEY }}
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+        run: uv run --no-sync saket analytics run --mode production

@@ -1,8 +1,8 @@
 # Implementation plan
 
-How the product in `product.md` gets built, end to end. Phases 1 to 3 are detailed because they come next. Phases 4 to 8 say what each must deliver and are detailed when they start. `STATUS.md` records what has actually been done.
+How the product in `product.md` gets built, end to end. The phases below are the plan as approved: what each delivers, how it is proved and what could go wrong. For how things work now, read `spec.md` and `ARCHITECTURE.md`. For what is done, read `STATUS.md`.
 
-**Next goal:** the Monday 9 PM New York research run, live in the cloud, before any work on drafts, video or publishing.
+**Order of delivery, changed by the owner on 28 December 2026:** build all eight phases on `dev`, tested offline with made-up data. Then add credentials, check each service live one at a time, merge what works and switch on the cloud runs, starting with research. Until then, a criterion that needs a live service stays open, and `STATUS.md` says so.
 
 | Phase | What works at the end | Depends on | Goes live |
 |---|---|---|---|
@@ -20,67 +20,16 @@ Phase 6 needs only Phase 1, so it can move earlier if video becomes more urgent.
 ## How we work
 
 - **Branches:** `main` is what runs in the cloud, and `dev` is where work happens. Add another branch only for an experiment, a risky change or a large feature that would block `dev`.
-- **Each phase:** agree its open questions, update the spec, build, run the checks, review, merge. Phases 1 to 3 are planned here, so they need only the owner's go-ahead. Phases 4 to 8 get a short interview first.
+- **Each phase:** design it in the spec, build, test, review and commit. Questions that were to be asked at the start of Phases 4 to 8 are answered with a sensible default, which the phase notes below name. Each default is a setting or easy to change.
 - **Commits:** one per working milestone, on `dev`, with the checks passing.
 - **Merges:** the owner merges `dev` into `main` through a pull request, after CI and a read-only review. A phase can merge in parts.
 - **The owner decides:** merges, spending, publishing, new accounts and permissions. Everything else moves without waiting.
 
-## Architecture
+## Architecture and rules
 
-```
-collect  ->  evidence  ->  write  ->  check  ->  deliver  ->  alert
- (code)       (files)     (models)    (code)     (Drive)     (Gmail)
-```
-
-- One Python package and one command-line program, `saket`. The cloud runs the same commands as the Mac.
-- Code decides dates, duplicates, budgets, permissions, state and destinations. Models only read evidence and write text.
-- Steps pass files in a working folder, so a failed step can run again alone. In the cloud that folder disappears with the runner.
-- There is no server, database, queue, agent framework or MCP server. Adding one needs a problem that has actually happened.
-
-### Three kinds of run
-
-| Kind | Command | Uses | Can it cost or publish? |
-|---|---|---|---|
-| Offline test | `make quick`, `make check`, `saket … --mode offline` | Made-up data and the `fake` provider | No. It has no credentials |
-| Live dry run | `saket … --mode dry-run` | Real sources and models | Doesn't deliver, alert or publish. Can use plan limits, and paid credit only within a cap |
-| Production | `saket … --mode production` | Everything | Delivers. Cloud runs start only from `main` |
-
-`offline` is the default, so forgetting the option is always safe. A result is described by the kind of run that produced it: an offline test never counts as proof that a live service works.
-
-### Switching providers
-
-Each job names a provider in one tracked file, `config/providers.toml`:
-
-```toml
-[jobs.write]        # reports, newsletters, drafts
-provider = "claude"
-auth = "subscription"   # or "paid_key"
-
-[jobs.watch]        # public YouTube videos
-provider = "gemini"
-auth = "free_key"
-
-[jobs.search_x]
-provider = "grok"
-auth = "paid_key"
-max_usd_per_run = 0.75  # required for every paid_key
-```
-
-- Every provider sits behind one small interface: take a prompt, evidence and an output shape, and return checked data with its usage. The rest of the code never imports a provider.
-- `write` starts with two real providers, `claude` and `codex`, each run through its own command-line tool with either sign-in. A `fake` provider serves the tests.
-- Switching from an API key to a subscription, or from Claude to Codex, changes only `provider`, `auth`, the model name and the matching secret.
-- Claude Code uses an API key ahead of a subscription token when both are set. So each provider gets only the one credential its `auth` names, and a missing credential is an error, never a reason to try another.
-- `codex` with `subscription` works on a Mac only. OpenAI says not to use a ChatGPT login in public repos' workflows, so the program refuses it in GitHub Actions. In the cloud, Codex needs `auth = "paid_key"`.
-- A `paid_key` without a spending cap is refused. There is no automatic fallback of any kind.
-
-**Building and running are separate sign-ins.** Claude Code or Codex on the Mac, signed in however the owner likes, builds the project. The product reads only its own `SAKET_…` settings. It never uses the coding agent's login or its saved settings, so changing one can't affect or bill the other.
-
-### Security
-
-- **Public logs:** the program prints only counts, durations, statuses and public IDs. Model output and errors that contain source text go to the private manifest in Drive.
-- **Secrets:** cloud secrets live in a GitHub environment named `production`, which only `main` can use. Each step gets only the secrets it needs. CI gets none.
-- **Untrusted text:** the writing step has no shell, no Google credentials and no way to publish. It can search the web, and it can read only its working folder. Destinations are fixed in settings, so no source text can change them.
-- **Google access:** Phases 2 and 3 use only `drive.file`, which reaches files this app created, and `gmail.send`, with the recipient fixed in code. Broader access waits until Phase 5 shows it is needed.
+- How it is built, the kinds of run, providers and security: `ARCHITECTURE.md` and `spec.md`.
+- Switching providers, credentials and what the owner sets up: `SETUP.md`.
+- **Building and running are separate sign-ins.** Claude Code or Codex on the Mac, signed in however the owner likes, builds the project. The product reads only its own `SAKET_…` settings, so changing one can't affect or bill the other.
 
 ## Phase 1: Harness
 
@@ -93,7 +42,7 @@ max_usd_per_run = 0.75  # required for every paid_key
 - `lefthook.yml`: before each commit, format and lint staged files, scan them for secrets and refuse private files.
 - `.claude/`: a hook that blocks edits to `.env`, a hook that runs `make quick` when Claude finishes a turn that changed code, and a read-only `reviewer`.
 - `.github/workflows/ci.yml`: secret scan first, then `make check`, on every push.
-- `docs/spec.md`: a short index, plus the architecture and security rules above as built.
+- `docs/spec.md`: a short index, plus the architecture and security rules as built.
 - `.env.example`: names only.
 
 **Order of work**
@@ -139,7 +88,7 @@ max_usd_per_run = 0.75  # required for every paid_key
 - **A manifest:** edition ID, coverage, gaps, usage, cost, checksums and delivery state.
 - **Edition tracking, from the first live delivery:** the edition's ID, progress, file checksums and delivery receipt are saved in Drive. Every run reads them first, so a repeat finishes or stops instead of delivering twice. It holds across fresh cloud runners.
 - **Delivery:** one Drive folder per edition, then one Gmail alert with a link and no report content.
-- `.github/workflows/research.yml`: started by hand only.
+- `.github/workflows/research.yml`: started by hand only, until Phase 3 adds the schedule.
 
 **How writing works**
 
@@ -178,7 +127,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 **Risks**
 
 - *The edition doesn't fit the subscription's limits.* Measured in step 3, before anything is scheduled. Options are fewer sources, a smaller model for grouping, or API access.
-- *Subscription rules change.* Anthropic documents plan tokens for CI, but has discussed changing how this use is counted. Switching to `auth = "api"` is a settings change.
+- *Subscription rules change.* Anthropic documents plan tokens for CI, but has discussed changing how this use is counted. Switching to `auth = "paid_key"` is a settings change.
 - *Google sign-in stops working after a week.* A "personal mode" app should avoid the seven-day expiry. Criterion 2.13 proves it. Until then, a failed sign-in must show clearly in the run.
 - *Grok fetches more posts than asked.* The per-run limit may only be approximate. The real limit is the prepaid balance, with automatic top-up off.
 - *YouTube reading is a preview feature.* Treat its notes as a summary, not a transcript. Check quotations before using them.
@@ -221,7 +170,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Delivers:** a Substack newsletter of 600 to 900 words, a LinkedIn version, four LinkedIn posts and at least six X options, all from one edition. That covers a week of LinkedIn and X at the agreed rhythm. Each draft names its audience and format, so Phase 8 can compare them. A brand voice skill holds the tone and banned habits.
 - **Done when:** every fact in a draft traces to the edition; correcting a source marks the drafts that used it; no draft claims the owner tried or saw something they didn't supply; the owner publishes one real newsletter after light editing.
 - **Risks:** drafts that sound generic. Collect samples of the owner's writing first, and compare drafts with them.
-- **Decide at the start:** where drafts are edited, and which writing samples to use.
+- **Decided for now:** drafts are Markdown and text files. The owner edits them directly or asks for a change in plain words. Writing samples are an optional private file in storage, never in the repo.
 
 ## Phase 5: Content inbox
 
@@ -229,7 +178,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **First step:** share a file from the phone into Drive and prove that an unattended cloud run can find and open it, before building anything else.
 - **Done when:** a link, a typed note, a voice memo and a clip each reach the right place without a research edition; the same file is never handled twice; a half-uploaded file is left alone.
 - **Risks:** `drive.file` probably can't see files added from a phone, and the wider permission can read the whole Drive. Test the narrow options first.
-- **Decide at the start:** Drive permission, transcription tool, and how quickly items must be picked up.
+- **Decided for now:** the narrow Drive permission first, and reading all of Drive only if the phone test needs it. faster-whisper on the machine itself, so audio never leaves it. A look every two hours during the day.
 
 ## Phase 6: Video production
 
@@ -243,36 +192,21 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Built in three parts:** real recordings with captions and plain-word changes, then animated explanations and B-roll, then avatars.
 - **Done when:** one English and one Hinglish recording keep their meaning, names and numbers; Hindi captions use Latin letters; qualifying words such as "unless" survive the cut; originals are never changed; a plain-word change alters only what it names and keeps the earlier version; the project can be reopened and edited; an avatar request never spends without approval; real recordings work with every paid service off.
 - **Risks:** Hinglish transcription quality and speed on the Mac. Test two or three real clips before building anything around a tool.
-- **Decide at the start:** transcription tool, the tool for animation, and the HeyGen budget.
+- **Decided for now:** faster-whisper for speech, FFmpeg for cutting and Pillow for captions and cards, all on the Mac and free. HeyGen needs a price per minute and a limit in `config/video.toml`, and approval for each video. Muse and Seedance stay planned until HeyGen proves too limited.
 
 ## Phase 7: Publishing
 
 - **Delivers:** approval of an exact version for an exact destination, then a Buffer draft or scheduled post for Instagram, YouTube and X. LinkedIn and Substack get ready-to-paste copy. One switch pauses everything.
 - **Done when:** nothing unapproved can be sent; any change cancels its approval; a timeout or restart never posts twice; one approved test post reaches each platform.
 - **Risks:** a double post after a timeout. Check Buffer's queue before trying again. Platform rules on AI-made media may need a label.
-- **Decide at the start:** how approval is given from a phone, and whether Buffer's draft screen is enough.
+- **Decided for now:** approval is a command on the Mac, and pieces arrive in Buffer as drafts, which can be checked and published from a phone.
 
 ## Phase 8: Analytics
 
 - **Delivers:** results at about 24 hours and seven days, a private weekly report, and one proposed experiment every two weeks. The report compares audiences (general public, professionals, engineers) and formats, languages and presenters, and shows progress against the weekly rhythm.
 - **Done when:** the report compares posts of the same age on the same platform, shows sample sizes and missing data, and changes nothing about future content until the owner accepts it.
 - **Risks:** small samples read as facts. Buffer won't cover posts made by hand on LinkedIn or Substack, so those numbers are entered by hand or left out.
-- **Decide at the start:** which numbers matter, and the first experiment.
-
-## What the owner sets up
-
-Paste values into `.env` on the Mac or into GitHub's `production` environment. Never into a chat or a tracked file.
-
-| When | What |
-|---|---|
-| Phase 1 | GitHub sign-in for pushing, and a rule on `main` that requires CI to pass |
-| Phase 2, step 3 | A Claude credential: a token from `claude setup-token` on a personal plan, or authorized API access |
-| Phase 2, step 4 | A Google Cloud project with a personal-mode app, then one sign-in. Claude writes the steps when we get there |
-| Phase 2, step 5 | A Gemini API key, and a Grok API key with a small prepaid balance and automatic top-up off |
-| Phase 2, step 6 | Codex signed in on the Mac |
-| Phase 2, step 7 | The `production` environment on GitHub, limited to `main` |
-| Phase 6, last part | A HeyGen account and budget |
-| Phase 7 | Buffer connected to Instagram, YouTube and X |
+- **Decided for now:** views on Instagram and YouTube, impressions on X and LinkedIn, and opens on Substack, in `config/analytics.toml`. The first experiment is proposed once there are results.
 
 ## Left out on purpose
 

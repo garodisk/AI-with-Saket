@@ -1,5 +1,5 @@
-# Gitleaks' own rules, unchanged. These folders and files never reach Git, and `make check`
-# separately fails if one of them is ever tracked.
+# Only for scanning the files on disk, where local secrets are meant to live in these places.
+# Commits and history are scanned with gitleaks' own rules and no exceptions.
 [extend]
 useDefault = true
 

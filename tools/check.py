@@ -4,10 +4,12 @@ import argparse
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 TOOLS = Path(sys.executable).parent
+SCAN_FILES = ["--config", "tools/gitleaks_files.toml", "--no-banner", "--redact"]
 
 
 @dataclass(frozen=True)
@@ -26,9 +28,13 @@ CHECKS = [
     Check("lint", tool("ruff", "check", "."), quick=True),
     Check("types", tool("ty", "check"), quick=True),
     Check("fast tests", tool("pytest", "-m", "not slow"), quick=True),
-    Check("all tests and coverage", tool("pytest", "--cov"), quick=False),
+    Check(
+        "all tests and coverage",
+        tool("pytest", "--cov", "-n", "4", "--dist", "worksteal"),
+        quick=False,
+    ),
     Check("private files", [sys.executable, "tools/private_files.py"], quick=False),
-    Check("secrets in files", ["gitleaks", "dir", ".", "--no-banner", "--redact"], quick=False),
+    Check("secrets in files", ["gitleaks", "dir", ".", *SCAN_FILES], quick=False),
     Check("secrets in history", ["gitleaks", "git", ".", "--no-banner", "--redact"], quick=False),
 ]
 
@@ -42,12 +48,14 @@ def selected(quick: bool, only: str | None) -> list[Check]:
 
 
 def passes(check: Check) -> bool:
-    print(f"\n=== {check.name}", flush=True)
+    """Runs one check and prints its whole output at once, so that checks can overlap."""
     try:
-        return subprocess.run(check.command, check=False).returncode == 0
+        run = subprocess.run(check.command, capture_output=True, text=True, check=False)
+        output, passed = run.stdout + run.stderr, run.returncode == 0
     except FileNotFoundError:
-        print(f"{check.command[0]} is not installed")
-        return False
+        output, passed = f"{check.command[0]} is not installed\n", False
+    print(f"\n=== {check.name}\n{output}", end="", flush=True)
+    return passed
 
 
 def main() -> int:
@@ -57,7 +65,9 @@ def main() -> int:
     options = parser.parse_args()
 
     started = time.monotonic()
-    results = {check.name: passes(check) for check in selected(options.quick, options.only)}
+    checks = selected(options.quick, options.only)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = dict(zip([check.name for check in checks], pool.map(passes, checks), strict=True))
     print(f"\n=== Summary ({time.monotonic() - started:.1f}s)")
     for name, passed in results.items():
         print(f"{'PASS' if passed else 'FAIL'}  {name}")

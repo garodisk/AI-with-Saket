@@ -1,0 +1,388 @@
+# User guide
+
+How to use each workflow, with the actual commands. Set up first with [SETUP.md](SETUP.md). [STATUS.md](STATUS.md) says which parts have been proved with real services.
+
+## Three kinds of run
+
+Every workflow command takes `--mode`:
+
+| Mode | What happens |
+|---|---|
+| `--mode offline` (the default) | Made-up data. Free, no credentials. Use it to see what a command does |
+| `--mode dry-run` | Real sources and models. Results stay on this computer in `data/dry-run/` |
+| `--mode production` | The real thing. Results go to Google Drive, with one email |
+
+Forgetting `--mode` is always safe. Three kinds of command have no such choice: `saket setup` and `saket edition` only look, `saket google` always uses your real Google account, and `saket publish pause` and `resume` insist that you say the mode.
+
+## 1. Research
+
+### Make an edition
+
+```
+uv run saket research run --mode dry-run
+```
+
+You see one line of counts, such as:
+
+```
+edition outcome=delivered headlines=209 events=9 claims=48 claims_dropped=5 gaps=2 files=8 …
+```
+
+Open `data/dry-run/editions/<Monday's date>/`:
+
+| File | Use it for |
+|---|---|
+| `executive-summary.md` | Start here. Five minutes, with what is missing at the end |
+| `research.md` | The depth behind it, with doubts listed at the end |
+| `ideas.json` | 20 to 30 ideas, and a shortlist of five |
+| `newsletter.md` | The base for the newsletter |
+| `learning.md`, `experiments.md`, `trends.md` | What to study, try and watch |
+| `sources.jsonl` | The proof: every source, its claims and the exact words |
+| `manifest.json` | Counts, gaps, usage and cost |
+
+In the cloud, open **Actions**, **Research**, **Run workflow**. It works from the GitHub app on a phone too. The email links to the Drive folder.
+
+### Check a claim
+
+Each fact ends with a link and an ID such as `s-1a2b3c4d5e`. Find that ID in `sources.jsonl` to see the words the claim rests on. "Interpretation" marks a paragraph with no source.
+
+### Run it again
+
+| You want | Do this |
+|---|---|
+| To finish a run that stopped | The same command. Finished steps are read back, not paid for again |
+| To see if this week is done | The same command. It says `outcome=already_delivered` |
+| A second version of this week | Add `--new-revision` |
+
+You can edit any delivered file. A later run never overwrites your version.
+
+### Change what it reads
+
+Edit `config/sources.toml`. For a YouTube channel, open its page, view the page source and search for `channel_id`:
+
+```toml
+[[feeds]]
+name = "A channel you like"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC…"
+kind = "video"
+```
+
+Try it with `uv run saket research collect --mode dry-run`, which needs no credentials. Amounts are in `config/research.toml`, prompts in `config/prompts/`, and the voice in `config/voice.md`.
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `outcome=no_evidence` | Nothing could be supported, so there is no edition. Check the gaps in `manifest.json` |
+| `kept_edits=1` | A file you changed was left as it is |
+| Many `claims_dropped` | The model quoted loosely. A few are normal. If most are dropped, try another model |
+| A gap for a feed that "no longer listed the start of the period" | It publishes a lot. Daily collection covers it |
+
+## 2. Newsletters and posts
+
+You need a finished edition. Leave out `--mode production` to practise on made-up data.
+
+### Write the week's drafts
+
+```
+uv run saket drafts create --mode production
+```
+```
+draft edition=2026-12-28 newsletters=2 linkedin_posts=4 x_posts=6 wanted=12 paragraphs_dropped=0
+```
+
+Once the [schedule is on](SETUP.md#turn-on-the-cloud), this happens by itself in the cloud after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. It also lists every paragraph that names no source, because the program can't check those. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
+
+### Turn an idea into a video script
+
+Look in `ideas.json`, count to the idea you like, and say its number and language:
+
+```
+uv run saket drafts script 3 --language hinglish --mode production
+```
+
+You get seven first lines, two of them recommended, what to show, what to say and one question.
+
+### Change a draft
+
+| You want | Do this |
+|---|---|
+| To edit it yourself | Change the file. Your text is what gets published |
+| To ask for a change | `uv run saket drafts revise linkedin-2 "Shorter, and start with the price" --mode production`. The old version stays |
+| To say you tried something | Put it in the request: `… revise x-1 "Say that I tried it on Monday and it missed two invoices"`. Otherwise the system refuses to claim it |
+| To read it in the terminal | `uv run saket drafts show linkedin-2 --mode production` |
+
+`[Your take: …]` marks a place for a personal line. Fill it in or delete it.
+
+### Correct a fact
+
+Find the claim's ID in `sources.jsonl`:
+
+```
+uv run saket drafts correct c-1a2b3c4d5e --text "The free plan ends in March" --mode production
+```
+
+The list that follows shows which drafts are now `outdated`. Revise each one, for example with "Use the corrected claim". Use `--withdraw` instead of `--text` if the claim is simply wrong.
+
+### Make it sound like you
+
+Put a few pieces of your own writing in one text file outside this folder, then save them privately:
+
+```
+uv run saket drafts samples ~/Documents/my-writing.md --mode production
+```
+
+General rules belong in `config/voice.md`, which is public.
+
+## 3. Inbox
+
+Send something from your phone, and find drafts for it a little later.
+
+### Send something
+
+Share it to your inbox folder in the Google Drive app:
+
+| You have | Send |
+|---|---|
+| A link worth a post | A text file or a Google Doc with only the link |
+| A thought | A text file or a Google Doc. Add links for any facts |
+| A voice memo | The recording. English, Hindi or a mix |
+| A clip | The video. It waits for [video](#4-video) |
+
+To practise without Google, put files into `data/inbox/` and use `--mode dry-run`. On a Mac, voice memos need the [speech model](#4-video).
+
+### Handle it
+
+Once the [schedule is on](SETUP.md#turn-on-the-cloud), this happens in the cloud every two hours during the day. To do it now, open **Actions**, **Inbox**, **Run workflow**, or on your Mac:
+
+```
+uv run saket inbox run --mode production
+```
+```
+inbox drafted=2 waiting_for_video=1 nothing_to_use=0 unsupported=0 failed=0
+```
+
+### Read the result
+
+`uv run saket inbox list --mode production` gives each item's name, such as `inbox-2026-12-28-04490750`. In Drive:
+
+- `inbox/<name>/summary.md` has what you think, what the links say, and facts to check first because nothing supports them.
+- `drafts/<name>/` has a LinkedIn post, two X posts and a script. Change how many in `config/inbox.toml`.
+
+Everything in [section 2](#2-newsletters-and-posts) works on them. Add `--edition <name>`:
+
+```
+uv run saket drafts revise x-1 "Say it as a question" --edition inbox-2026-12-28-04490750 --mode production
+```
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `nothing_to_use=1` | Your note had only facts without a source. `uv run saket inbox show <name> --mode production` says which |
+| `failed=1` | It is tried again, three times in all. An outage or a used-up plan doesn't count as a try. `show` gives the reason. After fixing it, `uv run saket inbox retry <name> --mode production` |
+| Nothing happens | The file is less than five minutes old, or the program can't see it. `uv run saket inbox look --mode production` counts what it sees |
+
+## 4. Video
+
+Runs on your Mac. Once, for speech to text: `uv sync --extra transcribe`. The first recording downloads a speech model of about 1.6 GB.
+
+Videos always stay on your Mac, and each mode keeps its own in `data/<mode>/video/`:
+
+- **To publish it, use `--mode production` from the start.** That needs Google, because scripts and inbox clips come from Drive. Publishing can't see a project made with another mode.
+- **To try your own recording first,** use `--mode dry-run`, as below. It needs no Google.
+- **Without `--mode`,** only a made-up recording works: `uv run saket video new --name wrong-plan`.
+
+### Make a first cut
+
+```
+uv run saket video new ~/Movies/talk.mov --name wrong-plan --mode dry-run
+```
+```
+video project=wrong-plan version=1 seconds=38.4 cuts=6 pictures=2
+/…/data/dry-run/video/wrong-plan/v1
+```
+
+In that folder, look at `review.md` first: it lists every word that was cut, longer silences that went, and words to check. A sentence that the speech model missed shows up there as a silence. Then watch `captioned.mp4`.
+
+- A clip you sent from your phone: use its inbox name instead of a file, with `--mode production`.
+- No model at all: add `--plain`. You get fillers, repeats and pauses cut, and English captions.
+
+### Ask for changes
+
+```
+uv run saket video revise wrong-plan "keep 'usually', and cut the last sentence" --mode dry-run
+```
+```
+- kept "usually"
+- cut "Okay that's it."
+```
+
+More that you can ask for:
+
+| You want | Say |
+|---|---|
+| A caption fixed | "Write Codex instead of codecs" |
+| A card | "Show a card from 0:10 to 0:15 with three points: price, privacy, export" |
+| A cover title | "Cover title: Pay later" |
+| No captions | "Turn captions off" |
+
+Each request makes a new version, and the old ones stay. `--from 2` starts from version 2 again. A spelling that is always wrong belongs in `[captions.spelling]` in `config/video.toml`.
+
+### Show your own pictures
+
+```
+uv run saket video add wrong-plan ~/Movies/demo.mov --mode dry-run
+uv run saket video revise wrong-plan "replace the picture at 0:12 with demo" --mode dry-run
+```
+
+### Use an AI avatar
+
+This costs money each time, and needs [HeyGen](SETUP.md#heygen).
+
+1. `uv run saket video avatar --choices --mode production` lists avatars and voices. Put your choice and HeyGen's price per minute in `config/video.toml`.
+2. Make a script, as in [section 2](#turn-an-idea-into-a-video-script), and edit it until you approve it.
+3. `uv run saket video avatar script-3 --mode production` shows the words and the estimate, and orders nothing.
+4. The same command with `--approve-usd 2` orders that one video. If it stops halfway, run it again: it never orders twice.
+
+The result is a normal project that you can revise.
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `Speech to text isn't installed` | Run `uv sync --extra transcribe` |
+| `Nothing was changed`, with a reason | The request would cut a word that changes the meaning, or names something that isn't there. To cut such a word on purpose, quote it: `cut 'usually'` |
+| `FFmpeg couldn't finish` | `ffmpeg-error.txt` in the project's folder has the reason |
+| `… isn't where it was` | A recording moved. `video add` it again from its new place |
+| Wrong words in captions | Try a larger model in `config/speech.toml`, or correct them with a request |
+
+## 5. Publishing
+
+Nothing is sent until you approve that exact version. Runs on your Mac. Set up [Buffer](SETUP.md#buffer) first.
+
+These examples leave out `--mode production`, so they are safe to try. Add it to each one for the real thing. To try them, first make something to publish:
+
+```
+uv run saket research run
+uv run saket drafts create
+uv run saket video new --name wrong-plan
+```
+
+One publish command runs at a time. While a video is being sent, the others say so and change nothing. Only `pause` works at any moment.
+
+### Send a post or a video
+
+1. Prepare it:
+
+   ```
+   uv run saket publish prepare x-2 --channel x --at "2026-12-30 18:00"
+   ```
+   ```
+   Post:       x-2026-12-28-x-2
+   Channel:    x (twitter, Your account)
+   How:        draft, public
+   Time:       Wednesday 30 December 2026, 18:00 New York
+   …
+   Code:       550e5fc5
+   ```
+
+   For a video, give the project's name: `prepare wrong-plan --channel youtube`. A model suggests the text from what is said in it, or give your own with `--text` and `--title`. Without `--at`, it takes the next free place in Buffer's queue.
+
+2. Read all of it. To alter something: `uv run saket publish change x-2026-12-28-x-2 --text "…"`.
+3. Approve it. This shows it once more and asks you to type yes:
+
+   ```
+   uv run saket publish approve x-2026-12-28-x-2
+   ```
+
+4. Send everything that is approved: `uv run saket publish send`.
+5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel.
+6. Later, `uv run saket publish check` finds out whether it was published, and prints its address.
+
+### Post by hand
+
+For LinkedIn and Substack:
+
+```
+uv run saket publish prepare linkedin-2 --channel linkedin
+uv run saket publish copy linkedin-2026-12-28-linkedin-2
+uv run saket publish done linkedin-2026-12-28-linkedin-2 --url https://www.linkedin.com/posts/…
+```
+
+A newsletter is copied as a small web page. Open it, select all and paste, and its links and headings stay. `done` lets analytics count it.
+
+### Stop everything
+
+```
+uv run saket publish pause --mode production
+```
+
+It stops all sending, also of a video that is being uploaded right now, until you run `uv run saket publish resume --mode production`. What Buffer already has must be stopped in Buffer.
+
+### If something is odd
+
+| You see | Do this |
+|---|---|
+| `It still has a place to fill in` | Edit the draft's file, or revise it, until no `[Your take: …]` is left. Then prepare it again |
+| `Something changed since it was approved` | `publish show`, then approve again |
+| `state=uncertain` | Buffer's answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer yourself. If it is there, publish it there and run `publish done <post> --url …`. Only if it isn't: `publish retry <post>`, then approve and send |
+| `state=refused` | `publish show` has Buffer's reason. If Buffer kept the post as failed, delete it there before you approve it again here |
+| `It would go to another account now` | A different account is connected in Buffer. `publish show`, then approve again if it is the right one |
+| `already went to that channel` | On purpose? Add `--again` |
+| `must be connected again` | Sign in to that channel again in Buffer |
+
+## 6. Results and experiments
+
+Every day the cloud reads the numbers of your recent posts. On Sunday evening it writes a report and sends you one email. This needs the [schedule](SETUP.md#turn-on-the-cloud). To start it yourself, open **Actions**, **Analytics**, **Run workflow**. Before the cloud is set up, run it on your Mac, but never both: they write the same files.
+
+```
+uv run saket analytics run --mode production
+```
+```
+analytics posts=14 measured=11
+analytics week=2026-12-21 measured=11 proposal_failed=False
+analytics failed=0
+```
+
+The report is in Drive, in `analytics/2026-12-21/report.md`. To see the current week at any time: `uv run saket analytics report --mode production`.
+
+### Enter numbers for LinkedIn and Substack
+
+First tell the program where you posted it: [Post by hand](#post-by-hand). Then, about a day later and again about a week later:
+
+```
+uv run saket analytics add linkedin-2026-12-28-linkedin-2 impressions=900 reactions=12 --mode production
+```
+
+A second entry for the same age replaces the first, so you can correct a mistake. The Sunday report lists the exact command for each post that needs numbers in the coming week, and the days on which they count.
+
+### Decide on an experiment
+
+Every two weeks the report proposes one thing to try, with its reason.
+
+- `uv run saket analytics accept e-2026-12-27 --mode production`: the next editions' ideas follow it.
+- `uv run saket analytics stop e-2026-12-27 --mode production`: decline it, or end it later.
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `Too few to compare` | Fewer posts than `fewest_posts` in `config/analytics.toml`. Treat any difference as luck |
+| `Numbers count at about 24 hours and about seven days` | The post is between the two ages. Enter the numbers when it is a week old |
+| `the daily reading isn't working` | Buffer couldn't be read that day, so newer posts and numbers are missing. If it goes on, start it by hand and read the error. Often the Buffer key was changed |
+| An email that an edition hasn't arrived | GitHub dropped the Monday run. Open **Actions**, **Research**, **Run workflow** |
+
+## Give feedback in plain words
+
+Open the project in Claude Code or Codex and say what you want. Both read `AGENTS.md`, which tells them how to handle it.
+
+| You say | What happens |
+|---|---|
+| "Add the Mistral blog to research" | It changes `config/sources.toml`, tests the feed, and shows you the change |
+| "The newsletter is too formal" | It asks whether that is for this issue or from now on. From now on means a change to `config/voice.md` |
+| "Spend at most 50 cents a run on X" | It changes `config/providers.toml` |
+| "The summary missed the biggest story" | A line in `BACKLOG.md` with what you saw, then a fix with a test |
+| "I'd like alerts on WhatsApp" | A request in `BACKLOG.md`, and a plan before any building |
+
+A change to settings is a normal change to the project: it is checked, committed to `dev` and reaches the cloud when you merge it to `main`. Spending, publishing and new permissions always wait for your yes.

@@ -1,0 +1,31 @@
+# How much research reads and writes. Schedules are explained in docs/SETUP.md.
+
+[schedule]
+# The weekly run, in New York time. The same time is in .github/workflows/research.yml,
+# because GitHub reads schedules only from there. A test checks that they match.
+monday_start = "21:00"
+# How far back the first edition looks, and the most any edition looks.
+first_edition_days = 7
+longest_window_days = 14
+
+[use]
+# Turn a source of evidence off without removing its settings.
+web_search = true
+videos = true
+x = true
+
+[limits]
+candidates = 300        # headlines shown to the model that picks the week's events
+events = 12             # events that are read in depth
+sources_per_event = 4
+characters_per_source = 12000
+videos = 4              # videos watched, each up to about an hour
+x_posts = 25
+
+[writing]
+report_words = [1500, 8000]
+summary_words_max = 1200    # about five minutes
+developments_max = 5
+newsletter_words = [600, 900]
+ideas = [20, 30]
+idea_shortlist = 5

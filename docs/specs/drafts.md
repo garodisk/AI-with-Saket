@@ -1,0 +1,32 @@
+# Newsletters and posts
+
+Drafts written from one edition's checked claims, or from one inbox item. Nothing here publishes.
+
+## What is made
+
+`saket drafts create` makes, from the newest edition: a Substack newsletter, a LinkedIn newsletter, LinkedIn posts and X posts. Counts and lengths are in `config/drafts.toml`. `saket drafts script 3` turns idea 3 of the edition into a video script with seven hooks, two of them recommended.
+
+- Each draft names its audience, format and language, so that results can be compared later.
+- A draft is a Markdown or text file, ready to paste. `overview.md` lists them all with their sources. `drafts.json` is the program's own record.
+- X posts have no link in the text. LinkedIn posts list their sources at the end. The newsletters link each fact.
+
+## Rules
+
+- Every citation names a claim that exists, and every figure is in a cited claim, as in [research.md](research.md). Code can't tell whether a sentence without a citation states a fact, so `overview.md` lists every such paragraph for the owner to read.
+- A draft never says that the owner tried, saw, built or was told something, unless the owner's own notes come with the request. Code looks for such phrases everywhere in a draft, from a list in `config/drafts.toml`. If the second try still has one, the paragraph is removed, or the phrase is if it is in a title, hook or question. It compares verbs, so "I tried it" in a note allows "I tried" in the draft, whatever it was about. A phrase that isn't on the list can get through, so the owner reads every draft.
+- The voice comes from `config/voice.md`. If the private file `voice/samples.md` exists in storage, the model also sees it as an example of the owner's writing.
+
+## Versions and changes
+
+- `saket drafts revise linkedin-2 "make it shorter"` writes version 2 next to version 1. Earlier versions stay.
+- The owner can edit any draft file directly. That text is what gets published.
+- Running `create` again adds only what is missing.
+- `saket drafts correct c-1a2b3c4d5e --text "…"` corrects a claim, and `--withdraw` removes it. Every draft that used it is then shown as `outdated` until it is revised. A withdrawn claim can't be cited again.
+
+## In the cloud
+
+The research workflow makes the drafts right after the edition, if `after_research` is true in `config/drafts.toml`.
+
+## Privacy
+
+`saket drafts show` prints private text, so it refuses to run on GitHub.

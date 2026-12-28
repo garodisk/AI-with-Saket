@@ -1,0 +1,132 @@
+"""Everything a command may touch, chosen once by the kind of run."""
+
+import os
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from saket_os.alerts import Alerts, NoAlerts
+from saket_os.credentials import Setting, local_environment, need
+from saket_os.google import drive_store, gmail_alerts, google_access
+from saket_os.http import Http
+from saket_os.inbox.folder import DriveInbox, Inbox, LocalInbox, MadeUpInbox
+from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
+from saket_os.made_up.models import FakeProvider
+from saket_os.made_up.pages import MadeUpWeb
+from saket_os.made_up.publisher import MadeUpPublisher
+from saket_os.providers import Budget, Metered, Provider, Usage, live_provider
+from saket_os.publishing.buffer import Buffer, Publisher
+from saket_os.settings import Job, RunMode, load_provider_settings
+from saket_os.speech import Speech, local_speech
+from saket_os.store import LocalStore, Store
+from saket_os.video.avatar import Avatars, HeyGen
+from saket_os.web import Web, public_web
+
+DATA = Path("data")
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass
+class Workspace:
+    mode: RunMode
+    store: Store
+    web: Web
+    alerts: Alerts
+    make_provider: Callable[[Job], Provider]
+    open_inbox: Callable[[], Inbox]
+    speech: Callable[[], Speech]
+    avatars: Callable[[], Avatars]
+    publisher: Callable[[], Publisher]
+    local: LocalStore  # for videos, which stay on this computer in every kind of run
+    paid: LocalStore  # orders that cost money, so that no kind of run buys one twice
+    now: Callable[[], datetime] = utc_now
+    _providers: dict[Job, Provider] = field(default_factory=dict)
+
+    def provider(self, job: Job) -> Provider:
+        """One provider for the whole run, so that its spending cap covers the whole run."""
+        if job not in self._providers:
+            self._providers[job] = self.make_provider(job)
+        return self._providers[job]
+
+    def usage(self) -> dict[Job, Usage]:
+        return {
+            job: provider.usage
+            for job, provider in self._providers.items()
+            if isinstance(provider, Metered)
+        }
+
+
+def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Workspace:
+    if mode is RunMode.OFFLINE:
+        return offline_workspace(LocalStore(DATA / mode))
+    environment = local_environment(process)
+    settings = load_provider_settings()
+
+    def make(job: Job) -> Provider:
+        return live_provider(job, settings, environment)
+
+    if mode is RunMode.DRY_RUN:
+        return Workspace(
+            mode,
+            LocalStore(DATA / mode),
+            public_web(),
+            NoAlerts(),
+            make,
+            lambda: LocalInbox(DATA / "inbox"),
+            local_speech,
+            lambda: heygen(environment),
+            lambda: buffer(environment),
+            LocalStore(DATA / mode),
+            LocalStore(DATA),
+        )
+    return Workspace(
+        mode,
+        drive_store(environment),
+        public_web(),
+        gmail_alerts(environment),
+        make,
+        lambda: drive_inbox(environment),
+        local_speech,
+        lambda: heygen(environment),
+        lambda: buffer(environment),
+        LocalStore(DATA / mode),
+        LocalStore(DATA),
+    )
+
+
+def heygen(environment: Mapping[str, str]) -> HeyGen:
+    return HeyGen(need(Setting.HEYGEN_API_KEY, environment, "AI avatars need it"))
+
+
+def buffer(environment: Mapping[str, str]) -> Buffer:
+    return Buffer(need(Setting.BUFFER_API_KEY, environment, "Publishing and its results need it"))
+
+
+def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
+    folder = need(Setting.DRIVE_INBOX_FOLDER, environment, "It is the folder your phone shares to")
+    return DriveInbox(google_access(environment), Http("Google Drive"), folder)
+
+
+def offline_workspace(
+    store: Store, now: Callable[[], datetime] = utc_now, local: LocalStore | None = None
+) -> Workspace:
+    """Made-up pages and answers. No credential is read and nothing leaves the computer."""
+    local = local or LocalStore(DATA / RunMode.OFFLINE)
+    return Workspace(
+        RunMode.OFFLINE,
+        store,
+        MadeUpWeb(now),
+        NoAlerts(),
+        lambda _job: Metered(FakeProvider(), Budget(None)),
+        lambda: MadeUpInbox(now),
+        MadeUpSpeech,
+        MadeUpAvatars,
+        lambda: MadeUpPublisher(now),
+        local,
+        local,
+        now,
+    )

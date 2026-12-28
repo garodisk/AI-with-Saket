@@ -3,3 +3,15 @@ class OwnerError(Exception):
 
     The message must never include text from a source, a model or a credential.
     """
+
+
+class ServiceError(OwnerError):
+    """An outside service refused a request or couldn't be reached."""
+
+    def __init__(self, service: str, problem: str, status: int | None = None) -> None:
+        super().__init__(f"{service} {problem}" + (f" (HTTP {status})" if status else ""))
+        self.status = status
+
+
+class UncertainError(ServiceError):
+    """The request may or may not have been carried out, so it must not simply be sent again."""

@@ -1,0 +1,63 @@
+# How `saket video` cuts, captions and draws. Prompts are in config/prompts/video_*.md.
+
+[frame]
+width = 1080
+height = 1920
+fps = 30
+
+[cut]
+longest_pause = 0.7        # seconds. A longer silence is shortened
+pause_left = 0.35          # to this
+cut_asides = true          # let a model suggest cutting whole sentences such as "let me start again"
+most_cut_share = 0.35      # never cut more than this share of the words automatically
+fillers = ["um", "umm", "uh", "uhh", "uhm", "erm", "hmm", "mmm", "अम्म", "उम्म"]
+# Words that change the meaning. An automatic cut never removes them, nor any figure.
+protected = [
+  "not", "no", "never", "unless", "except", "only", "usually", "sometimes", "often", "maybe",
+  "might", "may", "could", "probably", "about", "almost", "most", "some", "few", "but", "however",
+  "if", "until", "without", "against", "don't", "doesn't", "didn't", "can't", "cannot", "won't",
+  "isn't", "aren't", "wasn't", "weren't", "shouldn't", "wouldn't", "couldn't", "haven't",
+  "hasn't", "hadn't", "nothing", "none", "nobody", "neither", "nor", "rarely", "hardly", "least",
+  "although", "though", "half", "twice", "two", "three", "four", "five", "six", "seven", "eight",
+  "nine", "ten", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+  "hundred", "thousand", "million", "billion", "lakh", "crore", "percent",
+  "nahi", "nahin", "mat", "lekin", "par", "agar", "sirf", "shayad", "aksar", "kabhi", "bina",
+  "नहीं", "नही", "मत", "लेकिन", "पर", "अगर", "सिर्फ", "शायद", "अक्सर", "कभी", "बिना",
+  "दो", "तीन", "चार", "पांच", "पाँच", "दस", "बीस", "पचास", "सौ", "हजार", "हज़ार", "लाख", "करोड़",
+]
+
+[captions]
+on = true
+most_words = 7             # shown at once
+line_characters = 20       # two lines at most
+center = 0.70              # 0 is the top of the frame and 1 the bottom. Apps cover the lowest part
+size = 68
+
+[captions.spelling]        # how a word is always written in captions
+# "claud" = "Claude"
+
+[look]
+background = "#0F172A"
+panel = "#0F172A"
+text = "#FFFFFF"
+accent = "#2DD4BF"
+# The first one that exists is used. Without any, a simple built-in font with fewer characters.
+fonts = [
+  "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+]
+
+[cards]
+suggest = true
+most = 3
+shortest_seconds = 2.5
+
+[sound]
+loudness = -14.0           # LUFS, what the platforms play at
+
+[avatar]                   # HeyGen. `saket video avatar --choices` lists the IDs
+avatar_id = ""
+voice_id = ""
+usd_per_minute = 0.0       # from your HeyGen plan. 0 means unknown, and then nothing is ordered
+max_usd_per_video = 3.0
+words_per_minute = 150     # for the estimate

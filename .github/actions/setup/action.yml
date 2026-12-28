@@ -1,0 +1,16 @@
+name: Set up saket
+description: Installs the project and the model providers' command-line tools. Uses no secrets.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.14.0"
+        enable-cache: false # nothing from a private run may reach a shared cache
+
+    - shell: bash
+      run: uv sync --locked --no-dev
+
+    # Both, so that switching provider needs only config/providers.toml.
+    - shell: bash
+      run: npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@2.1.358" "@openai/codex@0.180.0"

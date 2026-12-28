@@ -1,0 +1,52 @@
+name: Inbox
+
+# Anyone can read these logs. The program prints only counts, states and fixed names.
+#
+# The schedule does nothing until the repository variable INBOX_SCHEDULE is "on".
+# docs/SETUP.md has the steps. A start by hand always works.
+on:
+  schedule:
+    # Every two hours during the day. A run with nothing new uses no model.
+    - cron: "37 7-23/2 * * *"
+      timezone: America/New_York
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. Drive has no locks of its own.
+concurrency:
+  group: inbox
+  cancel-in-progress: false
+
+jobs:
+  inbox:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.INBOX_SCHEDULE == 'on')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Add speech to text
+        run: uv sync --locked --no-dev --extra transcribe
+
+      - name: Handle what is new
+        env:
+          SAKET_CLAUDE_SUBSCRIPTION_TOKEN: ${{ secrets.SAKET_CLAUDE_SUBSCRIPTION_TOKEN }}
+          SAKET_CLAUDE_API_KEY: ${{ secrets.SAKET_CLAUDE_API_KEY }}
+          SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
+          SAKET_GEMINI_FREE_KEY: ${{ secrets.SAKET_GEMINI_FREE_KEY }}
+          SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+          SAKET_DRIVE_INBOX_FOLDER: ${{ secrets.SAKET_DRIVE_INBOX_FOLDER }}
+        run: uv run --no-sync saket inbox run --mode production

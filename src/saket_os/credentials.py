@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -12,30 +13,49 @@ from saket_os.settings import Auth, JobSettings, ProviderName
 ENV_FILE = Path(".env")
 
 
+class Setting(StrEnum):
+    """The names the owner fills in, in .env or on GitHub."""
+
+    CLAUDE_SUBSCRIPTION = "SAKET_CLAUDE_SUBSCRIPTION_TOKEN"
+    CLAUDE_API_KEY = "SAKET_CLAUDE_API_KEY"
+    CODEX_LOGIN_DIR = "SAKET_CODEX_LOGIN_DIR"
+    CODEX_API_KEY = "SAKET_CODEX_API_KEY"
+    GEMINI_FREE_KEY = "SAKET_GEMINI_FREE_KEY"
+    GEMINI_PAID_KEY = "SAKET_GEMINI_PAID_KEY"
+    GROK_API_KEY = "SAKET_GROK_API_KEY"
+    GOOGLE_CLIENT_ID = "SAKET_GOOGLE_CLIENT_ID"
+    GOOGLE_CLIENT_SECRET = "SAKET_GOOGLE_CLIENT_SECRET"  # noqa: S105 - a name, not a value
+    GOOGLE_REFRESH_TOKEN = "SAKET_GOOGLE_REFRESH_TOKEN"  # noqa: S105 - a name, not a value
+    ALERT_EMAIL = "SAKET_ALERT_EMAIL"
+    DRIVE_INBOX_FOLDER = "SAKET_DRIVE_INBOX_FOLDER"
+    BUFFER_API_KEY = "SAKET_BUFFER_API_KEY"
+    HEYGEN_API_KEY = "SAKET_HEYGEN_API_KEY"
+
+
 @dataclass(frozen=True)
 class CredentialSource:
-    setting: str  # the name the owner fills in
+    setting: Setting
     tool_variable: str  # the name the provider's own tool looks for
 
 
 SOURCES = {
     (ProviderName.CLAUDE, Auth.SUBSCRIPTION): CredentialSource(
-        "SAKET_CLAUDE_SUBSCRIPTION_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"
+        Setting.CLAUDE_SUBSCRIPTION, "CLAUDE_CODE_OAUTH_TOKEN"
     ),
     (ProviderName.CLAUDE, Auth.PAID_KEY): CredentialSource(
-        "SAKET_CLAUDE_API_KEY", "ANTHROPIC_API_KEY"
+        Setting.CLAUDE_API_KEY, "ANTHROPIC_API_KEY"
     ),
     (ProviderName.CODEX, Auth.SUBSCRIPTION): CredentialSource(
-        "SAKET_CODEX_LOGIN_DIR", "CODEX_HOME"
+        Setting.CODEX_LOGIN_DIR, "CODEX_HOME"
     ),
-    (ProviderName.CODEX, Auth.PAID_KEY): CredentialSource("SAKET_CODEX_API_KEY", "CODEX_API_KEY"),
+    (ProviderName.CODEX, Auth.PAID_KEY): CredentialSource(Setting.CODEX_API_KEY, "CODEX_API_KEY"),
     (ProviderName.GEMINI, Auth.FREE_KEY): CredentialSource(
-        "SAKET_GEMINI_FREE_KEY", "GEMINI_API_KEY"
+        Setting.GEMINI_FREE_KEY, "GEMINI_API_KEY"
     ),
     (ProviderName.GEMINI, Auth.PAID_KEY): CredentialSource(
-        "SAKET_GEMINI_PAID_KEY", "GEMINI_API_KEY"
+        Setting.GEMINI_PAID_KEY, "GEMINI_API_KEY"
     ),
-    (ProviderName.GROK, Auth.PAID_KEY): CredentialSource("SAKET_GROK_API_KEY", "XAI_API_KEY"),
+    (ProviderName.GROK, Auth.PAID_KEY): CredentialSource(Setting.GROK_API_KEY, "XAI_API_KEY"),
 }
 
 # What a command-line tool needs to start. HOME is left out on purpose: see child_environment.
@@ -54,6 +74,13 @@ def local_environment(process: Mapping[str, str], env_file: Path = ENV_FILE) -> 
     return from_file | {name: value for name, value in process.items() if value}
 
 
+def need(setting: Setting, environment: Mapping[str, str], reason: str) -> str:
+    value = environment.get(setting, "").strip()
+    if not value:
+        raise OwnerError(f"{setting} is missing. {reason}. docs/SETUP.md says how to get it")
+    return value
+
+
 def source_for(job: JobSettings) -> CredentialSource:
     return SOURCES[job.provider, job.auth]
 
@@ -65,12 +92,19 @@ def find_credential(job: JobSettings, environment: Mapping[str, str]) -> Credent
         raise OwnerError(
             "codex can't use a ChatGPT login in GitHub Actions. Use a paid_key, or another provider"
         )
-    value = environment.get(source.setting, "").strip()
-    if not value:
-        raise OwnerError(
-            f"{source.setting} is missing. {job.provider} needs it to sign in with {job.auth}"
-        )
+    value = need(source.setting, environment, f"{job.provider} needs it to sign in with {job.auth}")
+    if source.setting is Setting.CODEX_LOGIN_DIR:
+        value = str(_product_codex_folder(value))
     return Credential(source, value)
+
+
+def _product_codex_folder(folder: str) -> Path:
+    path = Path(folder).expanduser().resolve()
+    if path == (Path.home() / ".codex").resolve():
+        raise OwnerError(
+            f"{Setting.CODEX_LOGIN_DIR} is Codex's own folder. The product needs its own sign-in"
+        )
+    return path
 
 
 def child_environment(

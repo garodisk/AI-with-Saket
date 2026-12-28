@@ -1,0 +1,37 @@
+# How results are read and compared. The daily time is in .github/workflows/analytics.yml.
+
+follow_days = 9             # read results of posts up to this old
+fewest_posts = 5            # a group with fewer posts is marked as too few to compare
+weeks_compared = 8
+experiment_every_days = 14
+report_time = "17:00"       # Sunday, New York
+
+# When numbers count as "at 24 hours" and "at seven days".
+[ages.day]
+target_hours = 24
+from_hours = 12
+to_hours = 48
+
+[ages.week]
+target_hours = 168
+from_hours = 144
+to_hours = 216
+
+# The number that posts in a place are compared by. Buffer has: views, impressions, reach,
+# reactions, comments, reposts, shares, saves, follows, totalTimeWatched, averageTimeWatched.
+[main_number]
+instagram = "views"
+youtube = "views"
+x = "impressions"
+linkedin = "impressions"
+linkedin_newsletter = "views"
+substack = "opens"
+
+# Pieces a week, from and to.
+[rhythm]
+instagram = [3, 4]
+youtube = [3, 4]
+x = [4, 6]
+linkedin = [3, 4]
+linkedin_newsletter = [1, 1]
+substack = [1, 1]

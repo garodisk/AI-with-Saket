@@ -1,0 +1,181 @@
+# Setup
+
+How to install the project, get each credential, turn on the cloud and move to another computer. Nothing here is needed for offline runs.
+
+## Install
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [gitleaks](https://github.com/gitleaks/gitleaks#installing). On a Mac, `make` and `git` come with Apple's command line tools.
+2. Clone the repo and switch to `dev`, where the work is. `main` is only what runs in the cloud.
+
+   ```
+   git clone https://github.com/garodisk/AI-with-Saket.git
+   cd AI-with-Saket
+   git switch dev
+   ```
+
+3. Run `make setup`. It installs the project, adds the pre-commit hook and creates an empty `.env` if there isn't one.
+4. Run `make check`. Every line should say `PASS`.
+
+**To push changes,** this computer also has to sign in to GitHub as the repo's owner, with an [SSH key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) or the [GitHub CLI](https://cli.github.com/). Set your Git name and an address you don't mind being public before you commit: every commit is public.
+
+To run live research from this computer you also need [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://learn.chatgpt.com/codex/cli), depending on `config/providers.toml`.
+
+## Credentials
+
+`uv run saket setup` lists what each workflow needs with the current settings, and what is missing. Name one to check only that: `uv run saket setup research`.
+
+**Where to put them.** On a Mac, open `.env` in a text editor and paste each value after its `=`. On GitHub, use the `production` environment ([below](#turn-on-the-cloud)). Never paste one into a chat, an issue or a tracked file. Claude Code is blocked from opening `.env`.
+
+| Setting | Used by | Cost |
+|---|---|---|
+| `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Research, drafts, inbox and video. Also publishing, to suggest a video's text, and analytics, to propose experiments | Included in a Claude plan |
+| `SAKET_CLAUDE_API_KEY` | The same, instead of the token | Paid per use |
+| `SAKET_CODEX_LOGIN_DIR` | The same, instead of Claude. Mac only | Included in a ChatGPT plan |
+| `SAKET_CODEX_API_KEY` | The same, instead of Claude | Paid per use |
+| `SAKET_GEMINI_FREE_KEY` | Research: YouTube videos | Free, within limits |
+| `SAKET_GEMINI_PAID_KEY` | The same, instead of the free key | Paid per use |
+| `SAKET_GROK_API_KEY` | Research: posts on X | Paid from prepaid credit |
+| `SAKET_GOOGLE_CLIENT_ID`, `SAKET_GOOGLE_CLIENT_SECRET`, `SAKET_GOOGLE_REFRESH_TOKEN` | Every `--mode production` run, video included: Drive and Gmail | Free |
+| `SAKET_ALERT_EMAIL` | Every production run: where alerts go | Free |
+| `SAKET_DRIVE_INBOX_FOLDER` | Inbox | Free |
+| `SAKET_BUFFER_API_KEY` | Publishing and analytics | Free plan |
+| `SAKET_HEYGEN_API_KEY` | Video, only for AI avatars | Paid per use |
+
+### Claude
+
+- **With a plan:** run `claude setup-token` while signed in to the plan that should pay. Copy the token into `SAKET_CLAUDE_SUBSCRIPTION_TOKEN`. It lasts a year and uses the plan's limits.
+- **With an API key:** make one in the [Claude Console](https://platform.claude.com/), put it in `SAKET_CLAUDE_API_KEY`, and [switch the job](#switch-provider-or-sign-in) to `paid_key`.
+
+### Codex
+
+- **With a ChatGPT plan, on a Mac:** give the product its own sign-in, apart from the one you use for coding. Run `mkdir -p ~/.codex-saket && CODEX_HOME=~/.codex-saket codex login`, then set `SAKET_CODEX_LOGIN_DIR=~/.codex-saket`. Codex's own `~/.codex` is refused, and so is this sign-in on GitHub, as OpenAI advises for public repos.
+- **With an API key:** make one on the OpenAI Platform and put it in `SAKET_CODEX_API_KEY`.
+
+### Gemini
+
+Make a key in [Google AI Studio](https://aistudio.google.com/), in a project **without billing**, and put it in `SAKET_GEMINI_FREE_KEY`. The program can't check for billing. Google may use what is sent on the free tier, so only public videos go there.
+
+### Grok
+
+1. In the [xAI console](https://console.x.ai/), add a small prepaid balance, such as $5.
+2. Turn automatic top-up **off** and set the invoiced spending limit to $0. When the balance runs out, research carries on without X.
+3. Make a key and put it in `SAKET_GROK_API_KEY`. Each run also stops at `max_usd_per_run` in `config/providers.toml`.
+
+### Google Drive and Gmail
+
+You make a small private Google app that only you use. Google changes these pages, so names may differ slightly.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), make a project. It needs no billing.
+2. Turn on the **Google Drive API** and the **Gmail API**.
+3. Set up the consent screen for your own account. Choose **personal** use if it is offered. An app left in "testing" is signed out after seven days.
+4. Under **Clients**, make one of type **Desktop app**. Copy its ID and secret into `SAKET_GOOGLE_CLIENT_ID` and `SAKET_GOOGLE_CLIENT_SECRET`.
+5. Put your own address in `SAKET_ALERT_EMAIL`.
+6. Run `uv run saket google sign-in`. Your browser opens. Tick every permission: files this app creates, and sending email. The program writes `SAKET_GOOGLE_REFRESH_TOKEN` into `.env` itself.
+7. Run `uv run saket google test`. A `connection-test` folder appears in Drive under "Saket OS", and one email arrives.
+
+### The phone inbox
+
+1. In Drive, make a folder for the inbox, such as "Saket inbox". Open it in a browser. Its ID is the last part of the address, after `folders/`. Put it in `SAKET_DRIVE_INBOX_FOLDER`.
+2. Share a small text file to it from your phone, and run `uv run saket inbox look --mode production`.
+3. If the folder or the file can't be seen, the narrow permission isn't enough. Set `drive_access = "read_drive"` in `config/google.toml`, run `uv run saket google sign-in` again, tick the new permission, and update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. The program can then read all of your Drive, though it only opens this folder. You can also stay with the narrow one and use `data/inbox/` on your Mac.
+
+### Buffer
+
+1. Connect Instagram, YouTube and X in Buffer. The free plan allows ten waiting posts for each.
+2. Make a personal key under **Settings**, **API**. Allow it to read the account, posts, results (`insights`) and media (`assets`), and to write posts and media.
+3. Put it in `SAKET_BUFFER_API_KEY`.
+4. `uv run saket publish channels --mode dry-run` lists your channels. It changes nothing.
+
+Every channel starts as `send = "draft"` in `config/publishing.toml`, so the last button is still yours in Buffer.
+
+### HeyGen
+
+Only for AI avatars. Real recordings never need it.
+
+1. Make a key in HeyGen's API settings and put it in `SAKET_HEYGEN_API_KEY`.
+2. Add a small balance, and check that automatic reload is off.
+3. In `config/video.toml`, set `usd_per_minute` from your plan's price list and `max_usd_per_video` to your limit. Nothing can be ordered before that.
+
+## Turn on the cloud
+
+Do this once, after a dry run on your computer looks right. The cloud runs only what is on `main`, so first merge `dev` into `main` with a pull request on GitHub.
+
+1. In the repo on GitHub, open **Settings**, **Environments**, **New environment**, and name it `production`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
+3. Under **Environment secrets**, add each setting that `uv run saket setup research` lists, with the same name. Don't add them as repository secrets, which every branch can use.
+4. Open **Actions**, **Research**, **Run workflow**, on `main`. Wait for the edition and its email.
+5. When you are happy, open **Settings**, **Secrets and variables**, **Actions**, **Variables**, and add `RESEARCH_SCHEDULE` with the value `on`. Any other value, or deleting it, switches the schedule off.
+6. For the inbox, also add the secrets that `uv run saket setup inbox` lists, start **Inbox** by hand once, then add `INBOX_SCHEDULE` in the same way.
+7. For results, once you publish with Buffer: add the secrets that `uv run saket setup analytics` lists, start **Analytics** by hand once, then add `ANALYTICS_SCHEDULE`.
+
+A useful extra: under **Settings**, **Rules**, add a rule for `main` that requires the `check` job to pass.
+
+## Change a schedule
+
+GitHub reads schedules only from the workflow file.
+
+- **Monday's time:** change `monday_start` in `config/research.toml`, and the first `cron` line and the `LAST_TRY` line in `.github/workflows/research.yml`. A test fails if they differ. In `0 21 * * 1`, the numbers are the minute, the hour and Monday.
+- **The later start and the daily collection:** change their `cron` lines, and the places in the same file that repeat them.
+
+It takes effect once it is on `main`.
+
+## Switch provider or sign-in
+
+Each job in `config/providers.toml` has its own provider and sign-in. Claude does two of them, `write` and `search_web`, so to move all of it to an API key or to Codex, change both. For example, with Codex and an API key:
+
+```toml
+[jobs.write]
+provider = "codex"
+auth = "paid_key"
+max_usd_per_run = 2.00
+input_usd_per_million = 1.25   # from OpenAI's price list, for the model you use
+output_usd_per_million = 10.00
+
+[jobs.search_web]
+provider = "codex"
+auth = "paid_key"
+max_usd_per_run = 1.00
+input_usd_per_million = 1.25
+output_usd_per_million = 10.00
+```
+
+- Claude with an API key needs `max_usd_per_run` but no prices, because it reports its own cost.
+- To go back to a plan, set `auth = "subscription"` and delete the cap and price lines.
+- Run `uv run saket setup` to see which credential is needed now, and try it with `--mode dry-run`.
+- The cloud follows once the change is on `main` and the new credential is in the `production` environment.
+
+## Move to another computer
+
+1. On the new one, follow [Install](#install). For voice memos and video, also run `uv sync --extra transcribe`.
+2. Copy these across by hand, with AirDrop or a USB stick, never through Git or a chat:
+
+   | Copy | Why |
+   |---|---|
+   | `.env` | The credentials. Better still, make new ones there and cancel the old |
+   | `.private/` | Your private brief |
+   | `data/` | **Needed.** Video projects exist nowhere else, and `data/avatars/` records which avatar videos you have already paid for |
+   | Your original recordings | Projects point to them and don't hold a copy |
+
+3. If you use Codex with a plan, sign in again as [above](#codex). Don't copy its folder.
+4. Run `make check` and `uv run saket setup`. If you use Google, run `uv run saket google test`. If it fails, sign in again, and update the secret on GitHub.
+5. A project whose recording is now in another place says `… isn't where it was`. Run `uv run saket video add <project> <file>` with the new place.
+6. A video post that was prepared but not sent: prepare and approve it again.
+
+From then on, publish from the new computer only.
+
+## If something goes wrong
+
+| You see | Do this |
+|---|---|
+| `SAKET_… is missing` | Fill in that setting. `uv run saket setup` lists them all |
+| `The Google sign-in has expired or was removed` | Run `uv run saket google sign-in` again, then update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. If it happens weekly, the Google app is still in "testing" |
+| `claude couldn't answer (HTTP 401)` | The token is wrong, expired or was cancelled. Make a new one |
+| `claude couldn't answer (HTTP 429)` | The plan's limit is reached. Run the same command later and it continues where it stopped |
+| `The claude command isn't installed` | Install Claude Code, or switch provider |
+| `The spending cap for this run is used up` | It did its job. Raise `max_usd_per_run` only if you mean to |
+| `gitleaks is not installed` | Install it. `make check` needs it |
+| Every feed "couldn't be read" | Check the connection. On a managed computer, the network may block them |
+
+**Managed computers and networks.** Some workplaces inspect encrypted traffic, so what you send, including keys, may be visible to them. The program works there, because it trusts the certificates the computer trusts. Think about whether your credentials belong on that computer.
+
+**If a credential leaks,** cancel it where it was made first, then replace it. Deleting it from Git isn't enough.

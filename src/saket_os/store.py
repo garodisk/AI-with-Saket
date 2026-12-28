@@ -1,0 +1,101 @@
+"""Where private files live: a git-ignored folder on this computer, or Google Drive.
+
+Paths look the same in both, such as editions/2026-12-28/research.md.
+"""
+
+import hashlib
+import os
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Protocol
+
+from pydantic import BaseModel
+
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+class Store(Protocol):
+    def read(self, path: str) -> bytes | None: ...
+    def write(self, path: str, content: bytes) -> None: ...
+    def names(self, folder: str) -> list[str]:
+        """The files and folders directly inside a folder, sorted. Empty if it doesn't exist."""
+        ...
+
+    def link(self, folder: str) -> str:
+        """Where the owner can open a folder."""
+        ...
+
+
+def path_parts(path: str) -> list[str]:
+    parts = path.split("/")
+    if not all(SAFE_NAME.fullmatch(part) for part in parts):
+        raise ValueError("a stored path has an unsafe name")
+    return parts
+
+
+@dataclass(frozen=True)
+class LocalStore:
+    root: Path
+
+    def read(self, path: str) -> bytes | None:
+        try:
+            return self._place(path).read_bytes()
+        except FileNotFoundError:
+            return None
+
+    def write(self, path: str, content: bytes) -> None:
+        place = self._place(path)
+        place.parent.mkdir(parents=True, exist_ok=True)
+        unfinished = place.with_name(f".{place.name}.unfinished")
+        unfinished.write_bytes(content)
+        os.replace(unfinished, place)
+
+    def names(self, folder: str) -> list[str]:
+        place = self._place(folder)
+        if not place.is_dir():
+            return []
+        return sorted(item.name for item in place.iterdir() if not item.name.startswith("."))
+
+    def link(self, folder: str) -> str:
+        return str(self._place(folder).resolve())
+
+    def _place(self, path: str) -> Path:
+        return self.root.joinpath(*path_parts(path))
+
+
+def checksum(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def load[Model: BaseModel](store: Store, path: str, model: type[Model]) -> Model | None:
+    content = store.read(path)
+    return None if content is None else model.model_validate_json(content)
+
+
+def save(store: Store, path: str, value: BaseModel) -> None:
+    store.write(path, value.model_dump_json(indent=2).encode())
+
+
+class Delivered(StrEnum):
+    WRITTEN = "written"
+    UNCHANGED = "unchanged"
+    KEPT_EDIT = "kept_edit"
+
+
+def deliver(
+    store: Store, path: str, content: bytes, receipts: Mapping[str, str], name: str
+) -> Delivered:
+    """Writes a file, unless the owner has changed the copy we wrote before."""
+    present = store.read(path)
+    if present is None:
+        store.write(path, content)
+        return Delivered.WRITTEN
+    if present == content:
+        return Delivered.UNCHANGED
+    if receipts.get(name) != checksum(present):
+        return Delivered.KEPT_EDIT
+    store.write(path, content)
+    return Delivered.WRITTEN
