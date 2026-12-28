@@ -158,8 +158,8 @@ class DriveInbox:
             kind=Kind.NOTE if document else kind_of(file["name"]),
             size=int(file.get("size", 0)),
             changed=datetime.fromisoformat(file["modifiedTime"]),
-            # Google Docs have no checksum. One document is handled once, even if edited later.
-            fingerprint=file.get("md5Checksum") or file["id"],
+            # A Google Doc has no checksum. This names one state of it, until its text is read.
+            fingerprint=file.get("md5Checksum") or f"{file['id']} {file['modifiedTime']}",
             exported=document,
         )
 

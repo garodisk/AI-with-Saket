@@ -3,7 +3,7 @@
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -163,25 +163,25 @@ def supported(passages: Sequence[Passage], claims: Mapping[str, Claim]) -> list[
 REMOVED = "[figure removed]"
 
 
-def _loose_texts(value: Any) -> Iterable[str]:
+def loose_texts(value: Any) -> Iterable[str]:
     """Every text outside a passage. Passages have their own, stricter check."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, list):
         for item in value:
-            yield from _loose_texts(item)
+            yield from loose_texts(item)
     elif isinstance(value, dict) and "claim_ids" in value and "text" in value:
         return
     elif isinstance(value, dict):
         for name, item in value.items():
             if name != "claim_ids":
-                yield from _loose_texts(item)
+                yield from loose_texts(item)
 
 
 def loose_figures(answer: BaseModel, claims: Mapping[str, Claim]) -> set[str]:
     """Figures in titles, headings and suggestions that no claim contains."""
     support = [f"{claim.text} {claim.quote} {claim.caveat}" for claim in claims.values()]
-    texts = _loose_texts(answer.model_dump(mode="json"))
+    texts = loose_texts(answer.model_dump(mode="json"))
     return set().union(*(unsupported_numbers(text, support) for text in texts))
 
 
@@ -190,12 +190,20 @@ def without_loose_figures[Model: BaseModel](answer: Model, claims: Mapping[str, 
     figures = loose_figures(answer, claims)
     if not figures:
         return answer
+    return rewritten(
+        answer,
+        lambda text: _NUMBER.sub(
+            lambda m: REMOVED if m[0].replace(",", "") in figures else m[0], text
+        ),
+    )
+
+
+def rewritten[Model: BaseModel](answer: Model, change: Callable[[str], str]) -> Model:
+    """The answer with every text outside a passage changed."""
 
     def clean(value: Any) -> Any:
         if isinstance(value, str):
-            return _NUMBER.sub(
-                lambda m: REMOVED if m[0].replace(",", "") in figures else m[0], value
-            )
+            return change(value)
         if isinstance(value, list):
             return [clean(item) for item in value]
         if isinstance(value, dict) and not ("claim_ids" in value and "text" in value):

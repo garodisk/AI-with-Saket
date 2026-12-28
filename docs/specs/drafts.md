@@ -12,8 +12,8 @@ Drafts written from one edition's checked claims, or from one inbox item. Nothin
 
 ## Rules
 
-- Every fact cites a claim that exists, and every figure is in a cited claim, as in [research.md](research.md).
-- A draft never says that the owner tried, saw, built or was told something, unless the owner's own notes come with the request. Code looks for such phrases, from a list in `config/drafts.toml`, and removes the paragraph if the second try still has one. A phrase that isn't on the list can get through, so the owner reads every draft.
+- Every citation names a claim that exists, and every figure is in a cited claim, as in [research.md](research.md). Code can't tell whether a sentence without a citation states a fact, so `overview.md` lists every such paragraph for the owner to read.
+- A draft never says that the owner tried, saw, built or was told something, unless the owner's own notes come with the request. Code looks for such phrases everywhere in a draft, from a list in `config/drafts.toml`. If the second try still has one, the paragraph is removed, or the phrase is if it is in a title, hook or question. It compares verbs, so "I tried it" in a note allows "I tried" in the draft, whatever it was about. A phrase that isn't on the list can get through, so the owner reads every draft.
 - The voice comes from `config/voice.md`. If the private file `voice/samples.md` exists in storage, the model also sees it as an example of the owner's writing.
 
 ## Versions and changes

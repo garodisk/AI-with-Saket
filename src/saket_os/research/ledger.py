@@ -25,7 +25,6 @@ class Corrections(Record):
 
 
 INBOX = "inbox"
-NOTE = "note.md"  # what the owner wrote or said, next to an inbox item's evidence
 
 
 def home(batch: str) -> str:

@@ -68,5 +68,6 @@ branch = true
 
 [tool.coverage.report]
 fail_under = 80
+precision = 2 # otherwise 79.85 is rounded up and passes
 show_missing = true
 skip_covered = true

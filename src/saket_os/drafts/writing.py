@@ -1,7 +1,7 @@
 """Asks for drafts, checks them and saves each version."""
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -25,7 +25,9 @@ from saket_os.evidence import (
     Record,
     as_material,
     loose_figures,
+    loose_texts,
     passage_problems,
+    rewritten,
     without_links,
     without_loose_figures,
 )
@@ -35,6 +37,7 @@ from saket_os.research.writing import Material, cited, words
 from saket_os.store import Store, checksum
 
 SAMPLES = "voice/samples.md"
+NOT_REPORTED = "[you didn't say this happened]"
 PLACEHOLDER = re.compile(r"\[Your take:[^\]]*\]")
 
 
@@ -99,22 +102,35 @@ class DraftWriter:
     book: Book
     now: Callable[[], datetime]
     notes: str = ""  # the owner's own words
+    dropped: int = 0  # paragraphs left out because a check failed twice
 
     # What must hold for any draft
 
-    def _experience(self, passages: Sequence[Passage]) -> list[str]:
+    def _invented(self, text: str) -> list[str]:
+        """Phrases such as "I tested" that nothing in the owner's own words supports."""
         # The owner may say "I tried it". Then a draft may say "tried" too, but not "built".
         patterns = self.settings.claims_of_experience.patterns
         reported = {word for said in _experiences(patterns, self.notes) for word in _telling(said)}
+        found = _experiences(patterns, PLACEHOLDER.sub("", text))
+        return [said for said in found if not _telling(said) <= reported]
+
+    def _experience(self, texts: Iterable[str]) -> list[str]:
         return [
             f'"{said}" claims an experience the owner never reported'
-            for passage in passages
-            for said in _experiences(patterns, PLACEHOLDER.sub("", passage.text))
-            if not _telling(said) <= reported
+            for text in texts
+            for said in self._invented(text)
         ]
 
+    def _without_experiences(self, text: str) -> str:
+        """For titles, hooks and questions. A paragraph is dropped as a whole instead."""
+        for said in self._invented(text):
+            text = text.replace(said, NOT_REPORTED)
+        return text
+
     def _wrong(self, passages: Sequence[Passage]) -> list[str]:
-        return passage_problems(passages, self.material.claims) + self._experience(passages)
+        return passage_problems(passages, self.material.claims) + self._experience(
+            p.text for p in passages
+        )
 
     def _kept(self, passages: Sequence[Passage]) -> list[Passage]:
         return [p for p in passages if p.text.strip() and not self._wrong([p])]
@@ -163,13 +179,14 @@ class DraftWriter:
 
         def all_problems(answer: Output) -> list[str]:
             loose = sorted(loose_figures(answer, claims))
-            return problems(answer) + (
-                [f"No claim has these figures: {loose}. Remove them everywhere"] if loose else []
-            )
+            found = problems(answer) + self._experience(loose_texts(answer.model_dump(mode="json")))
+            if loose:
+                found.append(f"No claim has these figures: {loose}. Remove them everywhere")
+            return found
 
         request = Request(instructions(prompt, voice=voice(), **values), output, evidence)
         answer = without_links(ask(self.provider, request, all_problems).data)
-        return without_loose_figures(answer, claims)
+        return rewritten(without_loose_figures(answer, claims), self._without_experiences)
 
     # The pieces
 
@@ -244,7 +261,6 @@ class DraftWriter:
 
         def problems(script: Script) -> list[str]:
             found = self._wrong(script.passages) + self._length(Kind.VIDEO_SCRIPT, script.passages)
-            found += self._experience([Passage(text=hook, claim_ids=[]) for hook in script.hooks])
             if len(set(script.hooks)) != hooks:
                 found.append(f"There must be {hooks} different hooks")
             if len(script.best_hooks) != 2 or not set(script.best_hooks) <= set(script.hooks):
@@ -265,8 +281,10 @@ class DraftWriter:
         listed = "\n".join(
             f"- {hook}{' (recommended)' if hook in script.best_hooks else ''}"
             for hook in script.hooks
-            if not self._experience([Passage(text=hook, claim_ids=[])])
+            if NOT_REPORTED not in hook
         )
+        if not passages:
+            raise OwnerError("Nothing in the script could be supported. Run it again")
         around = (
             f"# {script.title}\n\n**For the viewer:** {script.outcome}\n\n"
             f"## First lines to choose from\n\n{listed}\n\n"
@@ -282,7 +300,11 @@ class DraftWriter:
         if draft.kind is Kind.VIDEO_SCRIPT:
             raise OwnerError("Edit a script's file directly, or make the script again")
         current = read_text(self.store, self.book, draft)
-        self.notes = f"{self.notes}\n{request}\n{current}"
+        # Only what the owner changed in the file counts as their words, not what a model wrote.
+        edits = PLACEHOLDER.sub("", current).replace(draft.title, "")
+        for passage in draft.latest.passages:
+            edits = edits.replace(passage.text.strip(), "")
+        self.notes = f"{self.notes}\n{request}\n{edits}"
         piece = self._ask(
             "draft_revise",
             Piece,
@@ -306,6 +328,7 @@ class DraftWriter:
         self, name: str, kind: Kind, piece: Piece, language: Language = Language.ENGLISH
     ) -> None:
         passages = self._kept(piece.passages)
+        self.dropped += len(piece.passages) - len(passages)
         if not passages:
             raise OwnerError(f"Nothing in draft {name} could be supported. Run it again")
         text = as_file(kind, piece.title, passages, self.material)
@@ -384,4 +407,10 @@ def overview_file(book: Book, material: Material) -> str:
             f"File: `{draft.latest.file}`",
             f"Rests on:\n\n{links}" if links else "Rests on your own words only.",
         ]
+        uncited = [p.text for p in draft.latest.passages if not p.claim_ids]
+        if uncited:
+            listed = "\n".join(f"- {' '.join(text.split())}" for text in uncited)
+            parts.append(
+                f"No source is given for these paragraphs, so read them closely:\n\n{listed}"
+            )
     return "\n\n".join(parts) + "\n"

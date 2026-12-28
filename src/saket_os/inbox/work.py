@@ -19,7 +19,7 @@ from saket_os.drafts.book import Kind as DraftKind
 from saket_os.drafts.commands import writer_for
 from saket_os.drafts.writing import DraftWriter
 from saket_os.editions import NEW_YORK
-from saket_os.errors import OwnerError
+from saket_os.errors import OwnerError, ServiceError
 from saket_os.evidence import (
     Access,
     Claim,
@@ -37,10 +37,11 @@ from saket_os.evidence import (
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
 from saket_os.inbox.folder import Inbox, Item, Kind, has_arrived
 from saket_os.inbox.settings import InboxSettings
-from saket_os.providers import Request
+from saket_os.providers import ProviderError, Request
+from saket_os.providers.base import CostlyError
 from saket_os.research.answers import Audience
 from saket_os.research.collect import Candidate
-from saket_os.research.ledger import INBOX, NOTE, home
+from saket_os.research.ledger import INBOX, home
 from saket_os.research.settings import ResearchSettings
 from saket_os.research.steps import SHORTEST_ARTICLE, Reader, extract_claims
 from saket_os.research.writing import Material, ledger_file
@@ -78,6 +79,7 @@ class Log(Record):
     """Everything handled so far, by the content's own key."""
 
     items: dict[str, Handled] = Field(default_factory=dict)
+    documents: dict[str, str] = Field(default_factory=dict)  # each state of a Google Doc: its text
 
 
 def load_log(store: Store) -> Log:
@@ -104,13 +106,16 @@ class Handler:
         now, store = self.workspace.now(), self.workspace.store
         log = load_log(store)
         settle = timedelta(minutes=self.settings.settle_minutes)
+        arrived = [item for item in self.inbox.items() if has_arrived(item, now, settle)]
         waiting = {
             item.fingerprint: item
-            for item in self.inbox.items()
-            if has_arrived(item, now, settle) and self._is_open(log.items.get(item.fingerprint))
+            for item in self._with_text_read(arrived, log)
+            if self._is_open(log.items.get(item.fingerprint))
         }
+        # New things first, so that one that keeps failing can't hold them up.
+        order = sorted(waiting.items(), key=lambda pair: pair[0] in log.items)
         done: Counter[State] = Counter()
-        for key, item in list(waiting.items())[: self.settings.most_items_per_run]:
+        for key, item in order[: self.settings.most_items_per_run]:
             earlier = log.items.get(key)
             name = earlier.id if earlier else self._name(item, now)
             attempts = earlier.attempts + 1 if earlier else 1
@@ -118,17 +123,39 @@ class Handler:
             handled = Handled(id=name, item=item, state=State.FAILED, attempts=attempts, at=now)
             log.items[key] = handled
             save(store, RECORD, log)
+            out_of_service = False
             try:
                 handled.state = self.handle(name, item)
             except Exception as error:
                 # One bad item must not hold up the rest. The log says where it went wrong.
                 log_error(error)
                 known = isinstance(error, OwnerError)
-                self._write(name, PROBLEM, f"{error if known else 'Something unexpected'}\n")
+                # A plan's limit or an outage isn't the item's fault, and would stop the rest too.
+                out_of_service = is_out_of_service(error)
+                if out_of_service:
+                    handled.attempts -= 1
+                else:
+                    self._write(name, PROBLEM, f"{error if known else 'Something unexpected'}\n")
             save(store, RECORD, log)
             done[handled.state] += 1
+            if out_of_service:
+                break
         self._alert(log)
         return done
+
+    def _with_text_read(self, items: Sequence[Item], log: Log) -> list[Item]:
+        """Gives each Google Doc the fingerprint of its words. An empty one hasn't arrived yet."""
+        found = []
+        for item in items:
+            if item.exported:
+                if item.fingerprint not in log.documents:
+                    text = self._words_of(item).strip()
+                    if not text:
+                        continue
+                    log.documents[item.fingerprint] = checksum(text.encode())
+                item = item.model_copy(update={"fingerprint": log.documents[item.fingerprint]})
+            found.append(item)
+        return found
 
     @staticmethod
     def _is_open(earlier: Handled | None) -> bool:
@@ -179,14 +206,11 @@ class Handler:
         if store.read(f"{home(name)}/sources.jsonl") is None:  # else an earlier try got this far
             text = self._text(item)
             material, unchecked, unread = self._understand(text)
-            # Drafts see only this: the owner's facts that nobody checked are left out.
-            own = [
-                c.quote for c in material.claims.values() if c.source_id in own_sources(material)
-            ]
-            self._write(name, NOTE, "\n".join(own))
             self._write(name, "original.txt", text)
             self._write(name, "summary.md", summary_file(item, material, unchecked, unread))
             if not material.claims:
+                if unread:
+                    raise OwnerError("A link couldn't be opened, and there was nothing else to use")
                 return State.NOTHING_TO_USE
             self._write(name, "sources.jsonl", ledger_file(material))
         self._draft(writer_for(self.workspace, name))
@@ -198,39 +222,42 @@ class Handler:
     def _text(self, item: Item) -> str:
         if item.size > self.settings.max_file_megabytes * 1_000_000:
             raise OwnerError("The file is larger than config/inbox.toml allows")
-        with tempfile.TemporaryDirectory() as folder:
-            place = Path(folder) / f"item{Path(item.name).suffix.lower()}"
-            self.inbox.fetch(item, place)
-            if item.kind is Kind.VOICE:
-                text = self.speech.transcribe(place).text
-            else:
-                text = note_text(place)
-        text = text.strip()
+        text = self._words_of(item).strip()
         if not text:
             raise OwnerError("The file has no words in it")
         if len(text) > self.settings.max_note_characters:
             raise OwnerError("The note is longer than config/inbox.toml allows")
         return text
 
+    def _words_of(self, item: Item) -> str:
+        with tempfile.TemporaryDirectory() as folder:
+            suffix = ".txt" if item.exported else Path(item.name).suffix.lower()
+            place = Path(folder) / f"item{suffix}"
+            self.inbox.fetch(item, place)
+            if item.kind is Kind.VOICE:
+                return self.speech.transcribe(place).text
+            return note_text(place)
+
     def _understand(self, text: str) -> tuple[Material, list[str], list[str]]:
         """The claims it supports, the owner's facts that nobody checked, and unread links."""
-        links = list(dict.fromkeys(filter(None, map(canonical_url, LINK.findall(text)))))
-        links = links[: self.settings.most_links_per_item]
+        found = (canonical_url(link.rstrip(".,;:!?")) for link in LINK.findall(text))
+        links = list(dict.fromkeys(filter(None, found)))
+        most = self.settings.most_links_per_item
         words = LINK.sub("", text).strip()
         claims: dict[str, Claim] = {}
         sources: dict[str, Source] = {}
         unchecked: list[str] = []
-        unread: list[str] = []
+        unread = links[most:]
         pages = []
-        for link in links:
+        for link in links[:most]:
             page = self._read(link)
             if page is None:
                 unread.append(link)
             else:
                 pages.append(page)
         if pages:
-            found = extract_claims(self.workspace.provider(Job.WRITE), "From the inbox", pages)
-            claims |= {claim.id: claim for claim in found.claims}
+            read = extract_claims(self.workspace.provider(Job.WRITE), "From the inbox", pages)
+            claims |= {claim.id: claim for claim in read.claims}
             sources |= {page.id: page for page in pages}
         if words:
             note, own, unchecked = self._own_words(words)
@@ -343,6 +370,11 @@ class Handler:
             writer.script("script-1", dict(idea), wanted.script_language, Audience.GENERAL)
 
 
+def is_out_of_service(error: Exception) -> bool:
+    """A model that answered badly was reachable, so that counts as a real try."""
+    return isinstance(error, ServiceError | ProviderError) and not isinstance(error, CostlyError)
+
+
 def _statement_problem(statement: Statement, note: str) -> str | None:
     if not is_quoted(statement.quote, note):
         return "its quoted words aren't in the note. Copy at least three of them exactly"
@@ -388,7 +420,7 @@ def summary_file(
         ("What you think or did", views),
         ("What the links say", facts),
         ("Check these first. They have no source, so no draft uses them", unchecked),
-        ("Couldn't be read. Paste the text into a note instead", unread),
+        ("Not read. Paste the text into a note, or send fewer links at a time", unread),
     ):
         if lines:
             parts += [f"## {heading}", "\n".join(f"- {line}" for line in lines)]

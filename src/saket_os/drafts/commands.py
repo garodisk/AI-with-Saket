@@ -7,10 +7,11 @@ from saket_os.drafts.book import Kind, load_book, read_text, state_of
 from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, DraftWriter
 from saket_os.errors import OwnerError
+from saket_os.evidence import SourceKind
 from saket_os.research.answers import Ideas, Language
 from saket_os.research.commands import add_mode
 from saket_os.research.edition import FOLDER as EDITIONS
-from saket_os.research.ledger import NOTE, batch_material, chosen_batch, correct, home
+from saket_os.research.ledger import batch_material, chosen_batch, correct
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job
 from saket_os.store import load
@@ -53,15 +54,21 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
 def writer_for(workspace: Workspace, edition: str) -> DraftWriter:
     book = load_book(workspace.store, edition)
     book.edition = edition
-    note = workspace.store.read(f"{home(edition)}/{NOTE}")
+    material = batch_material(workspace.store, edition)
+    # What the owner said, as it stands after corrections. A withdrawn part is gone from here too.
+    own = [
+        claim.quote
+        for claim in material.claims.values()
+        if material.sources[claim.source_id].kind is SourceKind.OWNER
+    ]
     return DraftWriter(
         workspace.provider(Job.WRITE),
         workspace.store,
         load_draft_settings(),
-        batch_material(workspace.store, edition),
+        material,
         book,
         workspace.now,
-        note.decode() if note else "",
+        "\n".join(own),
     )
 
 
@@ -95,6 +102,7 @@ def run_create(options: argparse.Namespace) -> int:
         linkedin_posts=count[Kind.LINKEDIN_POST],
         x_posts=count[Kind.X_POST],
         wanted=2 + settings.linkedin_posts.count + settings.x_posts.count,
+        paragraphs_dropped=writer.dropped,
     )
     return 0
 
@@ -142,7 +150,12 @@ def run_revise(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
     writer = writer_for(workspace, chosen_batch(workspace, options.edition))
     draft = writer.revise(options.draft, options.request)
-    log(Event.DRAFT, name=PublicId(draft.id), version=draft.latest.number)
+    log(
+        Event.DRAFT,
+        name=PublicId(draft.id),
+        version=draft.latest.number,
+        paragraphs_dropped=writer.dropped,
+    )
     return 0
 
 

@@ -160,7 +160,7 @@ def test_a_post_that_is_still_too_long_is_not_offered(world: World) -> None:
     assert len(states(world)) == 2 + 3 + 5
 
 
-def test_the_owners_private_samples_reach_the_model_but_no_log(world: World) -> None:
+def test_the_owners_private_samples_reach_the_model(world: World) -> None:
     world.store.write(SAMPLES, b"I write like this.")
     create(world.workspace(), MONDAY)
     assert "I write like this." in world.model.asked[-1].evidence
@@ -186,6 +186,52 @@ def test_a_script_has_seven_hooks_and_two_favourites(world: World) -> None:
     assert text.count("- Made-up first line") == 7
     with pytest.raises(OwnerError, match="directly"):
         writer.revise("script-1", "shorter")
+
+
+def test_an_invented_experience_is_caught_in_titles_and_questions_too(world: World) -> None:
+    def invented(request: Request[Script]) -> Script:
+        change = {"title": "I tested it for a week", "question": "I built one. Would you?"}
+        return made_up(Script, request).model_copy(update=change)
+
+    world.model.answers[Script] = invented
+    idea = edition_ideas(world.workspace(), MONDAY).ideas[0]
+    writer = writer_for(world.workspace(), MONDAY)
+    writer.script("script-1", idea.model_dump(mode="json"), Language.ENGLISH, idea.audience)
+    text = world.store.text(f"drafts/{MONDAY}/script-1-v1.md")
+    assert "I tested" not in text and "I built" not in text
+    assert "Would you?" in text
+
+
+def test_a_script_with_nothing_supported_is_not_saved(world: World) -> None:
+    def empty(request: Request[Script]) -> Script:
+        wrong = [Passage(text="It costs 987 dollars", claim_ids=[])]
+        return made_up(Script, request).model_copy(update={"passages": wrong})
+
+    world.model.answers[Script] = empty
+    idea = edition_ideas(world.workspace(), MONDAY).ideas[0]
+    writer = writer_for(world.workspace(), MONDAY)
+    with pytest.raises(OwnerError, match="could be supported"):
+        writer.script("script-1", idea.model_dump(mode="json"), Language.ENGLISH, idea.audience)
+
+
+def test_what_a_model_wrote_never_counts_as_the_owners_words(world: World) -> None:
+    create(world.workspace(), MONDAY)
+    writer = writer_for(world.workspace(), MONDAY)
+    path = f"drafts/{MONDAY}/x-1-v1.txt"
+    placeholder = "\n[Your take: I tested it]"
+    world.store.files[path] += placeholder.encode()
+    writer.revise("x-1", "Shorter")
+    assert "I tested" not in writer.notes
+    world.store.files[f"drafts/{MONDAY}/x-2-v1.txt"] += b"\nI tested it on Monday."
+    writer.revise("x-2", "Shorter")
+    assert "I tested it on Monday." in writer.notes
+
+
+def test_paragraphs_without_a_source_are_listed(world: World) -> None:
+    create(world.workspace(), MONDAY)
+    overview = world.store.text(f"drafts/{MONDAY}/overview.md")
+    assert "No source is given" in overview
+    assert "- What would you try first?" in overview
 
 
 def test_wrong_hooks_are_sent_back(world: World) -> None:

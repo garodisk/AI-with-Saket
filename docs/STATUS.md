@@ -45,7 +45,7 @@ Numbers are from `plan.md`.
 
 | # | Result |
 |---|---|
-| 4 | Offline: `test_drafts.py`. Every fact traces to a claim, a correction marks the right drafts, and invented experiences are removed. Open: one real newsletter, published by the owner after light editing |
+| 4 | Offline: `test_drafts.py`. Every citation exists and every figure is in a cited claim, a correction marks the right drafts, and phrases that claim an experience are removed unless the owner said so. A sentence with no citation and no figure can't be checked by code, so it is listed for the owner. Open: one real newsletter, published by the owner after light editing |
 | 5 | Offline: `test_inbox.py`. A link, a note, a voice memo and a clip each reach the right place, nothing is handled twice and an unfinished file waits |
 | 1.1 to 1.11 | Done. `make check` on a Mac and in CI, `test_checks.py`, `test_hooks.py`, `test_editions.py`, `test_providers.py`, `test_credentials.py`, `test_settings.py`, and two reviews |
 | 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.11 | Offline: `test_research.py` |

@@ -88,10 +88,10 @@ You need a finished edition. Leave out `--mode production` to practise on made-u
 uv run saket drafts create --mode production
 ```
 ```
-draft edition=2026-12-28 newsletters=2 linkedin_posts=4 x_posts=6 wanted=12
+draft edition=2026-12-28 newsletters=2 linkedin_posts=4 x_posts=6 wanted=12 paragraphs_dropped=0
 ```
 
-In the cloud this happens by itself after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
+In the cloud this happens by itself after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. It also lists every paragraph that names no source, because the program can't check those. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
 
 ### Turn an idea into a video script
 
@@ -108,9 +108,9 @@ You get seven first lines, two of them recommended, what to show, what to say an
 | You want | Do this |
 |---|---|
 | To edit it yourself | Change the file. Your text is what gets published |
-| To ask for a change | `uv run saket drafts revise linkedin-2 "Shorter, and start with the price"`. The old version stays |
+| To ask for a change | `uv run saket drafts revise linkedin-2 "Shorter, and start with the price" --mode production`. The old version stays |
 | To say you tried something | Put it in the request: `… revise x-1 "Say that I tried it on Monday and it missed two invoices"`. Otherwise the system refuses to claim it |
-| To read it in the terminal | `uv run saket drafts show linkedin-2` |
+| To read it in the terminal | `uv run saket drafts show linkedin-2 --mode production` |
 
 `[Your take: …]` marks a place for a personal line. Fill it in or delete it.
 
@@ -179,9 +179,9 @@ uv run saket drafts revise x-1 "Say it as a question" --edition inbox-2026-12-28
 
 | You see | It means |
 |---|---|
-| `nothing_to_use=1` | A page couldn't be opened, or your note had only facts without a source. `uv run saket inbox show <name>` says which |
-| `failed=1` | It is tried again, three times in all. `show` gives the reason. After fixing it, `uv run saket inbox retry <name>` |
-| Nothing happens | The file is less than five minutes old, or the program can't see it. `uv run saket inbox look` counts what it sees |
+| `nothing_to_use=1` | Your note had only facts without a source. `uv run saket inbox show <name> --mode production` says which |
+| `failed=1` | It is tried again, three times in all. An outage or a used-up plan doesn't count as a try. `show` gives the reason. After fixing it, `uv run saket inbox retry <name> --mode production` |
+| Nothing happens | The file is less than five minutes old, or the program can't see it. `uv run saket inbox look --mode production` counts what it sees |
 
 ## Give feedback in plain words
 

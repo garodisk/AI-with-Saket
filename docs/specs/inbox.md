@@ -22,7 +22,7 @@ The program only reads the inbox. It never changes, moves or deletes what is in 
 | A video clip | Waits for the video workflow. It isn't downloaded |
 | Anything else | Listed as unsupported |
 
-- **Opinion and fact stay apart.** Each part of a note is saved with the owner's exact words, which code looks for in the note. Opinions and experiences can be used as they are, marked as the owner's own. A fact with no link is never used in a draft. It is listed under "Check these first".
+- **Opinion and fact stay apart.** Each part of a note is saved with the owner's exact words, which code looks for in the note. Opinions and experiences can be used as they are, marked as the owner's own. A fact with no link is never shown to the step that writes drafts. It is listed under "Check these first".
 - A draft may say "I tried it" only in a way the owner's own note does.
 - How many drafts each item gets, and the script's language, are in `config/inbox.toml`.
 - Audio never goes to an outside service.
@@ -30,8 +30,8 @@ The program only reads the inbox. It never changes, moves or deletes what is in 
 ## Rules
 
 - The same content is handled once, even if it is sent twice or under another name.
-- A file is left alone until it hasn't changed for a few minutes. Empty files and temporary names are skipped.
-- One item that fails doesn't stop the others. It is tried again in later runs, three times in all.
+- A file is left alone until it hasn't changed for a few minutes. Empty files, empty Google Docs and temporary names are skipped. A Google Doc that changes later counts as something new.
+- One item that fails doesn't stop the others. It is tried again in later runs, three times in all. If a service is down or a plan's limit is reached, the run stops and that doesn't count as a try.
 - After a run that finished something, one alert says how many items are ready. It contains none of their text.
 - An item's name is `inbox-` with its date and eight letters. The commands in [drafts.md](drafts.md) accept that name in place of an edition's, so its drafts can be revised and its claims corrected.
 

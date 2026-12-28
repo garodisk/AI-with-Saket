@@ -2,7 +2,7 @@
 
 import plistlib
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +14,6 @@ import pytest
 from saket_os.cli import main
 from saket_os.drafts.commands import writer_for
 from saket_os.errors import OwnerError
-from saket_os.evidence import Passage
 from saket_os.google.sign_in import Access
 from saket_os.http import Http
 from saket_os.inbox import commands
@@ -22,7 +21,9 @@ from saket_os.inbox.answers import NoteParts, Statement, StatementKind
 from saket_os.inbox.folder import DriveInbox, Item, Kind, LocalInbox, MadeUpInbox, file_checksum
 from saket_os.inbox.settings import load_inbox_settings
 from saket_os.inbox.work import Handler, State, load_log, note_text
+from saket_os.providers import ProviderError
 from saket_os.research.answers import VideoNotes
+from saket_os.research.ledger import correct
 from saket_os.research.settings import load_research_settings
 from saket_os.speech import LocalSpeech, local_speech
 from tests.test_providers import Service
@@ -111,7 +112,7 @@ def test_a_fact_without_a_source_is_listed_and_never_reaches_the_drafts(world: W
     drafting = [r for r in world.model.asked if "owners_notes" in (r.evidence or "")]
     assert drafting
     assert not any("Lantern 2 costs 4 dollars." in (r.evidence or "") for r in drafting)
-    assert "I tried Lantern 2" in world.store.text(f"inbox/{item}/note.md")
+    assert "I tried Lantern 2" in writer_for(world.workspace(), item).notes
 
 
 def test_words_the_owner_never_said_are_dropped(world: World) -> None:
@@ -134,9 +135,59 @@ def test_words_the_owner_never_said_are_dropped(world: World) -> None:
 def test_a_link_that_cannot_be_read_says_so(world: World) -> None:
     link = "https://example.com/made-up/missing"
     world.inbox = Desk(world, a_txt=link)
-    assert handle(world) == {State.NOTHING_TO_USE: 1}
+    assert handle(world) == {State.FAILED: 1}  # it may only be down, so it is tried again
     item = names(world)["a.txt"]
-    assert link in world.store.text(f"inbox/{item}/summary.md").split("Couldn't be read")[1]
+    assert link in world.store.text(f"inbox/{item}/summary.md").split("Not read")[1]
+
+
+def test_links_in_a_sentence_are_read_and_too_many_are_named(world: World) -> None:
+    site = "https://example.com/made-up"
+    text = f"I liked this a lot: {site}/1. See also {site}/2, {site}/3; and {site}/4!"
+    world.inbox = Desk(world, a_txt=text)
+    assert handle(world) == {State.DRAFTED: 1}
+    item = names(world)["a.txt"]
+    assert f"{site}/4\n" in world.store.text(f"inbox/{item}/summary.md").split("Not read")[1]
+    sources = world.store.text(f"inbox/{item}/sources.jsonl")
+    assert all(f'"{site}/{number}"' in sources for number in (1, 2, 3))
+
+
+def test_an_outage_stops_the_run_without_using_up_a_try(world: World) -> None:
+    world.model.answers[NoteParts] = ProviderError("made-up plan limit")
+    for _ in range(5):
+        assert handle(world)[State.FAILED] == 1
+    world.model.answers.clear()
+    handle(world)
+    handled = load_log(world.store).items.values()
+    assert [h.state for h in handled].count(State.DRAFTED) == 3
+    assert {h.attempts for h in handled} == {1}
+
+
+def test_a_withdrawn_experience_is_gone_from_later_drafts(world: World) -> None:
+    handle(world)
+    item = names(world)["idea.txt"]
+    claims = writer_for(world.workspace(), item).material.claims
+    tried = next(name for name, claim in claims.items() if "I tried" in claim.text)
+    correct(world.workspace(), item, tried, "")
+    writer = writer_for(world.workspace(), item)
+    assert "I tried" not in writer.notes
+    assert writer._experience(["I tried it"])
+
+
+def test_a_google_doc_is_known_by_its_words(world: World) -> None:
+    class Docs(Desk):
+        def items(self) -> list[Item]:
+            return [
+                item.model_copy(
+                    update={"exported": True, "size": 0, "fingerprint": f"{item.name} 1"}
+                )
+                for item in super().items()
+            ]
+
+    words = "I think this is worth saying"
+    world.inbox = Docs(world, a_txt=" ", b_txt=words, c_txt=words)
+    assert handle(world) == {State.DRAFTED: 1}
+    world.inbox = Docs(world, b_txt=words, c_txt=words)
+    assert handle(world) == {}
 
 
 def test_a_video_link_is_watched(world: World) -> None:
@@ -167,7 +218,7 @@ def test_a_run_that_stops_anywhere_is_finished_by_the_next(world: World) -> None
     whole = World()
     handle(whole)
     saves = len(whole.store.written)
-    for stop in range(0, saves, 3):
+    for stop in range(saves):
         stopped = World()
         stopped.store.stop_after = stop
         with pytest.raises(PowerCutError):
@@ -177,14 +228,14 @@ def test_a_run_that_stops_anywhere_is_finished_by_the_next(world: World) -> None
         states = [h.state for h in load_log(stopped.store).items.values()]
         assert states.count(State.DRAFTED) == 3
         assert len(stopped.mail.sent) <= 1
-        assert set(whole.store.files) == set(stopped.store.files)
+        assert set(stopped.store.files) == set(whole.store.files)  # nothing lost or doubled
 
 
 def test_a_draft_may_say_only_what_the_note_said_happened(world: World) -> None:
     handle(world)
     writer = writer_for(world.workspace(), names(world)["idea.txt"])
-    assert writer._experience([Passage(text="I tried it twice.", claim_ids=[])]) == []
-    assert writer._experience([Passage(text="I built it twice.", claim_ids=[])])
+    assert writer._experience(["I tried it twice."]) == []
+    assert writer._experience(["I built it twice."])
 
 
 def test_the_commands_work_and_an_item_can_be_tried_again(
@@ -253,7 +304,8 @@ def test_a_drive_folder(tmp_path: Path) -> None:
     inbox = drive(answer)
     memo, document = inbox.items()
     assert (memo.kind, memo.fingerprint, memo.size) == (Kind.VOICE, "abc", 9)
-    assert (document.kind, document.fingerprint, document.exported) == (Kind.NOTE, "2", True)
+    assert (document.kind, document.exported) == (Kind.NOTE, True)
+    assert document.fingerprint.startswith("2 2026-12-28")
     for item in (memo, document):
         inbox.fetch(item, tmp_path / "file")
         assert (tmp_path / "file").read_bytes() == b"content"
@@ -277,6 +329,16 @@ def test_a_download_is_tried_again_and_leaves_no_half_file(tmp_path: Path) -> No
     )
     service.http.download("https://drive.test/1", tmp_path / "a")
     assert [path.name for path in tmp_path.iterdir()] == ["a"]
+
+    class Cut(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield b"half"
+            raise httpx.ReadError("the connection dropped")
+
+    halves = [httpx.Response(200, stream=Cut()) for _ in range(4)]
+    with pytest.raises(OwnerError, match="couldn't send a file"):
+        Service(*halves).http.download("https://drive.test/1", tmp_path / "c")
+    assert not (tmp_path / "c").exists()
     with pytest.raises(OwnerError, match="403"):
         Service(httpx.Response(403)).http.download("https://drive.test/1", tmp_path / "b")
 
