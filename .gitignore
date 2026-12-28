@@ -1,0 +1,61 @@
+# Private brief, drafts and anything not meant for a public repo
+.private/
+Saket-OS-Intent.md
+Saket-OS-Handoff*
+
+# Secrets
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+*.p12
+credentials*.json
+client_secret*.json
+token*.json
+auth.json
+
+# The diff handed to the reviewer
+/.review/
+
+# Personal agent settings
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Local data, reports and media
+/data/
+/inbox/
+/reports/
+/exports/
+/recordings/
+*.mp4
+*.mov
+*.m4a
+*.mp3
+*.wav
+*.db
+*.sqlite*
+*.log
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Node, only if a later branch needs it
+node_modules/
+dist/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
