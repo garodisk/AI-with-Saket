@@ -38,6 +38,7 @@ class ProviderName(StrEnum):
     CODEX = "codex"
     GEMINI = "gemini"
     GROK = "grok"
+    OPENROUTER = "openrouter"
 
 
 class Auth(StrEnum):
@@ -51,6 +52,7 @@ SUPPORTED_AUTH = {
     ProviderName.CODEX: {Auth.SUBSCRIPTION, Auth.PAID_KEY},
     ProviderName.GEMINI: {Auth.FREE_KEY, Auth.PAID_KEY},
     ProviderName.GROK: {Auth.PAID_KEY},
+    ProviderName.OPENROUTER: {Auth.PAID_KEY},
 }
 
 SUPPORTED_JOBS = {
@@ -58,6 +60,7 @@ SUPPORTED_JOBS = {
     ProviderName.CODEX: {Job.WRITE, Job.SEARCH_WEB},
     ProviderName.GEMINI: {Job.WRITE, Job.WATCH_VIDEO},
     ProviderName.GROK: {Job.SEARCH_X},
+    ProviderName.OPENROUTER: {Job.WRITE, Job.SEARCH_X},
 }
 
 # These report tokens but not a price, so a cap needs the price from the settings.
@@ -84,6 +87,8 @@ class JobSettings(SettingsModel):
             return self
         if self.max_usd_per_run is None:
             raise ValueError("a paid_key needs max_usd_per_run")
+        if self.provider is ProviderName.OPENROUTER and not self.model:
+            raise ValueError("openrouter needs a model, such as x-ai/grok-4.3")
         if self.provider in NEEDS_PRICES and not all(prices):
             raise ValueError(
                 f"a paid_key for {self.provider} needs input_usd_per_million "

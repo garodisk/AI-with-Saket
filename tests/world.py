@@ -15,6 +15,7 @@ from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
 from saket_os.settings import Job, RunMode
+from saket_os.spending import Account, load_spending_settings
 from saket_os.store import LocalStore
 from saket_os.workspace import Workspace
 
@@ -123,6 +124,7 @@ class World:
             lambda: self.publisher or MadeUpPublisher(self.now),
             LocalStore(self.local),
             LocalStore(self.local),
+            lambda service: Account(service, load_spending_settings(), self.store, self.now),
             self.now,
         )
 

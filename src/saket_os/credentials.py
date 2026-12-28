@@ -23,6 +23,9 @@ class Setting(StrEnum):
     GEMINI_FREE_KEY = "SAKET_GEMINI_FREE_KEY"
     GEMINI_PAID_KEY = "SAKET_GEMINI_PAID_KEY"
     GROK_API_KEY = "SAKET_GROK_API_KEY"
+    OPENROUTER_API_KEY = "SAKET_OPENROUTER_API_KEY"
+    X_BEARER_TOKEN = "SAKET_X_BEARER_TOKEN"  # noqa: S105 - a name, not a value
+    YOUTUBE_API_KEY = "SAKET_YOUTUBE_API_KEY"
     GOOGLE_CLIENT_ID = "SAKET_GOOGLE_CLIENT_ID"
     GOOGLE_CLIENT_SECRET = "SAKET_GOOGLE_CLIENT_SECRET"  # noqa: S105 - a name, not a value
     GOOGLE_REFRESH_TOKEN = "SAKET_GOOGLE_REFRESH_TOKEN"  # noqa: S105 - a name, not a value
@@ -56,6 +59,9 @@ SOURCES = {
         Setting.GEMINI_PAID_KEY, "GEMINI_API_KEY"
     ),
     (ProviderName.GROK, Auth.PAID_KEY): CredentialSource(Setting.GROK_API_KEY, "XAI_API_KEY"),
+    (ProviderName.OPENROUTER, Auth.PAID_KEY): CredentialSource(
+        Setting.OPENROUTER_API_KEY, "OPENROUTER_API_KEY"
+    ),
 }
 
 # What a command-line tool needs to start. HOME is left out on purpose: see child_environment.

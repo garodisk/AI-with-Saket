@@ -30,6 +30,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/workspace.py` | Everything a command may touch, chosen once by the kind of run |
 | `src/saket_os/settings.py`, `credentials.py`, `setup_check.py` | Tracked settings, secret settings, and which workflow needs what |
 | `src/saket_os/providers/` | One interface, and one file for each model provider |
+| `src/saket_os/spending.py` | What paid services may cost in a month, and what they have cost |
 | `src/saket_os/asking.py` | Asks a model, checks the answer, gives it one second chance |
 | `src/saket_os/evidence.py` | Sources, claims and passages, and the rules that tie a text to its evidence |
 | `src/saket_os/store.py` | Private files, on this computer or in Drive, behind one interface |
@@ -91,11 +92,14 @@ flowchart LR
   metered --> claude[claude: command-line tool]
   metered --> codex[codex: command-line tool]
   metered --> gemini[gemini: REST]
+  metered --> openrouter[openrouter: REST]
   metered --> grok[grok: REST]
   metered --> fake[fake: made-up answers]
 ```
 
 A step never knows which provider it has. `providers/__init__.py` picks one from `config/providers.toml`, and gives it one credential.
+
+**Money is set aside before it is spent.** Before a paid request, the amount it may cost is added to the month's record. Afterwards it is corrected to the real cost. If the program stops in between, the larger amount stays counted, so a crash can only make it too careful.
 
 **Why command-line tools for Claude and Codex?** They accept a personal plan as well as an API key, so switching between them is a setting. Each request starts the tool in an empty folder with an empty home and every tool switched off, or only web search.
 

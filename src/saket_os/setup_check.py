@@ -55,7 +55,7 @@ NEEDS = {
             Job.WATCH_VIDEO: Need.OPTIONAL,
             Job.SEARCH_X: Need.OPTIONAL,
         },
-        GOOGLE,
+        GOOGLE | {Setting.X_BEARER_TOKEN: Need.OPTIONAL, Setting.YOUTUBE_API_KEY: Need.OPTIONAL},
     ),
     Workflow.DRAFTS: Needs({Job.WRITE: Need.ALWAYS}, GOOGLE),
     Workflow.INBOX: Needs(

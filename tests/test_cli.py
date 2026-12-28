@@ -112,3 +112,10 @@ def test_a_failed_revision_uses_its_own_alert(monkeypatch: pytest.MonkeyPatch) -
     assert main(["research", "run", "--new-revision", "--last-try"]) == 1
     assert "2026-12-28-r2 needs attention" in world.mail.sent[-1][0]
     assert 'failure_alert": null' in world.store.text("editions/2026-12-28/manifest.json")
+
+
+def test_spending_shows_each_limit(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["spending"]) == 0
+    assert "spending service=openrouter month_usd=0.00 limit_usd=5 nearly_used=False" in (
+        capsys.readouterr().out
+    )

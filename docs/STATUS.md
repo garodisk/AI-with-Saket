@@ -33,7 +33,8 @@
 | Codex command, `subscription` and `paid_key` | Offline-tested | The same |
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
 | Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
-| Grok, X search | Offline-tested | Needs a key. Not documented: what it answers when the credit runs out |
+| OpenRouter, writing and Grok's X search | Offline-tested | Needs a key. Its real cost for one search is still to be measured |
+| Grok directly, X search | Offline-tested | Needs a key. Not needed while OpenRouter is used |
 | Google sign-in, Drive and Gmail | Offline-tested | Needs a sign-in, and a second run more than a week later |
 | GitHub Actions: checks | **In use** | [CI runs](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |
 | Speech to text on a Mac | **Live-verified** 2026-12-28 | Real model, with sentences spoken by the computer in English and Hindi. A real voice memo is still to be tried |

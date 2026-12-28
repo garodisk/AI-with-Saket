@@ -9,6 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from saket_os.errors import OwnerError, UncertainError
 from saket_os.settings import JobSettings
+from saket_os.spending import Account
 
 
 class ProviderError(OwnerError):
@@ -85,25 +86,34 @@ class Budget:
 class Metered:
     provider: Provider
     budget: Budget
+    account: Account | None = None  # this month's money, for a provider that is paid per use
     usage: Usage = field(default_factory=Usage)
 
     def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
         self.budget.check()
+        left = self.budget.left
+        if self.account and left is not None:
+            left = self.account.set_aside(left)
         try:
-            result = self.provider.run(replace(request, max_usd=self.budget.left))
+            result = self.provider.run(replace(request, max_usd=left))
         except CostlyError as error:
-            self._add(error.usage)
+            self._add(error.usage, left)
             raise
         except (UncertainError, TimedOutError):
             if self.budget.limit is not None:
                 self.budget.spent = self.budget.limit  # it may have been charged
             raise
-        self._add(result.usage)
+        except Exception:
+            self._add(Usage(), left)  # refused, so it cost nothing
+            raise
+        self._add(result.usage, left)
         return result
 
-    def _add(self, usage: Usage) -> None:
+    def _add(self, usage: Usage, set_aside: Decimal | None) -> None:
         self.budget.spent += usage.cost_usd
         self.usage += usage
+        if self.account and set_aside is not None:
+            self.account.correct(set_aside, usage.cost_usd)
 
 
 class TimedOutError(ProviderError):

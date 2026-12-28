@@ -48,6 +48,7 @@ jobs:
       - name: Collect headlines
         if: github.event.schedule == '7 7 * * *'
         env:
+          SAKET_X_BEARER_TOKEN: ${{ secrets.SAKET_X_BEARER_TOKEN }}
           SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
           SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
           SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
@@ -62,7 +63,10 @@ jobs:
           SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
           SAKET_GEMINI_FREE_KEY: ${{ secrets.SAKET_GEMINI_FREE_KEY }}
           SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_OPENROUTER_API_KEY: ${{ secrets.SAKET_OPENROUTER_API_KEY }}
           SAKET_GROK_API_KEY: ${{ secrets.SAKET_GROK_API_KEY }}
+          SAKET_X_BEARER_TOKEN: ${{ secrets.SAKET_X_BEARER_TOKEN }}
+          SAKET_YOUTUBE_API_KEY: ${{ secrets.SAKET_YOUTUBE_API_KEY }}
           SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
           SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
           SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
@@ -83,6 +87,7 @@ jobs:
           SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
           SAKET_GEMINI_FREE_KEY: ${{ secrets.SAKET_GEMINI_FREE_KEY }}
           SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_OPENROUTER_API_KEY: ${{ secrets.SAKET_OPENROUTER_API_KEY }}
           SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
           SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
           SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}

@@ -1,0 +1,10 @@
+# The most each paid service may cost in a calendar month, in US dollars.
+#
+# A paid service that isn't listed can't be used at all. Set the same limit at the service
+# itself, with automatic recharge off: docs/SETUP.md says where.
+
+warn_from = 0.8   # say so once this share of a limit is used
+
+[monthly_usd]
+x = 5             # the X API
+openrouter = 5

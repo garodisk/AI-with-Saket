@@ -34,7 +34,10 @@ To run live research from this computer you also need [Claude Code](https://code
 | `SAKET_CODEX_API_KEY` | The same, instead of Claude | Paid per use |
 | `SAKET_GEMINI_FREE_KEY` | Research: YouTube videos | Free, within limits |
 | `SAKET_GEMINI_PAID_KEY` | The same, instead of the free key | Paid per use |
-| `SAKET_GROK_API_KEY` | Research: posts on X | Paid from prepaid credit |
+| `SAKET_X_BEARER_TOKEN` | Research: finding posts on X, with their numbers | Paid from prepaid credit |
+| `SAKET_OPENROUTER_API_KEY` | Research: Grok's search of X. Can also do the writing | Paid from prepaid credit |
+| `SAKET_GROK_API_KEY` | Grok's search of X, directly from xAI instead | Paid from prepaid credit |
+| `SAKET_YOUTUBE_API_KEY` | Research: how long new videos are and how many people watch them | Free |
 | `SAKET_GOOGLE_CLIENT_ID`, `SAKET_GOOGLE_CLIENT_SECRET`, `SAKET_GOOGLE_REFRESH_TOKEN` | Every `--mode production` run, video included: Drive and Gmail | Free |
 | `SAKET_ALERT_EMAIL` | Every production run: where alerts go | Free |
 | `SAKET_DRIVE_INBOX_FOLDER` | Inbox | Free |
@@ -55,11 +58,33 @@ To run live research from this computer you also need [Claude Code](https://code
 
 Make a key in [Google AI Studio](https://aistudio.google.com/), in a project **without billing**, and put it in `SAKET_GEMINI_FREE_KEY`. The program can't check for billing. Google may use what is sent on the free tier, so only public videos go there.
 
-### Grok
+### X
+
+The program searches public posts. It never posts, likes, follows or reads private messages.
+
+1. In the [X developer console](https://console.x.com/), sign up as a developer. Describe the use honestly: "Private weekly research about AI. Searches public posts, ranks them and links to them. No posting."
+2. Make an app and copy its **Bearer Token** into `SAKET_X_BEARER_TOKEN`. The other keys aren't needed.
+3. Buy $5 of credit. Set the **spending limit** for a billing cycle to $5 and leave **auto-recharge off**.
+
+X charges for each post it returns. Prices and searches are in `config/research.toml` and `config/sources.toml`.
+
+### OpenRouter
+
+One prepaid balance for many companies' models. The product uses it for Grok's search of X.
+
+1. On [OpenRouter](https://openrouter.ai/settings/credits), buy $5 of credit. A card costs at least $0.80 extra. Leave **auto top-up off**.
+2. Under **Keys**, make a key with a **credit limit of $5** that resets **monthly**. A key without a limit is refused.
+3. Put it in `SAKET_OPENROUTER_API_KEY`.
+
+### YouTube
+
+In a [Google Cloud](https://console.cloud.google.com/) project, turn on the **YouTube Data API v3**. Under **Credentials**, make an **API key**, restrict it to that API, and put it in `SAKET_YOUTUBE_API_KEY`. It needs no billing and no sign-in, because it reads only public pages.
+
+### Grok, without OpenRouter
 
 1. In the [xAI console](https://console.x.ai/), add a small prepaid balance, such as $5.
 2. Turn automatic top-up **off** and set the invoiced spending limit to $0. When the balance runs out, research carries on without X.
-3. Make a key and put it in `SAKET_GROK_API_KEY`. Each run also stops at `max_usd_per_run` in `config/providers.toml`.
+3. Make a key and put it in `SAKET_GROK_API_KEY`. Then [switch the job](#switch-provider-or-sign-in) to `grok`, and give `grok` a line in `config/spending.toml`.
 
 ### Google Drive and Gmail
 
@@ -95,6 +120,17 @@ Only for AI avatars. Real recordings never need it.
 1. Make a key in HeyGen's API settings and put it in `SAKET_HEYGEN_API_KEY`.
 2. Add a small balance, and check that automatic reload is off.
 3. In `config/video.toml`, set `usd_per_minute` from your plan's price list and `max_usd_per_video` to your limit. Nothing can be ordered before that.
+
+## Limits on spending
+
+Four locks, from the inside out. Any one of them stops the spending.
+
+1. **Each run:** `max_usd_per_run` in `config/providers.toml`, and `[x]` in `config/research.toml`.
+2. **Each month:** `config/spending.toml`. A paid service that isn't listed can't be used. A cost that can't be known counts in full.
+3. **At the service:** its own monthly limit, which you set above.
+4. **The prepaid balance,** with automatic recharge off.
+
+`uv run saket spending --mode dry-run` shows what this month has cost. Dry runs on a computer and production runs keep separate records, because only production uses Drive. The service's own limit covers both together.
 
 ## Turn on the cloud
 
@@ -139,6 +175,8 @@ input_usd_per_million = 1.25
 output_usd_per_million = 10.00
 ```
 
+- Every `paid_key` also needs a monthly limit under its name in `config/spending.toml`, such as `codex = 5`.
+- With OpenRouter, name the model too, such as `model = "meta/muse-spark-1.3"`. It never moves to another model or company by itself.
 - Claude with an API key needs `max_usd_per_run` but no prices, because it reports its own cost.
 - To go back to a plan, set `auth = "subscription"` and delete the cap and price lines.
 - Run `uv run saket setup` to see which credential is needed now, and try it with `--mode dry-run`.
@@ -173,6 +211,7 @@ From then on, publish from the new computer only.
 | `claude couldn't answer (HTTP 429)` | The plan's limit is reached. Run the same command later and it continues where it stopped |
 | `The claude command isn't installed` | Install Claude Code, or switch provider |
 | `The spending cap for this run is used up` | It did its job. Raise `max_usd_per_run` only if you mean to |
+| `This month's limit for … is used up` | The same, for `config/spending.toml`. Research carries on without that service |
 | `gitleaks is not installed` | Install it. `make check` needs it |
 | Every feed "couldn't be read" | Check the connection. On a managed computer, the network may block them |
 

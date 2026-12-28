@@ -78,6 +78,14 @@ Try it with `uv run saket research collect --mode dry-run`, which needs no crede
 | Many `claims_dropped` | The model quoted loosely. A few are normal. If most are dropped, try another model |
 | A gap for a feed that "no longer listed the start of the period" | It publishes a lot. Daily collection covers it |
 
+### See what it costs
+
+```
+uv run saket spending --mode dry-run
+```
+
+It shows this month's cost and limit for each paid service, or production's with `--mode production`. Limits are in `config/spending.toml`, and `docs/SETUP.md` explains [all four](SETUP.md#limits-on-spending).
+
 ## 2. Newsletters and posts
 
 You need a finished edition. Leave out `--mode production` to practise on made-up data.

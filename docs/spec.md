@@ -35,10 +35,10 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 
 | Job | Can be done by |
 |---|---|
-| `write` | `claude`, `codex`, `gemini` |
+| `write` | `claude`, `codex`, `gemini`, `openrouter` |
 | `search_web` | `claude`, `codex` |
 | `watch_video` | `gemini` |
-| `search_x` | `grok` |
+| `search_x` | `openrouter`, with a Grok model, or `grok` |
 
 | Provider | Sign-in |
 |---|---|
@@ -46,11 +46,21 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 | `codex` | `subscription`, never in GitHub Actions, or `paid_key` |
 | `gemini` | `free_key` or `paid_key` |
 | `grok` | `paid_key` |
+| `openrouter` | `paid_key`, with a model named and a key that has its own credit limit |
 
 - A `paid_key` needs `max_usd_per_run`. When the cap is reached, nothing more is asked in that run. One request can go past it, so the real limit is the account's prepaid balance.
+- `openrouter` stays with the model and company it was given. For writing, it refuses companies that keep what they are sent.
 - A paid request that gets no answer isn't repeated, and counts as having used the whole cap.
 - `claude` and `codex` run as their own command-line tools in an empty folder with an empty home, one credential and no other setting. The coding agents' own sign-ins are out of reach.
 - The program can't tell whether a Gemini key's project has billing turned on.
+
+## Spending
+
+- `config/spending.toml` holds the most each paid service may cost in a calendar month (UTC). A paid service without a line there can't be used.
+- What a request may cost is set aside before it is sent and corrected afterwards. A refused request costs nothing. If the answer or its cost is lost, the whole amount stays counted.
+- One request can cost more than what was set aside, so a month can end slightly over its limit. The next request is then refused.
+- The record is in the run's own storage. A computer's dry runs and production don't see each other's, so the limit at the service is the one that covers everything.
+- A used-up limit, a missing credential or a refused payment never starts another paid service in its place.
 
 ## Reading the web
 
