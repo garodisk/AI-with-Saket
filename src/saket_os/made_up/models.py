@@ -42,6 +42,18 @@ from saket_os.research.answers import (
     VideoNote,
     VideoNotes,
 )
+from saket_os.video.answers import (
+    Action,
+    Aside,
+    Asides,
+    CardIdea,
+    Change,
+    Changes,
+    LatinWord,
+    LatinWords,
+    Visuals,
+)
+from saket_os.video.project import Place, Template
 
 type Material = dict[str, Any]
 type MakeAnswer = Callable[[Material, Request[Any]], BaseModel]
@@ -283,3 +295,50 @@ def _note(material: Material, _request: Request[Any]) -> NoteParts:
             kind = StatementKind.EXPERIENCE
         statements.append(Statement(quote=sentence, text=sentence, kind=kind))
     return NoteParts(title="A made-up note", statements=statements)
+
+
+@answers(Asides)
+def _asides(material: Material, _request: Request[Any]) -> Asides:
+    found = [s for s in material["transcript"] if "again." in s["words"]]
+    return Asides(asides=[Aside(first=s["first"], last=s["last"]) for s in found])
+
+
+@answers(Visuals)
+def _visuals(material: Material, _request: Request[Any]) -> Visuals:
+    first = material["transcript"][0]
+    card = CardIdea(
+        first=first["first"],
+        last=first["last"],
+        template=Template.COMPARE,
+        title="Which plan first?",
+        lines=["Free: enough for most people", "Paid: for client files"],
+    )
+    return Visuals(cards=[card], cover_title="Try the free plan first")
+
+
+@answers(LatinWords)
+def _latin(material: Material, _request: Request[Any]) -> LatinWords:
+    spoken = dict(pair.split(":", 1) for pair in material["words"].split())
+    words = [
+        LatinWord(number=n, text="shabd" + "".join(re.findall(r"\d", spoken[str(n)])))
+        for n in material["write"]
+    ]
+    return LatinWords(words=words)
+
+
+@answers(Changes)
+def _changes(_material: Material, request: Request[Any]) -> Changes:
+    captions = "captions" in request.instructions.split("asks for this change:")[1][:200]
+    change = Change(
+        action=Action.CAPTIONS_OFF if captions else Action.COVER_TITLE,
+        first=0,
+        last=0,
+        text="" if captions else "A new title",
+        file="",
+        from_second=0,
+        picture="",
+        place=Place.FULL,
+        template=Template.POINTS,
+        lines=[],
+    )
+    return Changes(changes=[change], cannot_do="")

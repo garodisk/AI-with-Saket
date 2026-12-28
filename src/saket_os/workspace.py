@@ -11,13 +11,14 @@ from saket_os.credentials import Setting, local_environment, need
 from saket_os.google import drive_store, gmail_alerts, google_access
 from saket_os.http import Http
 from saket_os.inbox.folder import DriveInbox, Inbox, LocalInbox, MadeUpInbox
-from saket_os.made_up.media import MadeUpSpeech
+from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
 from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.providers import Budget, Metered, Provider, Usage, live_provider
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.speech import Speech, local_speech
 from saket_os.store import LocalStore, Store
+from saket_os.video.avatar import Avatars, HeyGen
 from saket_os.web import Web, public_web
 
 DATA = Path("data")
@@ -36,6 +37,8 @@ class Workspace:
     make_provider: Callable[[Job], Provider]
     open_inbox: Callable[[], Inbox]
     speech: Callable[[], Speech]
+    avatars: Callable[[], Avatars]
+    local: LocalStore  # for videos, which stay on this computer in every kind of run
     now: Callable[[], datetime] = utc_now
     _providers: dict[Job, Provider] = field(default_factory=dict)
 
@@ -71,6 +74,8 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             make,
             lambda: LocalInbox(DATA / "inbox"),
             local_speech,
+            lambda: heygen(environment),
+            LocalStore(DATA / mode),
         )
     return Workspace(
         mode,
@@ -80,7 +85,13 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         make,
         lambda: drive_inbox(environment),
         local_speech,
+        lambda: heygen(environment),
+        LocalStore(DATA / mode),
     )
+
+
+def heygen(environment: Mapping[str, str]) -> HeyGen:
+    return HeyGen(need(Setting.HEYGEN_API_KEY, environment, "AI avatars need it"))
 
 
 def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
@@ -88,7 +99,9 @@ def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
     return DriveInbox(google_access(environment), Http("Google Drive"), folder)
 
 
-def offline_workspace(store: Store, now: Callable[[], datetime] = utc_now) -> Workspace:
+def offline_workspace(
+    store: Store, now: Callable[[], datetime] = utc_now, local: LocalStore | None = None
+) -> Workspace:
     """Made-up pages and answers. No credential is read and nothing leaves the computer."""
     return Workspace(
         RunMode.OFFLINE,
@@ -98,5 +111,7 @@ def offline_workspace(store: Store, now: Callable[[], datetime] = utc_now) -> Wo
         lambda _job: Metered(FakeProvider(), Budget(None)),
         lambda: MadeUpInbox(now),
         MadeUpSpeech,
+        MadeUpAvatars,
+        local or LocalStore(DATA / RunMode.OFFLINE),
         now,
     )

@@ -75,7 +75,11 @@ Connect Instagram, YouTube and X in Buffer. Then make a personal key under **Set
 
 ### HeyGen
 
-Only for AI avatars. Make a key in HeyGen's API settings, add a small balance and check that automatic reload is off. Put the key in `SAKET_HEYGEN_API_KEY`. Real recordings never need it.
+Only for AI avatars. Real recordings never need it.
+
+1. Make a key in HeyGen's API settings and put it in `SAKET_HEYGEN_API_KEY`.
+2. Add a small balance, and check that automatic reload is off.
+3. In `config/video.toml`, set `usd_per_minute` from your plan's price list and `max_usd_per_video` to your limit. Nothing can be ordered before that.
 
 ## Turn on the cloud
 

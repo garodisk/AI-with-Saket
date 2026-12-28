@@ -183,6 +183,75 @@ uv run saket drafts revise x-1 "Say it as a question" --edition inbox-2026-12-28
 | `failed=1` | It is tried again, three times in all. An outage or a used-up plan doesn't count as a try. `show` gives the reason. After fixing it, `uv run saket inbox retry <name> --mode production` |
 | Nothing happens | The file is less than five minutes old, or the program can't see it. `uv run saket inbox look --mode production` counts what it sees |
 
+## 4. Video
+
+Runs on your Mac. Once, for speech to text: `uv sync --extra transcribe`. The first video downloads a speech model of about 1.6 GB.
+
+Use `--mode dry-run` or `--mode production` with your own recordings. The only difference is where scripts and inbox clips come from: your computer or Drive. Videos always stay on your Mac.
+
+### Make a first cut
+
+```
+uv run saket video new ~/Movies/talk.mov --name wrong-plan --mode dry-run
+```
+```
+video project=wrong-plan version=1 seconds=38.4 cuts=6 pictures=2
+/…/data/dry-run/video/wrong-plan/v1
+```
+
+In that folder, look at `review.md` first: it lists everything that was cut, and words to check. Then watch `captioned.mp4`.
+
+- A clip you sent from your phone: use its inbox name instead of a file, with `--mode production`.
+- No model at all: add `--plain`. You get fillers, repeats and pauses cut, and English captions.
+
+### Ask for changes
+
+```
+uv run saket video revise wrong-plan "keep 'usually', and cut the last sentence" --mode dry-run
+```
+```
+- kept "usually"
+- cut "Okay that's it."
+```
+
+More that you can ask for:
+
+| You want | Say |
+|---|---|
+| A caption fixed | "Write Codex instead of codecs" |
+| A card | "Show a card from 0:10 to 0:15 with three points: price, privacy, export" |
+| A cover title | "Cover title: Pay later" |
+| No captions | "Turn captions off" |
+
+Each request makes a new version, and the old ones stay. `--from 2` starts from version 2 again. A spelling that is always wrong belongs in `[captions.spelling]` in `config/video.toml`.
+
+### Show your own pictures
+
+```
+uv run saket video add wrong-plan ~/Movies/demo.mov --mode dry-run
+uv run saket video revise wrong-plan "replace the picture at 0:12 with demo" --mode dry-run
+```
+
+### Use an AI avatar
+
+This costs money each time, and needs [HeyGen](SETUP.md#heygen).
+
+1. `uv run saket video avatar --choices --mode production` lists avatars and voices. Put your choice and HeyGen's price per minute in `config/video.toml`.
+2. Make a script, as in [section 2](#turn-an-idea-into-a-video-script), and edit it until you approve it.
+3. `uv run saket video avatar script-3 --mode production` shows the words and the estimate, and orders nothing.
+4. The same command with `--approve-usd 2` orders that one video. If it stops halfway, run it again: it never orders twice.
+
+The result is a normal project that you can revise.
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `Speech to text isn't installed` | Run `uv sync --extra transcribe` |
+| `Nothing was changed`, with a reason | The request would cut a word that changes the meaning, or names something that isn't there. Say it another way, or name the word |
+| `… isn't where it was` | A recording moved. `video add` it again from its new place |
+| Wrong words in captions | Try a larger model in `config/speech.toml`, or correct them with a request |
+
 ## Give feedback in plain words
 
 Open the project in Claude Code or Codex and say what you want. Both read `AGENTS.md`, which tells them how to handle it.

@@ -61,6 +61,7 @@ LINK = re.compile(r"https?://[^\s<>\"')\]]+")
 class State(StrEnum):
     DRAFTED = "drafted"
     WAITING_FOR_VIDEO = "waiting_for_video"
+    IN_VIDEO = "in_video"  # `saket video new` took it over
     NOTHING_TO_USE = "nothing_to_use"  # no opinion and no readable source
     UNSUPPORTED = "unsupported"
     FAILED = "failed"

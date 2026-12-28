@@ -40,6 +40,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
+| `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` |
 | `src/saket_os/made_up/` | Made-up pages and answers for offline runs |
 | `config/` | Settings, prompts and the brand voice. The files you change most |
 | `tests/world.py` | A made-up world for whole-workflow tests: a clock, a store that can break, a mailbox |
@@ -113,6 +114,25 @@ An inbox item and a research edition are both a **batch**: a folder with a `sour
 
 > **Learn: design the data, not the feature.** The inbox reuses the whole drafts workflow because both agree on one small file format. When a new feature needs "the same, but for…", look first for the data shape that would make it the same.
 
+## An editable video
+
+```mermaid
+flowchart LR
+  recording[Recording] --> speech[Speech to text\nwords with times]
+  speech --> edit["project.json\ncuts, captions, pictures\nby word number"]
+  model[Model] -- suggests --> rules[Rules in code]
+  request[Your request] --> model
+  rules -- allows --> edit
+  edit --> timing[Timing\narithmetic] --> ffmpeg[FFmpeg and Pillow] --> files[Video, subtitles, cover]
+  recording --> ffmpeg
+```
+
+The edit is data, and the video is made from it. Everything is attached to words, not to seconds: when something earlier is cut, a card moves along by itself. Picture and sound are cut at the same whole frames, 1/30 of a second each, so they can't drift apart.
+
+> **Learn: let the model choose, not do.** A model never writes FFmpeg commands or changes the project file. It answers with a short list such as `cut, words 12 to 15`. Code checks each item ("that has 'unless' in it") and applies it to a copy. This is the idea behind *tool calling*: give a model a few safe verbs, and its mistakes become refusals instead of damage.
+
+> **Learn: paying at most once.** An avatar costs money. The order is written down *before* it is sent, with a key that HeyGen remembers for a day. If the answer gets lost, sending the same key again can't make a second video. After a day the key is forgotten, so the program stops and asks.
+
 ## Failing safely
 
 - **Steps are saved,** so an interrupted run continues. `tests/test_research.py` stops a run after every single save and checks that the next one finishes it with one set of files and at most one alert.
@@ -145,6 +165,7 @@ Logs are public, so `safe_log.log` accepts only numbers, dates, true or false an
 | Google Drive as storage | The owner already reads there, on a phone too | Two writers at once |
 | Our own small REST clients | A few calls each, and easy to test. Google's libraries would add much more code | We need many more calls |
 | Steps in plain Python, no agent framework | The steps are fixed and easy to follow | Steps that must choose their own next step |
+| FFmpeg and Pillow for video | Free, scriptable, and the same result every time. No browser or editing program to install | Animations that need more than sliding text and boxes |
 | Settings in TOML, prompts in Markdown | Easy to read, compare and change | |
 
 ## Tools

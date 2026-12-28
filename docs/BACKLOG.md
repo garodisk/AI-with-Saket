@@ -27,6 +27,10 @@ Nothing yet.
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
 | 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run |
 | 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
+| 11 | 2026-12-28 | The speech model often leaves out "um" without a trace, so some fillers stay in the video. Ask for a cut by the words around it |
+| 12 | 2026-12-28 | Video projects stay in `data/` on one Mac. Copy that folder to move them |
+| 13 | 2026-12-28 | Captions follow the times the speech model gives, which can be a tenth of a second off |
+| 14 | 2026-12-28 | A landscape recording is cropped to its middle. It doesn't follow the speaker |
 | 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
@@ -34,6 +38,9 @@ Nothing yet.
 
 ## Ideas
 
+- Muse or Seedance for B-roll, with the same approval and price rules as HeyGen.
+- Quiet background music from a folder of the owner's own licensed tracks.
+- Send an edit to a normal video editor, as an OpenTimelineIO or FCPXML file.
 - Look up a note's unsourced facts with web search, so they can be used with a source.
 - An independent spot check of ten claims a month, kept as a score.
 - Apify, only if a permitted source turns out to be unreachable without it.

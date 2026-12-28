@@ -243,7 +243,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Built in three parts:** real recordings with captions and plain-word changes, then animated explanations and B-roll, then avatars.
 - **Done when:** one English and one Hinglish recording keep their meaning, names and numbers; Hindi captions use Latin letters; qualifying words such as "unless" survive the cut; originals are never changed; a plain-word change alters only what it names and keeps the earlier version; the project can be reopened and edited; an avatar request never spends without approval; real recordings work with every paid service off.
 - **Risks:** Hinglish transcription quality and speed on the Mac. Test two or three real clips before building anything around a tool.
-- **Decide at the start:** transcription tool, the tool for animation, and the HeyGen budget.
+- **Decided for now:** faster-whisper for speech, FFmpeg for cutting and Pillow for captions and cards, all on the Mac and free. HeyGen needs a price per minute and a limit in `config/video.toml`, and approval for each video. Muse and Seedance stay planned until HeyGen proves too limited.
 
 ## Phase 7: Publishing
 

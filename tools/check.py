@@ -30,7 +30,7 @@ CHECKS = [
     Check("fast tests", tool("pytest", "-m", "not slow"), quick=True),
     Check(
         "all tests and coverage",
-        tool("pytest", "--cov", "-n", "4", "--dist", "worksteal"),
+        tool("pytest", "--cov", "-n", "auto", "--dist", "worksteal"),
         quick=False,
     ),
     Check("private files", [sys.executable, "tools/private_files.py"], quick=False),

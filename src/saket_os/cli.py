@@ -14,6 +14,7 @@ from saket_os.inbox import commands as inbox
 from saket_os.research import commands as research
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import Event, log, log_error
+from saket_os.video import commands as video
 
 
 def show_edition(_options: argparse.Namespace) -> int:
@@ -35,6 +36,7 @@ def parser() -> argparse.ArgumentParser:
     research.add_commands(commands)
     drafts.add_commands(commands)
     inbox.add_commands(commands)
+    video.add_commands(commands)
     return root
 
 

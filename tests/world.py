@@ -2,17 +2,19 @@
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
 from saket_os.editions import NEW_YORK
 from saket_os.inbox.folder import MadeUpInbox
-from saket_os.made_up.media import MadeUpSpeech
+from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
 from saket_os.made_up.models import ANSWERS, FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
 from saket_os.settings import Job, RunMode
+from saket_os.store import LocalStore
 from saket_os.workspace import Workspace
 
 
@@ -89,6 +91,8 @@ class World:
     web: Any = None
     inbox: Any = None
     speech: Any = None
+    avatars: Any = None
+    local: Path = Path("absent")  # a test that makes videos gives a folder
 
     def now(self) -> datetime:
         return self.moment.astimezone(UTC)
@@ -113,6 +117,8 @@ class World:
             make,
             lambda: self.inbox or MadeUpInbox(self.now),
             lambda: self.speech or MadeUpSpeech(),
+            lambda: self.avatars or MadeUpAvatars(),
+            LocalStore(self.local),
             self.now,
         )
 

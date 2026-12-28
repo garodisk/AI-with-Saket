@@ -8,6 +8,7 @@ What the product does, and the rules it keeps. When the code and this file disag
 | Weekly research | [specs/research.md](specs/research.md) |
 | Newsletters and posts | [specs/drafts.md](specs/drafts.md) |
 | Inbox | [specs/inbox.md](specs/inbox.md) |
+| Video | [specs/video.md](specs/video.md) |
 
 ## Kinds of run
 

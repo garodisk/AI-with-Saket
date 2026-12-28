@@ -1,0 +1,76 @@
+"""Runs FFmpeg, which comes with the project, and reads what a file is."""
+
+import re
+import subprocess
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import imageio_ffmpeg
+
+from saket_os.errors import OwnerError
+
+PICTURES = {".png", ".jpg", ".jpeg", ".webp"}
+HDR_CURVES = ("arib-std-b67", "smpte2084")  # what an iPhone and most HDR cameras record
+TO_NORMAL_COLOURS = (
+    "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,"
+    "zscale=t=bt709:m=bt709:r=tv,"
+)
+LONGEST_RUN_SECONDS = 3600
+
+
+@dataclass(frozen=True)
+class About:
+    seconds: float
+    width: int
+    height: int
+    sound: bool
+    hdr: bool
+
+
+def _ffmpeg(arguments: Sequence[str], folder: Path | None = None) -> subprocess.CompletedProcess:
+    tool = imageio_ffmpeg.get_ffmpeg_exe()
+    return subprocess.run(  # noqa: S603 - a list of arguments, with no shell
+        [tool, "-hide_banner", "-nostdin", *arguments],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        cwd=folder,
+        timeout=LONGEST_RUN_SECONDS,
+        check=False,
+    )
+
+
+def run(step: str, arguments: Sequence[str], folder: Path) -> None:
+    """Runs one step in a folder. What went wrong is written there, not in the log."""
+    try:
+        done = _ffmpeg(["-y", "-loglevel", "error", *arguments], folder)
+    except subprocess.TimeoutExpired:
+        raise OwnerError(f"FFmpeg took too long: {step}") from None
+    if done.returncode != 0:
+        (folder / "ffmpeg-error.txt").write_text(done.stderr)
+        raise OwnerError(f"FFmpeg couldn't finish: {step}. The project's folder says why")
+
+
+def look_at(path: Path) -> About:
+    """What FFmpeg says about a file, as it will be shown: a turned phone's video is turned back."""
+    text = _ffmpeg(["-i", str(path)]).stderr
+    video = re.search(r"Stream #.*?Video: (.*)", text)
+    size = re.search(r"\b(\d{2,5})x(\d{2,5})\b", video[1]) if video else None
+    if not video or not size:
+        raise OwnerError("This file has no picture that FFmpeg can read")
+    width, height = int(size[1]), int(size[2])
+    turned = re.search(r"rotation of (-?\d+)", text)
+    if turned and abs(int(turned[1])) % 180 == 90:
+        width, height = height, width
+    length = re.search(r"Duration: (\d+):(\d+):([\d.]+)", text)
+    seconds = 0.0
+    if length and path.suffix.lower() not in PICTURES:
+        seconds = int(length[1]) * 3600 + int(length[2]) * 60 + float(length[3])
+    return About(
+        seconds=seconds,
+        width=width,
+        height=height,
+        sound=bool(re.search(r"Stream #.*?Audio:", text)),
+        hdr=any(curve in video[1] for curve in HDR_CURVES),
+    )

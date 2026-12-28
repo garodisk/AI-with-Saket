@@ -35,6 +35,7 @@ class Event(StrEnum):
     GOOGLE = "google"
     DRAFT = "draft"
     INBOX = "inbox"
+    VIDEO = "video"
 
 
 def log(event: Event, **fields: SafeValue) -> None:
