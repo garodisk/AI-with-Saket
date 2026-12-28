@@ -44,14 +44,14 @@ def test_switching_provider_changes_only_the_settings(
     path = tmp_path / "providers.toml"
     path.write_text(settings)
     provider = provider_for(
-        Job.WRITE, RunMode.DRY_RUN, load_provider_settings(path), ENVIRONMENT, LIVE
+        Job.WRITE, load_provider_settings(path), ENVIRONMENT, RunMode.DRY_RUN, LIVE
     )
     assert write_a_summary(provider) == answer
 
 
 @pytest.mark.parametrize("job", Job)
-def test_offline_always_uses_the_fake_provider(job: Job) -> None:
-    provider = provider_for(job, RunMode.OFFLINE, load_provider_settings(), ENVIRONMENT, LIVE)
+def test_offline_is_the_default_and_always_uses_the_fake_provider(job: Job) -> None:
+    provider = provider_for(job, load_provider_settings(), ENVIRONMENT, live=LIVE)
     assert isinstance(provider, FakeProvider)
     result = provider.run(Request("Summarize"))
     assert result.text
@@ -61,4 +61,4 @@ def test_offline_always_uses_the_fake_provider(job: Job) -> None:
 @pytest.mark.parametrize("mode", [RunMode.DRY_RUN, RunMode.PRODUCTION])
 def test_a_provider_that_is_not_built_is_an_error(mode: RunMode) -> None:
     with pytest.raises(OwnerError, match="isn't built yet"):
-        provider_for(Job.WRITE, mode, load_provider_settings(), ENVIRONMENT, live={})
+        provider_for(Job.WRITE, load_provider_settings(), ENVIRONMENT, mode, live={})

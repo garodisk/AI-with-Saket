@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from saket_os.credentials import find_credential, local_environment
+from saket_os.credentials import find_credential, local_environment, source_for
 from saket_os.editions import edition_for
 from saket_os.errors import OwnerError
 from saket_os.safe_log import Event, log, log_error
@@ -38,7 +38,14 @@ def show_jobs(options: argparse.Namespace) -> int:
         except OwnerError as problem:
             state = CredentialState.MISSING
             problems.append(problem)
-        log(Event.JOB, name=job, provider=chosen.provider, auth=chosen.auth, credential=state)
+        log(
+            Event.JOB,
+            name=job,
+            provider=chosen.provider,
+            auth=chosen.auth,
+            setting=source_for(chosen).setting,
+            credential=state,
+        )
     for problem in problems:
         log_error(problem)
     return 1 if problems else 0

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 TOOLS = Path(sys.executable).parent
+SCAN_FILES = ["--config", "tools/gitleaks_files.toml", "--no-banner", "--redact"]
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,7 @@ CHECKS = [
     Check("fast tests", tool("pytest", "-m", "not slow"), quick=True),
     Check("all tests and coverage", tool("pytest", "--cov"), quick=False),
     Check("private files", [sys.executable, "tools/private_files.py"], quick=False),
-    Check("secrets in files", ["gitleaks", "dir", ".", "--no-banner", "--redact"], quick=False),
+    Check("secrets in files", ["gitleaks", "dir", ".", *SCAN_FILES], quick=False),
     Check("secrets in history", ["gitleaks", "git", ".", "--no-banner", "--redact"], quick=False),
 ]
 

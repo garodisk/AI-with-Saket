@@ -63,6 +63,14 @@ def test_a_chatgpt_login_is_refused_on_github_only() -> None:
     assert find_credential(paid, EVERYTHING | {"GITHUB_ACTIONS": "true"})
 
 
+def test_the_coding_agents_own_codex_folder_is_refused(tmp_path: Path) -> None:
+    codex = job(ProviderName.CODEX, Auth.SUBSCRIPTION)
+    for folder in ("~/.codex", str(Path.home() / ".codex")):
+        with pytest.raises(OwnerError, match="Codex's own folder"):
+            find_credential(codex, {"SAKET_CODEX_LOGIN_DIR": folder})
+    assert find_credential(codex, {"SAKET_CODEX_LOGIN_DIR": str(tmp_path)})
+
+
 def test_a_credential_does_not_show_its_value() -> None:
     credential = find_credential(job(ProviderName.GROK, Auth.PAID_KEY), EVERYTHING)
     assert credential.value not in repr(credential)

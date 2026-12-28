@@ -26,6 +26,8 @@ def run_hook(name: str, call: dict[str, Any], project: Path) -> subprocess.Compl
         {"file_path": "/project/.env"},
         {"file_path": ".env.local"},
         {"path": ".env"},
+        {"pattern": "KEY", "glob": ".env*"},
+        {"command": "cat .e*"},
         {"command": "cat .env"},
         {"command": "cat ./.env | head -1"},
         {"command": "echo KEY=1 >> .env"},
@@ -34,6 +36,13 @@ def run_hook(name: str, call: dict[str, Any], project: Path) -> subprocess.Compl
         {"command": "sort --output=.env names"},
         {"command": "cat <<EOF > .env\nKEY=1\nEOF"},
         {"command": "cat '.env"},
+        {"command": 'echo "$(cat .env)"'},
+        {"command": "bash -c 'cat .env'"},
+        {"command": "echo `cat .env`"},
+        {"command": "bash <<EOF\ncat .env\nEOF"},
+        {"command": "echo ${#x}; cat .env"},
+        {"command": "cat .ENV"},
+        {"command": 'git commit -m "$(cat .env)"'},
     ],
 )
 def test_env_is_blocked(given: dict[str, str], tmp_path: Path) -> None:
@@ -51,6 +60,10 @@ def test_env_is_blocked(given: dict[str, str], tmp_path: Path) -> None:
         {"command": "git commit -m 'Block edits to .env files'"},
         {"command": "cat <<'EOF' > notes.md\nNever edit .env here\nEOF"},
         {"command": "make setup"},
+        {"command": "ls *"},
+        {"command": 'git commit -m "Block .env edits" && git push'},
+        {"command": "echo .environment"},
+        {"pattern": "KEY", "glob": "*.py"},
     ],
 )
 def test_everything_else_is_allowed(given: dict[str, str], tmp_path: Path) -> None:

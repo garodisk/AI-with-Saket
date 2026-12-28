@@ -89,6 +89,29 @@ def test_a_broken_file_fails_its_check(project: Path, name: str) -> None:
     assert message in after.stdout + after.stderr
 
 
+def test_one_failure_fails_the_whole_run_and_the_rest_still_run(project: Path) -> None:
+    path, body, _message = BROKEN["format"]
+    (project / path).write_text(body)
+    run = subprocess.run(
+        [sys.executable, "tools/check.py"],
+        cwd=project,
+        env=os.environ | {"PYTHONPATH": str(project / "src")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert run.returncode == 1
+    assert run.stdout.splitlines()[-7:] == [
+        "FAIL  format",
+        "PASS  lint",
+        "PASS  types",
+        "PASS  all tests and coverage",
+        "PASS  private files",
+        "PASS  secrets in files",
+        "PASS  secrets in history",
+    ]
+
+
 def test_low_coverage_fails(project: Path) -> None:
     for path in (project / "tests").glob("test_*.py"):
         if path.name != "test_editions.py":
@@ -109,15 +132,20 @@ def test_a_private_file_added_by_force_fails(project: Path, name: str) -> None:
     assert name in run.stdout
 
 
-def test_a_secret_in_history_fails(project: Path) -> None:
+@pytest.mark.parametrize("name", ["leak.py", ".private/keys.py"])
+def test_a_secret_deleted_later_still_fails(project: Path, name: str) -> None:
     git(project, "commit", "--quiet", "--message", "Clean")
     assert check(project, "secrets in history").returncode == 0
-    (project / "leak.py").write_text(made_up_secret())
-    git(project, "add", "leak.py")
+    (project / name).parent.mkdir(exist_ok=True)
+    (project / name).write_text(made_up_secret())
+    git(project, "add", "--force", name)
     git(project, "commit", "--quiet", "--message", "Leak")
-    git(project, "rm", "--quiet", "leak.py")
+    git(project, "rm", "--quiet", name)
     git(project, "commit", "--quiet", "--message", "Remove it again")
-    assert check(project, "secrets in history").returncode == 1
+    run = check(project, "secrets in history")
+    assert run.returncode == 1
+    assert "leaks found: 1" in run.stdout + run.stderr
+    assert (check(project, "private files").returncode == 1) == (name != "leak.py")
 
 
 def test_the_commit_hook_refuses_a_secret_and_a_private_file(project: Path) -> None:
@@ -131,10 +159,14 @@ def test_the_commit_hook_refuses_a_secret_and_a_private_file(project: Path) -> N
 
     (project / "leak.py").write_text(made_up_secret())
     git(project, "add", "leak.py")
-    assert git(project, "commit", "--message", "Leak").returncode != 0
+    refused = git(project, "commit", "--message", "Leak")
+    assert refused.returncode != 0
+    assert "leaks found: 1" in refused.stdout + refused.stderr
     git(project, "rm", "--quiet", "--force", "leak.py")
 
     (project / "clip.mp4").write_text("private")
     git(project, "add", "--force", "clip.mp4")
-    assert git(project, "commit", "--message", "Clip").returncode != 0
+    refused = git(project, "commit", "--message", "Clip")
+    assert refused.returncode != 0
+    assert "Private file in Git" in refused.stdout + refused.stderr
     assert git(project, "log", "--format=%s").stdout.split("\n")[0] == "Fine"

@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -12,30 +13,42 @@ from saket_os.settings import Auth, JobSettings, ProviderName
 ENV_FILE = Path(".env")
 
 
+class Setting(StrEnum):
+    """The names the owner fills in, in .env or on GitHub."""
+
+    CLAUDE_SUBSCRIPTION = "SAKET_CLAUDE_SUBSCRIPTION_TOKEN"
+    CLAUDE_API_KEY = "SAKET_CLAUDE_API_KEY"
+    CODEX_LOGIN_DIR = "SAKET_CODEX_LOGIN_DIR"
+    CODEX_API_KEY = "SAKET_CODEX_API_KEY"
+    GEMINI_FREE_KEY = "SAKET_GEMINI_FREE_KEY"
+    GEMINI_PAID_KEY = "SAKET_GEMINI_PAID_KEY"
+    GROK_API_KEY = "SAKET_GROK_API_KEY"
+
+
 @dataclass(frozen=True)
 class CredentialSource:
-    setting: str  # the name the owner fills in
+    setting: Setting
     tool_variable: str  # the name the provider's own tool looks for
 
 
 SOURCES = {
     (ProviderName.CLAUDE, Auth.SUBSCRIPTION): CredentialSource(
-        "SAKET_CLAUDE_SUBSCRIPTION_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"
+        Setting.CLAUDE_SUBSCRIPTION, "CLAUDE_CODE_OAUTH_TOKEN"
     ),
     (ProviderName.CLAUDE, Auth.PAID_KEY): CredentialSource(
-        "SAKET_CLAUDE_API_KEY", "ANTHROPIC_API_KEY"
+        Setting.CLAUDE_API_KEY, "ANTHROPIC_API_KEY"
     ),
     (ProviderName.CODEX, Auth.SUBSCRIPTION): CredentialSource(
-        "SAKET_CODEX_LOGIN_DIR", "CODEX_HOME"
+        Setting.CODEX_LOGIN_DIR, "CODEX_HOME"
     ),
-    (ProviderName.CODEX, Auth.PAID_KEY): CredentialSource("SAKET_CODEX_API_KEY", "CODEX_API_KEY"),
+    (ProviderName.CODEX, Auth.PAID_KEY): CredentialSource(Setting.CODEX_API_KEY, "CODEX_API_KEY"),
     (ProviderName.GEMINI, Auth.FREE_KEY): CredentialSource(
-        "SAKET_GEMINI_FREE_KEY", "GEMINI_API_KEY"
+        Setting.GEMINI_FREE_KEY, "GEMINI_API_KEY"
     ),
     (ProviderName.GEMINI, Auth.PAID_KEY): CredentialSource(
-        "SAKET_GEMINI_PAID_KEY", "GEMINI_API_KEY"
+        Setting.GEMINI_PAID_KEY, "GEMINI_API_KEY"
     ),
-    (ProviderName.GROK, Auth.PAID_KEY): CredentialSource("SAKET_GROK_API_KEY", "XAI_API_KEY"),
+    (ProviderName.GROK, Auth.PAID_KEY): CredentialSource(Setting.GROK_API_KEY, "XAI_API_KEY"),
 }
 
 # What a command-line tool needs to start. HOME is left out on purpose: see child_environment.
@@ -70,7 +83,15 @@ def find_credential(job: JobSettings, environment: Mapping[str, str]) -> Credent
         raise OwnerError(
             f"{source.setting} is missing. {job.provider} needs it to sign in with {job.auth}"
         )
+    if source.setting is Setting.CODEX_LOGIN_DIR and _is_the_coding_agents_codex(value):
+        raise OwnerError(
+            f"{source.setting} is Codex's own folder. Give the product a sign-in of its own"
+        )
     return Credential(source, value)
+
+
+def _is_the_coding_agents_codex(folder: str) -> bool:
+    return Path(folder).expanduser().resolve() == (Path.home() / ".codex").resolve()
 
 
 def child_environment(

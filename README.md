@@ -26,7 +26,7 @@ Tests and offline runs need none. For live runs, [`config/providers.toml`](confi
 |---|---|
 | `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Run `claude setup-token` while signed in to your own Claude plan. No API key needed. It lasts a year |
 | `SAKET_CLAUDE_API_KEY` | Claude Console. Paid |
-| `SAKET_CODEX_LOGIN_DIR` | The folder where `codex login` saved a ChatGPT sign-in, usually `~/.codex` written out in full. Mac only |
+| `SAKET_CODEX_LOGIN_DIR` | A folder with a ChatGPT sign-in just for the product. Run `mkdir -p ~/.codex-saket && CODEX_HOME=~/.codex-saket codex login`, then use that folder. Codex's own `~/.codex` is refused. Mac only |
 | `SAKET_CODEX_API_KEY` | OpenAI Platform. Paid |
 | `SAKET_GEMINI_FREE_KEY` | Google AI Studio, in a project without billing. Google may use what is sent, so it gets public videos only |
 | `SAKET_GEMINI_PAID_KEY` | Google AI Studio, in a project with billing. Paid |

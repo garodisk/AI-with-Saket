@@ -49,9 +49,9 @@ LIVE_PROVIDERS: dict[ProviderName, ProviderFactory] = {}
 
 def provider_for(
     job: Job,
-    mode: RunMode,
     settings: ProviderSettings,
     environment: Mapping[str, str],
+    mode: RunMode = RunMode.OFFLINE,
     live: Mapping[ProviderName, ProviderFactory] = LIVE_PROVIDERS,
 ) -> Provider:
     if mode is RunMode.OFFLINE:

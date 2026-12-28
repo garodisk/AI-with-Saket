@@ -25,7 +25,7 @@ def test_only_the_chosen_job_needs_its_credential(
     monkeypatch.setenv("SAKET_CLAUDE_SUBSCRIPTION_TOKEN", "a-private-token")
     assert main(["jobs", "write"]) == 0
     shown = capsys.readouterr()
-    assert "credential=ready" in shown.out
+    assert "setting=SAKET_CLAUDE_SUBSCRIPTION_TOKEN credential=ready" in shown.out
     assert shown.err == ""
     assert "a-private-token" not in shown.out
 
