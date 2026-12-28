@@ -59,22 +59,26 @@ class Desk:
     posts: dict[str, tuple[str, Public, datetime]] = field(default_factory=dict)
     lose_answer: bool = False
     problem: BaseException | None = None
-    uploads: list[Path] = field(default_factory=list)
+    uploads: list[bytes] = field(default_factory=list)
+    accounts: str = "c"  # changes when other accounts are connected
+    meanwhile: Callable[[], object] = field(default=lambda: None)  # happens during a slow request
     seen: Seen = field(default_factory=lambda: Seen(BufferState.WAITING))
     connected: bool = True
     now: Callable[[], datetime] = field(default=lambda: World().now())
 
     def channels(self) -> list[Channel]:
         return [
-            Channel(f"c-{service}", service, service.title(), working=self.connected)
+            Channel(f"{self.accounts}-{service}", service, service.title(), working=self.connected)
             for service in ("instagram", "youtube", "twitter", "linkedin")
         ]
 
-    def upload(self, file: Path, most_wait_seconds: float) -> str:
-        self.uploads.append(file)
+    def upload(self, name: str, film: bytes, most_wait_seconds: float) -> str:
+        self.uploads.append(film)
+        self.meanwhile()
         return f"asset-{len(self.uploads)}"
 
     def create(self, channel: str, public: Public, asset: str) -> str:
+        self.meanwhile()
         if self.problem:
             raise self.problem
         name = f"post-{len(self.posts) + 1}"
@@ -216,7 +220,7 @@ def test_a_change_ends_the_approval(studio: Studio, change: tuple[str, ...]) -> 
 
 @pytest.mark.parametrize(
     "change",
-    [{"send": Send.SCHEDULE}, {"visibility": Visibility.UNLISTED}, {"name": "Twitter"}, None],
+    [{"send": Send.SCHEDULE}, {"visibility": Visibility.UNLISTED}, None],
 )
 def test_changed_channel_settings_end_the_approval(
     studio: Studio, settings: PublishingSettings, change: dict[str, Any] | None
@@ -232,6 +236,20 @@ def test_changed_channel_settings_end_the_approval(
         assert not studio.post().approved
         assert studio.run("approve", X_DRAFT, "--code", studio.post().code) == 0
         assert studio.run("send") == 0
+
+
+def test_another_account_in_buffer_needs_a_new_approval(
+    studio: Studio, capsys: pytest.CaptureFixture[str]
+) -> None:
+    studio.approved()
+    assert studio.post().public.account == "Twitter"
+    studio.desk.accounts = "other"
+    assert studio.run("send") == 1
+    assert "another account" in capsys.readouterr().err
+    assert studio.desk.posts == {}
+    assert studio.run("approve", X_DRAFT, "--code", studio.post().code) == 0
+    assert studio.run("send") == 0
+    assert [where for where, _, _ in studio.desk.posts.values()] == ["other-twitter"]
 
 
 def test_a_draft_that_changed_or_has_a_corrected_fact_is_not_sent(studio: Studio) -> None:
@@ -277,13 +295,17 @@ def test_the_owner_can_approve_at_the_keyboard(
 
 def test_pausing_stops_all_sending(studio: Studio, capsys: pytest.CaptureFixture[str]) -> None:
     studio.approved()
-    assert studio.run("pause") == 0
+    assert studio.run("pause", "--mode", "production") == 0
     assert studio.run("send") == 1
     assert studio.run("send", X_DRAFT) == 1
     assert "paused" in capsys.readouterr().err
     assert studio.desk.posts == {}
-    assert studio.run("resume") == 0
-    assert studio.run("send") == 0
+    with pytest.raises(SystemExit):
+        studio.run("pause")  # pausing a made-up run by mistake would be dangerous
+    assert studio.run("resume", "--mode", "production") == 0
+    studio.approved("x-2026-12-28-x-2")
+    studio.desk.meanwhile = lambda: studio.run("pause", "--mode", "production")
+    assert studio.run("send") == 1  # paused after the first one
     assert len(studio.desk.posts) == 1
 
 
@@ -299,6 +321,42 @@ def test_a_lost_answer_is_found_in_buffer_and_not_sent_again(studio: Studio) -> 
     assert studio.run("send") == 0
     assert (studio.post().state, studio.post().buffer_id) == (State.IN_BUFFER, "post-1")
     assert len(studio.desk.posts) == 1
+
+
+def test_the_attempt_is_saved_before_the_request(studio: Studio) -> None:
+    studio.approved()
+    states: list[State] = []
+    studio.desk.meanwhile = lambda: states.append(studio.post().state)
+    assert studio.run("send") == 0
+    assert states == [State.SENDING]
+
+
+def test_no_other_command_changes_the_queue_during_a_send(studio: Studio) -> None:
+    studio.approved()
+    second = studio.approved("x-2026-12-28-x-2")
+    results: list[int] = []
+
+    def others() -> None:
+        code = studio.post(second).code
+        for command in (
+            ("send",),
+            ("send", second),
+            ("drop", second),
+            ("change", second, "--text", "New words"),
+            ("approve", second, "--code", code),
+            ("prepare", "x-3", "--channel", "x"),
+            ("check",),
+            ("retry", second),
+            ("done", second, "--url", "https://x.test"),
+        ):
+            results.append(studio.run(*command))
+
+    studio.desk.meanwhile = others
+    assert studio.run("send") == 0
+    assert set(results) == {1}
+    assert len(studio.desk.posts) == 2
+    studio.desk.meanwhile = lambda: None
+    assert studio.run("send") == 0  # and the lock is gone again
 
 
 def test_a_power_cut_while_sending_does_not_send_twice(studio: Studio) -> None:
@@ -321,10 +379,17 @@ def test_a_power_cut_while_sending_does_not_send_twice(studio: Studio) -> None:
     assert len(studio.desk.posts) == 1
 
 
-def test_an_older_post_with_the_same_words_is_not_taken_for_a_lost_one(studio: Studio) -> None:
+@pytest.mark.parametrize("a_day_later", [True, False])
+def test_an_older_post_with_the_same_words_is_not_taken_for_a_lost_one(
+    studio: Studio, a_day_later: bool
+) -> None:
     studio.approved()
     studio.run("send")
-    studio.world.pass_time(days=1)
+    if a_day_later:
+        studio.world.pass_time(days=1)
+        queue = load_queue(studio.world.store)
+        queue.posts[0].buffer_id = "forgotten"
+        save_queue(studio.world.store, queue)
     assert studio.run("prepare", "x-1", "--channel", "x", "--again") == 0
     again = f"{X_DRAFT}-2"
     assert studio.run("approve", again, "--code", studio.post(again).code) == 0
@@ -332,6 +397,9 @@ def test_an_older_post_with_the_same_words_is_not_taken_for_a_lost_one(studio: S
     assert studio.run("send") == 1
     assert studio.run("check") == 1
     assert studio.post(again).state is State.UNCERTAIN
+    # The owner finds it there, and says so.
+    assert studio.run("done", again, "--url", "https://x.com/2") == 0
+    assert studio.post(again).state is State.PUBLISHED
 
 
 def test_a_refusal_needs_a_new_approval_and_waiting_does_not(
@@ -385,16 +453,12 @@ def test_a_failed_or_deleted_post_is_noticed(studio: Studio) -> None:
     assert studio.run("prepare", "x-2", "--channel", "x") == 0  # so it may go again
 
 
-def test_a_channel_to_be_connected_again_does_not_block_a_look_at_the_rest(studio: Studio) -> None:
+def test_a_channel_to_be_connected_again_keeps_the_approval(studio: Studio) -> None:
     studio.approved()
     studio.desk.connected = False
     assert studio.run("send") == 1
     assert studio.post().approved
-    queue = load_queue(studio.world.store)
-    queue.posts[0].state = State.UNCERTAIN
-    save_queue(studio.world.store, queue)
-    assert studio.run("check") == 1
-    assert studio.post().state is State.UNCERTAIN
+    assert studio.run("prepare", "x-2", "--channel", "x") == 1
 
 
 # What may be published
@@ -404,7 +468,8 @@ def public(**changes: Any) -> Public:
     fine = {
         "channel": "youtube",
         "service": Service.YOUTUBE,
-        "account": "",
+        "account": "Me",
+        "destination": "c-youtube",
         "send": Send.DRAFT,
         "visibility": Visibility.PUBLIC,
         "title": "T",
@@ -453,6 +518,8 @@ def test_a_dry_run_publishes_nothing(studio: Studio, monkeypatch: pytest.MonkeyP
     workspace.mode = RunMode.DRY_RUN
     monkeypatch.setattr(commands, "open_workspace", lambda _mode: workspace)
     assert studio.run("send") == 1
+    workspace.publisher = lambda: pytest.fail("a dry run needs no Buffer key to prepare")
+    assert studio.run("prepare", "x-2", "--channel", "x") == 0
     assert studio.desk.posts == {}
 
 
@@ -510,6 +577,9 @@ def test_a_page_never_runs_what_the_text_contains() -> None:
 
 def test_times_are_new_york_times() -> None:
     assert commands.moment("2026-12-30 18:00").isoformat() == "2026-12-30T18:00:00-05:00"
+    assert commands.moment("2026-07-01 18:00").isoformat() == "2026-07-01T18:00:00-04:00"
+    with pytest.raises(argparse.ArgumentTypeError, match="clocks skip"):
+        commands.moment("2027-03-14 02:30")
     assert commands.moment("2026-12-30T18:00+00:00").utcoffset() == timedelta(0)
     with pytest.raises(argparse.ArgumentTypeError):
         commands.moment("tomorrow")
@@ -519,7 +589,9 @@ def test_times_are_new_york_times() -> None:
 
 
 @pytest.mark.slow
-def test_a_video_goes_out_with_the_file_that_was_approved(studio: Studio, tmp_path: Path) -> None:
+def test_a_video_goes_out_with_the_file_that_was_approved(
+    studio: Studio, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     frame = load_video_settings().frame.model_copy(update={"width": 270, "height": 480})
     small = load_video_settings().model_copy(update={"frame": frame})
     workspace = studio.world.workspace()
@@ -538,15 +610,41 @@ def test_a_video_goes_out_with_the_file_that_was_approved(studio: Studio, tmp_pa
     film = file.read_bytes()
     file.write_bytes(b"another film")
     assert studio.run("send") == 1
+    file.write_bytes(film)
+    channels = studio.desk.channels
+
+    def swapped() -> list[Channel]:
+        file.write_bytes(b"another film")  # after the first look at the file
+        return channels()
+
+    monkeypatch.setattr(studio.desk, "channels", swapped)
+    assert studio.run("send") == 1
     assert studio.desk.uploads == []
+    monkeypatch.setattr(studio.desk, "channels", channels)
     file.write_bytes(film)
     studio.desk.problem = ServiceError("Buffer", "couldn't be reached")
     assert studio.run("send") == 1
     studio.desk.problem = None
     assert studio.run("send") == 0
-    assert studio.desk.uploads == [file.resolve()]  # once, though it was tried twice
-    assert studio.run("prepare", "talk", "--channel", "instagram", "--text", "My words") == 0
-    assert studio.posts()[-1].public.text == "My words"
+    assert studio.desk.uploads == [film]  # once, though it was tried twice
+
+    at = ("--at", "2026-12-28 21:30")
+    assert studio.run("prepare", "talk", "--channel", "instagram", "--text", "Words", *at) == 0
+    reel = studio.posts()[-1]
+    assert reel.public.text == "Words"
+    for change in (
+        lambda: studio.run("pause", "--mode", "production"),
+        lambda: studio.world.pass_time(hours=1),
+    ):
+        assert studio.run("approve", reel.id, "--code", studio.post(reel.id).code) == 0
+        studio.desk.meanwhile = change
+        assert studio.run("send") == 1  # it changed while the video was being uploaded
+        studio.desk.meanwhile = lambda: None
+        assert studio.run("resume", "--mode", "production") == 0
+        queue = load_queue(studio.world.store)
+        queue.posts[-1].asset = ""
+        save_queue(studio.world.store, queue)
+    assert len(studio.desk.posts) == 1
 
 
 @pytest.mark.parametrize(
@@ -623,6 +721,10 @@ def failed(code: str) -> httpx.Response:
     return httpx.Response(200, json={"errors": [error], "data": None})
 
 
+def said(kind: str) -> httpx.Response:
+    return answer({"createPost": {"__typename": kind, "message": "private words"}})
+
+
 @pytest.mark.parametrize(
     ("given", "kind"),
     [
@@ -636,7 +738,11 @@ def failed(code: str) -> httpx.Response:
         (failed("FORBIDDEN"), ServiceError),
         (failed("RATE_LIMIT_EXCEEDED"), ServiceError),
         (httpx.Response(429), ServiceError),
-        (answer({"createPost": {"message": "Too long"}}), RefusedError),
+        (said("InvalidInputError"), RefusedError),
+        (said("LimitReachedError"), RefusedError),
+        (said("UnexpectedError"), UncertainError),
+        (said("RestProxyError"), UncertainError),
+        (said("SomethingNew"), UncertainError),
     ],
 )
 def test_only_a_clear_refusal_counts_as_not_sent(
@@ -650,15 +756,13 @@ def test_only_a_clear_refusal_counts_as_not_sent(
     assert len(sent.requests) == 1  # never repeated by the connection
 
 
-def test_an_upload_waits_until_buffer_can_use_it(tmp_path: Path) -> None:
-    film = tmp_path / "captioned.mp4"
-    film.write_bytes(b"film")
+def test_an_upload_waits_until_buffer_can_use_it() -> None:
     client, sent = buffer(
         httpx.Response(201, json={"id": "a1", "status": "processing"}),
         answer({"assets": [{"id": "a1", "status": "processing"}]}),
         answer({"assets": [{"id": "a1", "status": "ready"}]}),
     )
-    assert client.upload(film, 60) == "a1"
+    assert client.upload("captioned.mp4", b"film", 60) == "a1"
     request = sent.requests[0]
     assert str(request.url) == "https://uploads.buffer.com/uploads"
     assert request.headers["Upload-Length"] == "4"
@@ -667,11 +771,9 @@ def test_an_upload_waits_until_buffer_can_use_it(tmp_path: Path) -> None:
 
     client, _ = buffer(httpx.Response(201, json={"id": "a1", "status": "failed"}))
     with pytest.raises(ServiceError, match="process"):
-        client.upload(film, 60)
-    with film.open("wb") as file:
-        file.truncate(MOST_BYTES + 1)
+        client.upload("captioned.mp4", b"film", 60)
     with pytest.raises(ServiceError, match="100 MB"):
-        client.upload(film, 60)
+        client.upload("captioned.mp4", bytes(MOST_BYTES + 1), 60)
 
 
 def page(nodes: list[dict[str, Any]], after: str | None = None) -> httpx.Response:
@@ -690,7 +792,9 @@ def test_posts_are_found_by_their_words_and_time_across_pages() -> None:
     since = datetime.fromisoformat("2026-12-28T12:01:00+00:00")
     assert client.find("c1", "Same words", since) == ["new"]
     assert sent.sent(1)["variables"]["after"] == "next"
-    assert sent.sent(0)["variables"]["input"]["filter"] == {"channelIds": ["c1"]}
+    asked = sent.sent(0)["variables"]["input"]["filter"]
+    assert asked["channelIds"] == ["c1"]
+    assert {"draft", "scheduled", "sent", "error"} <= set(asked["status"])
 
 
 def test_what_became_of_a_post() -> None:

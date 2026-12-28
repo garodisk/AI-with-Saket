@@ -1,6 +1,8 @@
 """The queue of posts, and what exactly the owner approves."""
 
-from collections.abc import Sequence
+import fcntl
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from datetime import datetime
 from enum import StrEnum
 
@@ -10,7 +12,7 @@ from saket_os.drafts.writing import NOT_REPORTED, PLACEHOLDER, x_length
 from saket_os.errors import OwnerError
 from saket_os.evidence import REMOVED, Record
 from saket_os.publishing.settings import ChannelSettings, Send, Service, Visibility
-from saket_os.store import Store, checksum, load, save
+from saket_os.store import LocalStore, Store, checksum, load, save
 
 QUEUE = "publishing/queue.json"
 PAUSED = "publishing/paused.json"
@@ -40,7 +42,8 @@ class Public(Record):
 
     channel: str
     service: Service
-    account: str
+    account: str  # its name in Buffer
+    destination: str  # its ID there, so that another account can't take its place
     send: Send
     visibility: Visibility
     title: str
@@ -128,6 +131,21 @@ def save_queue(store: Store, queue: Queue) -> None:
     save(store, QUEUE, queue)
 
 
+@contextmanager
+def alone(local: LocalStore) -> Generator[None]:
+    """Only one command at a time may change the queue. This covers one Mac, not two."""
+    folder = local.root / "publishing"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "one-at-a-time").open("w") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise OwnerError(
+                "Another publish command is still running. Try again when it has finished"
+            ) from None
+        yield
+
+
 def is_paused(store: Store) -> bool:
     found = load(store, PAUSED, Paused)
     return found is not None and found.since is not None
@@ -138,7 +156,6 @@ def with_channel(public: Public, settings: ChannelSettings) -> Public:
     return public.model_copy(
         update={
             "service": settings.service,
-            "account": settings.name,
             "send": settings.send,
             "visibility": settings.visibility,
         }

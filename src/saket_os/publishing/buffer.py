@@ -6,7 +6,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
-from pathlib import Path
 from typing import Any, Protocol
 
 from saket_os.errors import ServiceError, UncertainError
@@ -20,6 +19,9 @@ MOST_BYTES = 100_000_000  # in one request
 SCIENCE_AND_TECHNOLOGY = "28"
 # Refused while reading the request, so before anything was done. Not in Buffer's own list.
 NOT_UNDERSTOOD = {"BAD_USER_INPUT", "GRAPHQL_VALIDATION_FAILED", "GRAPHQL_PARSE_FAILED"}
+# The other members of PostActionPayload don't say whether the post was made.
+CLEAR_REFUSALS = {"InvalidInputError", "LimitReachedError", "UnauthorizedError", "NotFoundError"}
+EVERY_STATUS = ["draft", "needs_approval", "scheduled", "sending", "sent", "error"]
 CLOCK_DIFFERENCE = timedelta(minutes=2)
 
 
@@ -69,7 +71,7 @@ class Result:
 
 class Publisher(Protocol):
     def channels(self) -> list[Channel]: ...
-    def upload(self, file: Path, most_wait_seconds: float) -> str: ...
+    def upload(self, name: str, film: bytes, most_wait_seconds: float) -> str: ...
     def create(self, channel: str, public: Public, asset: str) -> str: ...
     def find(self, channel: str, text: str, since: datetime) -> list[str]: ...
     def look(self, post: str) -> Seen: ...
@@ -145,12 +147,11 @@ class Buffer:
             for item in data["channels"]
         ]
 
-    def upload(self, file: Path, most_wait_seconds: float) -> str:
+    def upload(self, name: str, film: bytes, most_wait_seconds: float) -> str:
         """Sends a video and waits until Buffer can use it. A second copy would do no harm."""
-        size = file.stat().st_size
-        if size > MOST_BYTES:
+        if len(film) > MOST_BYTES:
             raise ServiceError("Buffer", "takes at most 100 MB in one piece, and this is larger")
-        about = {"filename": file.name, "organizationId": self.organization}
+        about = {"filename": name, "organizationId": self.organization}
         encoded = [f"{k} {base64.b64encode(v.encode()).decode()}" for k, v in about.items()]
         asset = self.http.json(
             "POST",
@@ -159,10 +160,10 @@ class Buffer:
                 **bearer(self.key),
                 "Tus-Resumable": "1.0.0",
                 "Content-Type": "application/offset+octet-stream",
-                "Upload-Length": str(size),
+                "Upload-Length": str(len(film)),
                 "Upload-Metadata": ",".join(encoded),
             },
-            content=file.read_bytes(),
+            content=film,
             timeout=600,
         )
         waited, wait = 0.0, 5.0
@@ -183,13 +184,15 @@ class Buffer:
         data = self._ask(
             """mutation ($input: CreatePostInput!) { createPost(input: $input) {
                 ... on PostActionSuccess { post { id status } }
-                ... on MutationError { message } } }""",
+                ... on MutationError { __typename message } } }""",
             changes=True,
             input=post_input(channel, public, asset),
         )
         answer = data.get("createPost") or {}
+        if answer.get("__typename") in CLEAR_REFUSALS:
+            raise RefusedError(str(answer.get("message", "")))
         if "message" in answer:
-            raise RefusedError(str(answer["message"]))
+            raise UncertainError("Buffer", "reported a problem of its own, so the post may exist")
         post = (answer.get("post") or {}).get("id")
         if not post:
             raise UncertainError("Buffer", "gave no post ID, so the post may exist")
@@ -215,7 +218,7 @@ class Buffer:
 
     def find(self, channel: str, text: str, since: datetime) -> list[str]:
         """Posts with this text that were made since then, whatever became of them."""
-        posts = self._posts("id text createdAt", channelIds=[channel])
+        posts = self._posts("id text createdAt", channelIds=[channel], status=EVERY_STATUS)
         return [
             post["id"]
             for post in posts

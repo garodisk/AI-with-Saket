@@ -14,6 +14,7 @@ from saket_os.publishing.buffer import (
 )
 from saket_os.publishing.posts import (
     Post,
+    Public,
     State,
     is_paused,
     load_queue,
@@ -25,9 +26,14 @@ from saket_os.publishing.posts import (
 from saket_os.publishing.prepare import check_origin, is_open
 from saket_os.publishing.settings import PublishingSettings, Send
 from saket_os.settings import RunMode
+from saket_os.store import checksum
 from saket_os.workspace import Workspace
 
 TOO_MANY_REQUESTS = 429
+
+
+class PausedError(OwnerError):
+    """Stops every post, not only the one being sent."""
 
 
 @dataclass
@@ -58,10 +64,11 @@ class Sender:
                 if name:
                     raise OwnerError("That post isn't approved, went out already or goes by hand")
                 continue
-            if is_paused(self.workspace.store):
-                raise OwnerError("Publishing is paused. `saket publish resume` starts it again")
+            self._stop_if_paused()
             try:
                 self._send_one(post)
+            except PausedError:
+                raise
             except OwnerError as error:
                 self.report(post, error)
             done[post.state] += 1
@@ -76,18 +83,26 @@ class Sender:
             )
         check_origin(self.workspace, post)
         refuse(problems(post.public))
-        if post.public.when and post.public.when <= self.workspace.now():
+        self._stop_if_late(post)
+        public = with_destination(public, self.settings, self.publisher)
+        if public != post.public:
+            post.public = public
             self._withdraw_approval(post)
-            raise OwnerError("Its time has passed. Change the time and approve it again")
-        channel = the_channel(self.publisher.channels(), public.service, public.account)
+            raise OwnerError("It would go to another account now. Look at it and approve again")
         if post.file and not post.asset:
+            film = Path(post.file).read_bytes()
+            if checksum(film) != public.file_checksum:
+                raise OwnerError("The video isn't the one that was approved. Render it again first")
             seconds = self.settings.most_wait_minutes * 60
-            post.asset = self.publisher.upload(Path(post.file), seconds)
+            post.asset = self.publisher.upload(Path(post.file).name, film, seconds)
             self.save()
+            # That can take minutes, so look at the clock and the switch again.
+            self._stop_if_late(post)
+            self._stop_if_paused()
         post.state, post.attempted, post.problem = State.SENDING, self.workspace.now(), ""
         self.save()
         try:
-            post.buffer_id = self.publisher.create(channel.id, post.public, post.asset)
+            post.buffer_id = self.publisher.create(public.destination, public, post.asset)
             post.state = State.IN_BUFFER
         except UncertainError:
             post.state = State.UNCERTAIN
@@ -104,6 +119,15 @@ class Sender:
         finally:
             self.save()
 
+    def _stop_if_paused(self) -> None:
+        if is_paused(self.workspace.store):
+            raise PausedError("Publishing is paused. `saket publish resume` starts it again")
+
+    def _stop_if_late(self, post: Post) -> None:
+        if post.public.when and post.public.when <= self.workspace.now():
+            self._withdraw_approval(post)
+            raise OwnerError("Its time has passed. Change the time and approve it again")
+
     def _withdraw_approval(self, post: Post) -> None:
         post.approved_code, post.approved_at = "", None
         self.save()
@@ -113,19 +137,13 @@ class Sender:
         lost = [p for p in self.queue.posts if p.state in (State.SENDING, State.UNCERTAIN)]
         if not lost:
             return
-        channels = self.publisher.channels()
         known = {post.buffer_id for post in self.queue.posts if post.buffer_id}
         for post in lost:
             post.state = State.UNCERTAIN
-            try:
-                channel = the_channel(channels, post.public.service, post.public.account)
-            except ServiceError as error:
-                self.report(post, error)  # and carry on with the other channels
-                continue
             since = post.attempted or post.made
             found = [
                 name
-                for name in self.publisher.find(channel.id, post.public.text, since)
+                for name in self.publisher.find(post.public.destination, post.public.text, since)
                 if name not in known
             ]
             if found:
@@ -176,6 +194,13 @@ def up_to_date(post: Post, settings: PublishingSettings) -> Post:
         raise OwnerError("Its channel isn't in config/publishing.toml any more")
     post.public = with_channel(post.public, channel)
     return post
+
+
+def with_destination(public: Public, settings: PublishingSettings, publisher: Publisher) -> Public:
+    """The same content, with the account it would reach right now."""
+    channel = settings.channels[public.channel]
+    found = the_channel(publisher.channels(), channel.service, channel.name)
+    return public.model_copy(update={"account": found.name, "destination": found.id})
 
 
 def approve(workspace: Workspace, settings: PublishingSettings, name: str, code: str) -> Post:

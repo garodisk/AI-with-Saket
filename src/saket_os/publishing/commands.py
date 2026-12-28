@@ -2,6 +2,8 @@
 
 import argparse
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from saket_os.editions import NEW_YORK
@@ -12,15 +14,15 @@ from saket_os.publishing.posts import (
     Paused,
     Post,
     State,
+    alone,
     load_queue,
     problems,
     refuse,
     save_queue,
 )
 from saket_os.publishing.prepare import Wanted, check_origin, is_open, prepare
-from saket_os.publishing.send import Sender, approve, up_to_date
+from saket_os.publishing.send import Sender, approve, up_to_date, with_destination
 from saket_os.publishing.settings import (
-    PublishingSettings,
     Send,
     Service,
     load_publishing_settings,
@@ -28,6 +30,7 @@ from saket_os.publishing.settings import (
 from saket_os.research.answers import Audience
 from saket_os.research.commands import add_mode
 from saket_os.safe_log import Event, PublicId, log, log_error, show_private
+from saket_os.settings import RunMode
 from saket_os.store import save
 from saket_os.workspace import Workspace, open_workspace
 
@@ -73,11 +76,17 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     action("check", "ask Buffer what became of the posts it has", run_check)
     action("retry", "try an uncertain post again, after looking in Buffer", run_retry, post=True)
     action("copy", "print a post that goes by hand, ready to paste", run_copy, post=True)
-    done = action("done", "say that you posted it by hand", run_done, post=True)
+    done = action("done", "say that it is out: made by hand, or found there", run_done, post=True)
     done.add_argument("--url", required=True, help="its public address")
     done.add_argument("--at", type=moment, help="when, if not just now")
-    action("pause", "send nothing until `resume`", run_pause)
-    action("resume", "allow sending again", run_resume)
+    # The one place where forgetting --mode would be dangerous, so it must be given.
+    for name, text, run in (
+        ("pause", "send nothing until `resume`", run_pause),
+        ("resume", "allow sending again", run_resume),
+    ):
+        switch = actions.add_parser(name, help=text)
+        switch.add_argument("--mode", type=RunMode, choices=list(RunMode), required=True)
+        switch.set_defaults(run=run)
     action("channels", "list the channels Buffer has", run_channels)
 
 
@@ -86,7 +95,12 @@ def moment(text: str) -> datetime:
         found = datetime.fromisoformat(text)
     except ValueError:
         raise argparse.ArgumentTypeError('write it as "2026-12-30 18:00"') from None
-    return found if found.tzinfo else found.replace(tzinfo=NEW_YORK)
+    if found.tzinfo:
+        return found
+    here = found.replace(tzinfo=NEW_YORK)
+    if here.astimezone(UTC).astimezone(NEW_YORK).replace(tzinfo=None) != found:
+        raise argparse.ArgumentTypeError("the clocks skip that time. Choose another")
+    return here
 
 
 def _log(post: Post) -> None:
@@ -102,7 +116,7 @@ def _log(post: Post) -> None:
 def described(post: Post) -> str:
     """Everything that is approved, and nothing that isn't."""
     public = post.public
-    account = public.account or "the only one"
+    account = public.account or "no account chosen yet"
     when = "the queue's next free place"
     if public.send is Send.BY_HAND:
         when = "when you post it"
@@ -151,9 +165,13 @@ def run_prepare(options: argparse.Namespace) -> int:
         audience=options.audience or Audience.GENERAL,
         again=options.again,
     )
-    queue = load_queue(workspace.store)
-    post = prepare(workspace, queue, wanted, channel)
-    save_queue(workspace.store, queue)
+    with alone(workspace.local):
+        queue = load_queue(workspace.store)
+        post = prepare(workspace, queue, wanted, channel)
+        # A dry run sends nothing, so it needs no Buffer key.
+        if channel.send is not Send.BY_HAND and workspace.mode is not RunMode.DRY_RUN:
+            post.public = with_destination(post.public, settings, workspace.publisher())
+        save_queue(workspace.store, queue)
     _log(post)
     show_private(described(post))
     return 0
@@ -182,12 +200,22 @@ def run_approve(options: argparse.Namespace) -> int:
         if input("\nPublish exactly this? Type yes: ").strip().casefold() != "yes":
             raise OwnerError("Not approved")
         code = post.code
-    _log(approve(workspace, settings, options.post, code))
+    with alone(workspace.local):
+        post = approve(workspace, settings, options.post, code)
+    _log(post)
     return 0
 
 
 def run_change(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
+    with alone(workspace.local):
+        post = _changed(workspace, options)
+    _log(post)
+    show_private(described(post))
+    return 0
+
+
+def _changed(workspace: Workspace, options: argparse.Namespace) -> Post:
     queue = load_queue(workspace.store)
     post = queue.find(options.post)
     if not is_open(post):
@@ -209,19 +237,18 @@ def run_change(options: argparse.Namespace) -> int:
     post.public, post.state, post.problem = public, State.PREPARED, ""
     post.approved_code, post.approved_at = "", None
     save_queue(workspace.store, queue)
-    _log(post)
-    show_private(described(post))
-    return 0
+    return post
 
 
 def run_drop(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    queue = load_queue(workspace.store)
-    post = queue.find(options.post)
-    if not is_open(post):
-        raise OwnerError("That post went out already, so its record stays")
-    queue.posts.remove(post)
-    save_queue(workspace.store, queue)
+    with alone(workspace.local):
+        queue = load_queue(workspace.store)
+        post = queue.find(options.post)
+        if not is_open(post):
+            raise OwnerError("That post went out already, so its record stays")
+        queue.posts.remove(post)
+        save_queue(workspace.store, queue)
     log(Event.PUBLISH, posts=len(queue.posts))
     return 0
 
@@ -231,24 +258,34 @@ def _report(post: Post, error: Exception) -> None:
     log_error(error)
 
 
-def _sender(workspace: Workspace, settings: PublishingSettings) -> Sender:
-    return Sender(workspace, workspace.publisher(), settings, _report)
+@contextmanager
+def _sender(options: argparse.Namespace) -> Generator[Sender]:
+    workspace, settings = open_workspace(options.mode), load_publishing_settings()
+    with alone(workspace.local):
+        yield Sender(workspace, workspace.publisher(), settings, _report)
 
 
 def run_send(options: argparse.Namespace) -> int:
-    done = _sender(open_workspace(options.mode), load_publishing_settings()).send(options.post)
+    with _sender(options) as sender:
+        done = sender.send(options.post)
     log(Event.PUBLISH, posts=done.total(), **{state.value: count for state, count in done.items()})
     return 1 if any(done[state] for state in WENT_WRONG) else 0
 
 
 def run_check(options: argparse.Namespace) -> int:
-    done = _sender(open_workspace(options.mode), load_publishing_settings()).check()
+    with _sender(options) as sender:
+        waiting = [post for post in sender.queue.posts if post.state is not State.PUBLISHED]
+        done = sender.check()
+    for post in waiting:
+        if post.state is State.PUBLISHED:
+            show_private(f"{post.id}: {post.url or 'published, without an address'}")
     log(Event.PUBLISH, posts=done.total(), **{state.value: count for state, count in done.items()})
     return 1 if done[State.REFUSED] or done[State.UNCERTAIN] else 0
 
 
 def run_retry(options: argparse.Namespace) -> int:
-    _log(_sender(open_workspace(options.mode), load_publishing_settings()).retry(options.post))
+    with _sender(options) as sender:
+        _log(sender.retry(options.post))
     return 0
 
 
@@ -278,17 +315,18 @@ def _place(workspace: Workspace, path: str) -> str:
 
 def run_done(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    queue = load_queue(workspace.store)
-    post = queue.find(options.post)
-    if post.public.send is not Send.BY_HAND:
-        raise OwnerError("That post goes through Buffer. `saket publish check` finds its address")
     if not options.url.startswith("https://"):
         raise OwnerError("The address must start with https://")
     if options.at and options.at > workspace.now():
         raise OwnerError("That time hasn't come yet")
-    post.state, post.url = State.PUBLISHED, options.url
-    post.published = options.at or post.published or workspace.now()
-    save_queue(workspace.store, queue)
+    with alone(workspace.local):
+        queue = load_queue(workspace.store)
+        post = queue.find(options.post)
+        if post.public.send is not Send.BY_HAND and post.state is not State.UNCERTAIN:
+            raise OwnerError("That goes through Buffer. `saket publish check` finds its address")
+        post.state, post.url = State.PUBLISHED, options.url
+        post.published = options.at or post.published or workspace.now()
+        save_queue(workspace.store, queue)
     _log(post)
     return 0
 

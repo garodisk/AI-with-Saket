@@ -2,8 +2,7 @@
 
 import hashlib
 from collections.abc import Callable
-from datetime import datetime
-from pathlib import Path
+from datetime import datetime, timedelta
 
 from saket_os.publishing.buffer import BufferState, Channel, Result, Seen
 from saket_os.publishing.posts import Public
@@ -19,8 +18,8 @@ class MadeUpPublisher:
             for service in ("instagram", "youtube", "twitter")
         ]
 
-    def upload(self, file: Path, most_wait_seconds: float) -> str:
-        return f"made-up-{file.stat().st_size}"
+    def upload(self, name: str, film: bytes, most_wait_seconds: float) -> str:
+        return f"made-up-{len(film)}"
 
     def create(self, channel: str, public: Public, asset: str) -> str:
         return "made-up-" + hashlib.sha256(public.model_dump_json().encode()).hexdigest()[:10]
@@ -32,4 +31,19 @@ class MadeUpPublisher:
         return Seen(BufferState.PUBLISHED, f"https://example.com/{post}", self.now())
 
     def results(self, since: datetime) -> list[Result]:
-        return []
+        """Six posts, a day and a week old. They have no labels, as if made in Buffer itself."""
+        now = self.now()
+        ages = (timedelta(hours=26), timedelta(days=7, hours=2))
+        return [
+            Result(
+                id=f"made-up-{service}-{(now - age).date()}",
+                url=f"https://example.com/{service}",
+                text=f"A made-up {service} post",
+                channel=f"made-up-{service}",
+                published=now - age,
+                numbers={"views": views, "impressions": views * 2, "reactions": views // 20},
+                updated=now - timedelta(hours=1),
+            )
+            for age in ages
+            for service, views in (("instagram", 900), ("youtube", 400), ("twitter", 300))
+        ]

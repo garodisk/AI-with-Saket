@@ -133,6 +133,7 @@ def _public(
         channel=wanted.channel,
         service=settings.service,
         account=settings.name,
+        destination="",  # filled in from Buffer
         send=settings.send,
         visibility=settings.visibility,
         title=(wanted.title or title).strip(),
