@@ -65,7 +65,6 @@ class Material:
                 for s in self.used
             ],
             earlier_themes=list(self.earlier_themes),
-            decisions_the_owner_accepted=list(self.accepted),
         )
 
 
@@ -220,7 +219,17 @@ class Writer:
                 found.append("The shortlist names an idea that isn't in the list")
             return found
 
-        answer = self._ask("ideas", Ideas, problems, least=least, most=most, shortlist=shortlist)
+        # Not in the material, which the model is told not to take orders from.
+        decisions = "\n".join(f"  - {text}" for text in self.material.accepted) or "  - None now."
+        answer = self._ask(
+            "ideas",
+            Ideas,
+            problems,
+            least=least,
+            most=most,
+            shortlist=shortlist,
+            decisions=decisions,
+        )
         kept = [i for i in answer.ideas if i.claim_ids and not self._unknown(i.claim_ids)][:most]
         titles = {idea.title for idea in kept}
         reason = answer.reason_for_shortfall.strip()

@@ -4,7 +4,7 @@ How to use each workflow, with the actual commands. Set up first with [SETUP.md]
 
 ## Three kinds of run
 
-Every command takes `--mode`:
+Every workflow command takes `--mode`:
 
 | Mode | What happens |
 |---|---|
@@ -12,7 +12,7 @@ Every command takes `--mode`:
 | `--mode dry-run` | Real sources and models. Results stay on this computer in `data/dry-run/` |
 | `--mode production` | The real thing. Results go to Google Drive, with one email |
 
-Forgetting `--mode` is always safe.
+Forgetting `--mode` is always safe. Three kinds of command have no such choice: `saket setup` and `saket edition` only look, `saket google` always uses your real Google account, and `saket publish pause` and `resume` insist that you say the mode.
 
 ## 1. Research
 
@@ -91,7 +91,7 @@ uv run saket drafts create --mode production
 draft edition=2026-12-28 newsletters=2 linkedin_posts=4 x_posts=6 wanted=12 paragraphs_dropped=0
 ```
 
-In the cloud this happens by itself after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. It also lists every paragraph that names no source, because the program can't check those. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
+Once the [schedule is on](SETUP.md#turn-on-the-cloud), this happens by itself in the cloud after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. It also lists every paragraph that names no source, because the program can't check those. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
 
 ### Turn an idea into a video script
 
@@ -149,11 +149,11 @@ Share it to your inbox folder in the Google Drive app:
 | A voice memo | The recording. English, Hindi or a mix |
 | A clip | The video. It waits for [video](#4-video) |
 
-To practise without Google, put files into `data/inbox/` and use `--mode dry-run`. On a Mac, voice memos need `uv sync --extra transcribe` once. The first memo downloads a speech model of about 1.6 GB.
+To practise without Google, put files into `data/inbox/` and use `--mode dry-run`. On a Mac, voice memos need the [speech model](#4-video).
 
 ### Handle it
 
-In the cloud this happens every two hours during the day. To do it now, open **Actions**, **Inbox**, **Run workflow**, or on your Mac:
+Once the [schedule is on](SETUP.md#turn-on-the-cloud), this happens in the cloud every two hours during the day. To do it now, open **Actions**, **Inbox**, **Run workflow**, or on your Mac:
 
 ```
 uv run saket inbox run --mode production
@@ -185,9 +185,13 @@ uv run saket drafts revise x-1 "Say it as a question" --edition inbox-2026-12-28
 
 ## 4. Video
 
-Runs on your Mac. Once, for speech to text: `uv sync --extra transcribe`. The first video downloads a speech model of about 1.6 GB.
+Runs on your Mac. Once, for speech to text: `uv sync --extra transcribe`. The first recording downloads a speech model of about 1.6 GB.
 
-Use `--mode dry-run` or `--mode production` with your own recordings. The only difference is where scripts and inbox clips come from: your computer or Drive. Videos always stay on your Mac.
+Videos always stay on your Mac, and each mode keeps its own in `data/<mode>/video/`:
+
+- **To publish it, use `--mode production` from the start.** That needs Google, because scripts and inbox clips come from Drive. Publishing can't see a project made with another mode.
+- **To try your own recording first,** use `--mode dry-run`, as below. It needs no Google.
+- **Without `--mode`,** only a made-up recording works: `uv run saket video new --name wrong-plan`.
 
 ### Make a first cut
 
@@ -202,7 +206,6 @@ video project=wrong-plan version=1 seconds=38.4 cuts=6 pictures=2
 In that folder, look at `review.md` first: it lists every word that was cut, longer silences that went, and words to check. A sentence that the speech model missed shows up there as a silence. Then watch `captioned.mp4`.
 
 - A clip you sent from your phone: use its inbox name instead of a file, with `--mode production`.
-- Without `--mode`, only a made-up recording works. That is for trying it out.
 - No model at all: add `--plain`. You get fillers, repeats and pauses cut, and English captions.
 
 ### Ask for changes
@@ -258,7 +261,13 @@ The result is a normal project that you can revise.
 
 Nothing is sent until you approve that exact version. Runs on your Mac. Set up [Buffer](SETUP.md#buffer) first.
 
-These examples leave out `--mode production`, so they are safe to try. Add it to each one for the real thing.
+These examples leave out `--mode production`, so they are safe to try. Add it to each one for the real thing. To try them, first make something to publish:
+
+```
+uv run saket research run
+uv run saket drafts create
+uv run saket video new --name wrong-plan
+```
 
 One publish command runs at a time. While a video is being sent, the others say so and change nothing. Only `pause` works at any moment.
 
@@ -309,7 +318,7 @@ A newsletter is copied as a small web page. Open it, select all and paste, and i
 uv run saket publish pause --mode production
 ```
 
-It stops all sending until `resume`, also of a video that is being uploaded right now. What Buffer already has must be stopped in Buffer.
+It stops all sending, also of a video that is being uploaded right now, until you run `uv run saket publish resume --mode production`. What Buffer already has must be stopped in Buffer.
 
 ### If something is odd
 
@@ -325,7 +334,7 @@ It stops all sending until `resume`, also of a video that is being uploaded righ
 
 ## 6. Results and experiments
 
-Every day the cloud reads the numbers of your recent posts. On Sunday evening it writes a report and sends you one email. Until the [schedule is on](SETUP.md#turn-on-the-cloud), start it yourself:
+Every day the cloud reads the numbers of your recent posts. On Sunday evening it writes a report and sends you one email. This needs the [schedule](SETUP.md#turn-on-the-cloud). To start it yourself, open **Actions**, **Analytics**, **Run workflow**. Before the cloud is set up, run it on your Mac, but never both: they write the same files.
 
 ```
 uv run saket analytics run --mode production
@@ -346,7 +355,7 @@ First tell the program where you posted it: [Post by hand](#post-by-hand). Then,
 uv run saket analytics add linkedin-2026-12-28-linkedin-2 impressions=900 reactions=12 --mode production
 ```
 
-The report's "Missing" part has the exact command for each post that is due.
+A second entry for the same age replaces the first, so you can correct a mistake. The Sunday report lists the exact command for each post that needs numbers in the coming week, and the days on which they count.
 
 ### Decide on an experiment
 
@@ -361,7 +370,7 @@ Every two weeks the report proposes one thing to try, with its reason.
 |---|---|
 | `Too few to compare` | Fewer posts than `fewest_posts` in `config/analytics.toml`. Treat any difference as luck |
 | `Numbers count at about 24 hours and about seven days` | The post is between the two ages. Enter the numbers when it is a week old |
-| `the daily reading isn't working` | Run it by hand and read the error. Often the Buffer key was changed |
+| `the daily reading isn't working` | Buffer couldn't be read that day, so newer posts and numbers are missing. If it goes on, start it by hand and read the error. Often the Buffer key was changed |
 | An email that an edition hasn't arrived | GitHub dropped the Monday run. Open **Actions**, **Research**, **Run workflow** |
 
 ## Give feedback in plain words

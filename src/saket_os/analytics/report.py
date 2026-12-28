@@ -74,6 +74,7 @@ class Report:
     tracks: Sequence[Track]
     settings: AnalyticsSettings
     collected: datetime | None
+    expected: datetime  # a reading from before this is old
 
     @property
     def week_ends(self) -> datetime:
@@ -83,6 +84,15 @@ class Report:
     def recent(self) -> list[Track]:
         first = self.week_ends - timedelta(weeks=self.settings.weeks_compared)
         return [track for track in self.tracks if first <= track.published < self.week_ends]
+
+    @property
+    def measured(self) -> int:
+        """Posts in this report that have results. Without any there is nothing to learn from."""
+        ages = self.settings.ages
+        return sum(
+            any(main_number(track, age, self.settings) is not None for age in ages)
+            for track in self.recent
+        )
 
     def facts(self) -> str:
         """Everything but the experiment. A proposal may use these figures and no others."""
@@ -100,8 +110,8 @@ class Report:
         if self.collected is None:
             return "Buffer's numbers have never been read."
         read = f"Buffer's numbers were read on {_when(self.collected)}."
-        if self.now - self.collected > timedelta(hours=36):
-            read += " That is old: the daily reading isn't working."
+        if self.collected < self.expected:
+            read += " Newer posts and numbers are missing: the daily reading isn't working."
         return read
 
     def _rhythm(self) -> list[str]:
@@ -161,23 +171,26 @@ class Report:
             lines.append(
                 f"{_posts(unlabelled)} not made with this program, so without labels to compare."
             )
+        return lines + self._to_enter()
+
+    def _to_enter(self) -> list[str]:
+        """Numbers to enter by hand before the next report. Later is too late for some."""
+        lines = []
         for track in self.recent:
-            if track.where in (Where.LINKEDIN, Where.LINKEDIN_NEWSLETTER, Where.SUBSTACK):
-                age = self._due(track)
-                if age and age not in track.seen:
-                    number = self.settings.main_number[track.where]
+            if track.where not in (Where.LINKEDIN, Where.LINKEDIN_NEWSLETTER, Where.SUBSTACK):
+                continue
+            number = self.settings.main_number[track.where]
+            for age, window in self.settings.ages.items():
+                opens = track.published + timedelta(hours=window.from_hours)
+                closes = track.published + timedelta(hours=window.to_hours)
+                soon = opens < self.now + timedelta(days=8) and self.now < closes
+                if soon and main_number(track, age, self.settings) is None:
+                    start = "now" if opens <= self.now else f"from {_when(opens)}"
                     lines.append(
-                        f"Enter now: `uv run saket analytics add {track.id} {number}=… "
-                        "--mode production`"
+                        f'"{track.title}", enter {start}, until {_when(closes)}: `uv run saket '
+                        f"analytics add {track.id} {number}=… --mode production`"
                     )
         return lines
-
-    def _due(self, track: Track) -> Age | None:
-        hours = track.hours(self.now)
-        for age, window in self.settings.ages.items():
-            if window.from_hours <= hours <= window.to_hours:
-                return age
-        return None
 
 
 def _when(moment: datetime) -> str:

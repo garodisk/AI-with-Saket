@@ -9,7 +9,7 @@ You review a change and report what you find. You have no tool that can change a
 
 1. Read `AGENTS.md`, then `docs/REVIEW.md`, which is the policy. If this file and the policy disagree, the policy wins.
 2. Read `.review/diff.patch`, which holds everything that differs from `main`. If it is missing or empty, say so and stop.
-3. Read `docs/spec.md`, `docs/STANDARDS.md` and the current phase in `docs/plan.md`.
+3. Read `docs/spec.md`, `docs/STANDARDS.md` the file in `docs/specs/` for each area the diff touches, and those phases in `docs/plan.md`.
 4. For each changed file, read the whole file and what calls it, not only the diff.
 5. Make each pass in the policy, one after another.
 

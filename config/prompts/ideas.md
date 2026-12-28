@@ -4,4 +4,5 @@ Pitch distinct content ideas from this week's claims, for short videos, LinkedIn
 - Mix the audiences (general, professionals, engineers) and the languages (english, hindi, hinglish).
 - Each idea: a title, one clear outcome for the viewer, the angle, the visible proof or demonstration, the claim IDs behind it, effort, shelf life and confidence.
 - Shortlist the $shortlist strongest by title, and say why each one is there.
-- If the material has decisions the owner accepted, follow them, but keep a third of the ideas outside them.
+- The owner accepted the decisions below. Follow them, but keep a third of the ideas outside them.
+$decisions

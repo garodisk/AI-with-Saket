@@ -25,7 +25,6 @@ from saket_os.analytics.results import (
 )
 from saket_os.analytics.settings import AnalyticsSettings, load_analytics_settings
 from saket_os.editions import Edition, edition_for
-from saket_os.errors import OwnerError
 from saket_os.evidence import Record
 from saket_os.research.commands import add_mode
 from saket_os.research.edition import missing_edition
@@ -81,29 +80,30 @@ def report_path(week: Edition) -> str:
     return f"analytics/{week.id}/report.md"
 
 
-def facts_of(workspace: Workspace, settings: AnalyticsSettings, week: Edition) -> str:
+def report_of(
+    workspace: Workspace, settings: AnalyticsSettings, week: Edition, expected: datetime
+) -> Report:
     collected = load_results(workspace.store, FROM_BUFFER).collected
     tracks = every_track(workspace.store)
-    return Report(week, workspace.now(), tracks, settings, collected).facts()
+    return Report(week, workspace.now(), tracks, settings, collected, expected)
 
 
-def make_report(workspace: Workspace, settings: AnalyticsSettings, week: Edition) -> None:
-    store, now = workspace.store, workspace.now()
-    facts, note = facts_of(workspace, settings, week), ""
-    measured = sum(bool(track.seen) for track in every_track(store))
-    if measured and is_due(store, settings, now):
+def make_report(workspace: Workspace, settings: AnalyticsSettings, report: Report) -> None:
+    store, now, week = workspace.store, workspace.now(), report.week
+    facts, note = report.facts(), ""
+    if report.measured and is_due(store, settings, week, now):
         try:
-            made = propose(workspace.provider(Job.WRITE), store, facts, now)
-        except OwnerError as error:
+            made = propose(workspace.provider(Job.WRITE), store, facts, week, now)
+        except Exception as error:  # the report matters more than the proposal
             log_error(error)
             made = None
         if made is None:
-            note = "\nA new experiment was due, but no good proposal came back this time.\n"
+            note = "\nA new experiment was due, but none could be made this time.\n"
     store.write(report_path(week), f"{facts}\n{described(store)}{note}".encode())
     log(
         Event.ANALYTICS,
         week=week.monday,
-        measured=measured,
+        measured=report.measured,
         proposal_failed=bool(note),
     )
 
@@ -144,15 +144,18 @@ def _collect(workspace: Workspace, settings: AnalyticsSettings) -> None:
     )
 
 
-def _report_if_due(workspace: Workspace, settings: AnalyticsSettings) -> None:
+def _report_if_due(
+    workspace: Workspace, settings: AnalyticsSettings, run_started: datetime
+) -> None:
     week = due_week(workspace.now(), settings)
-    name = f"report-{week.id}"
-    if name in _alerted(workspace).alerts or not every_track(workspace.store):
-        return  # it was made and announced, or nothing has been published yet
-    make_report(workspace, settings, week)
+    if workspace.store.read(report_path(week)) is None:
+        report = report_of(workspace, settings, week, expected=run_started)
+        if not report.recent:
+            return  # nothing was published in the weeks it covers
+        make_report(workspace, settings, report)
     _alert_once(
         workspace,
-        name,
+        f"report-{week.id}",
         f"Weekly report {week.id} is ready",
         f"It is here: {workspace.store.link(f'analytics/{week.id}')}",
     )
@@ -161,10 +164,11 @@ def _report_if_due(workspace: Workspace, settings: AnalyticsSettings) -> None:
 def run_daily(options: argparse.Namespace) -> int:
     """Each part runs even if another one fails."""
     workspace, settings = open_workspace(options.mode), load_analytics_settings()
+    started = workspace.now()
     parts: list[Callable[[], None]] = [
         lambda: _watch_the_schedule(workspace),
         lambda: _collect(workspace, settings),
-        lambda: _report_if_due(workspace, settings),
+        lambda: _report_if_due(workspace, settings, started),
     ]
     failed = 0
     for part in parts:
@@ -196,8 +200,10 @@ def run_add(options: argparse.Namespace) -> int:
 def run_report(options: argparse.Namespace) -> int:
     """Only shows. The daily run is the one that writes reports and proposals."""
     workspace, settings = open_workspace(options.mode), load_analytics_settings()
-    week = edition_for(workspace.now())
-    show_private(f"{facts_of(workspace, settings, week)}\n{described(workspace.store)}")
+    now = workspace.now()
+    a_day_and_a_bit_ago = now - timedelta(hours=36)
+    report = report_of(workspace, settings, edition_for(now), expected=a_day_and_a_bit_ago)
+    show_private(f"{report.facts()}\n{described(workspace.store)}")
     return 0
 
 

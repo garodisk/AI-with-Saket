@@ -1,6 +1,6 @@
 """One thing to try, every two weeks. It changes nothing until the owner accepts it."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime
 
 from pydantic import Field
 
@@ -9,7 +9,7 @@ from saket_os.analytics.report import NAMES
 from saket_os.analytics.settings import AnalyticsSettings, Where
 from saket_os.asking import ask, instructions
 from saket_os.decisions import Decision, accept, end, load_decisions
-from saket_os.editions import NEW_YORK
+from saket_os.editions import NEW_YORK, Edition
 from saket_os.errors import OwnerError
 from saket_os.evidence import Record, as_material, unsupported_numbers, without_links
 from saket_os.providers import Provider, Request
@@ -33,21 +33,37 @@ class Experiment(Record):
 
 class Experiments(Record):
     experiments: list[Experiment] = Field(default_factory=list)
+    asked_for: date | None = None  # the last week a model was asked about, whatever it said
+
+
+def _load(store: Store) -> Experiments:
+    return load(store, EXPERIMENTS, Experiments) or Experiments()
 
 
 def load_experiments(store: Store) -> list[Experiment]:
-    return (load(store, EXPERIMENTS, Experiments) or Experiments()).experiments
+    return _load(store).experiments
 
 
-def is_due(store: Store, settings: AnalyticsSettings, now: datetime) -> bool:
-    earlier = load_experiments(store)
-    wait = timedelta(days=settings.experiment_every_days, hours=-12)  # Sundays aren't exact
-    return not earlier or now - earlier[-1].made >= wait
+def _day(moment: datetime) -> date:
+    return moment.astimezone(NEW_YORK).date()
 
 
-def propose(provider: Provider, store: Store, facts: str, now: datetime) -> Experiment | None:
+def is_due(store: Store, settings: AnalyticsSettings, week: Edition, now: datetime) -> bool:
+    saved = _load(store)
+    if saved.asked_for == week.monday:
+        return False
+    # A report that was made up for on a Monday or Tuesday mustn't delay the next one a week.
+    wait = settings.experiment_every_days - 2
+    return not saved.experiments or (_day(now) - _day(saved.experiments[-1].made)).days >= wait
+
+
+def propose(
+    provider: Provider, store: Store, facts: str, week: Edition, now: datetime
+) -> Experiment | None:
     """A checked proposal, or None if the model couldn't make a good one."""
     earlier = load_experiments(store)
+    # Saved before asking, so that a report which has to be made again doesn't ask again.
+    save(store, EXPERIMENTS, Experiments(experiments=earlier, asked_for=week.monday))
 
     def wrong(answer: Proposal) -> list[str]:
         found = []
@@ -68,10 +84,9 @@ def propose(provider: Provider, store: Store, facts: str, now: datetime) -> Expe
     answer = ask(provider, Request(prompt, Proposal, material), wrong)
     if answer.problems:
         return None
-    day = now.astimezone(NEW_YORK).date()
-    new = Experiment(id=f"e-{day}", made=now, proposal=without_links(answer.data))
+    new = Experiment(id=f"e-{_day(now)}", made=now, proposal=without_links(answer.data))
     others = [experiment for experiment in earlier if experiment.id != new.id]
-    save(store, EXPERIMENTS, Experiments(experiments=[*others, new]))
+    save(store, EXPERIMENTS, Experiments(experiments=[*others, new], asked_for=week.monday))
     return new
 
 
@@ -101,8 +116,7 @@ def described(store: Store) -> str:
 def accept_experiment(store: Store, name: str, now: datetime) -> None:
     for experiment in load_experiments(store):
         if experiment.id == name:
-            day = now.astimezone(NEW_YORK).date()
-            accept(store, Decision(id=name, text=experiment.decision, accepted=day))
+            accept(store, Decision(id=name, text=experiment.decision, accepted=_day(now)))
             return
     raise OwnerError("There is no proposal with that name. The report has it")
 

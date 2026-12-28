@@ -5,8 +5,18 @@ How to install the project, get each credential, turn on the cloud and move to a
 ## Install
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [gitleaks](https://github.com/gitleaks/gitleaks#installing). On a Mac, `make` and `git` come with Apple's command line tools.
-2. Clone the repo, open its folder and run `make setup`. It installs the project, adds the pre-commit hook and creates an empty `.env` if there isn't one.
-3. Run `make check`. Every line should say `PASS`.
+2. Clone the repo and switch to `dev`, where the work is. `main` is only what runs in the cloud.
+
+   ```
+   git clone https://github.com/garodisk/AI-with-Saket.git
+   cd AI-with-Saket
+   git switch dev
+   ```
+
+3. Run `make setup`. It installs the project, adds the pre-commit hook and creates an empty `.env` if there isn't one.
+4. Run `make check`. Every line should say `PASS`.
+
+**To push changes,** this computer also has to sign in to GitHub as the repo's owner, with an [SSH key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) or the [GitHub CLI](https://cli.github.com/). Set your Git name and an address you don't mind being public before you commit: every commit is public.
 
 To run live research from this computer you also need [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://learn.chatgpt.com/codex/cli), depending on `config/providers.toml`.
 
@@ -18,14 +28,14 @@ To run live research from this computer you also need [Claude Code](https://code
 
 | Setting | Used by | Cost |
 |---|---|---|
-| `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Research, drafts, inbox, video | Included in a Claude plan |
+| `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Research, drafts, inbox and video. Also publishing, to suggest a video's text, and analytics, to propose experiments | Included in a Claude plan |
 | `SAKET_CLAUDE_API_KEY` | The same, instead of the token | Paid per use |
 | `SAKET_CODEX_LOGIN_DIR` | The same, instead of Claude. Mac only | Included in a ChatGPT plan |
 | `SAKET_CODEX_API_KEY` | The same, instead of Claude | Paid per use |
 | `SAKET_GEMINI_FREE_KEY` | Research: YouTube videos | Free, within limits |
 | `SAKET_GEMINI_PAID_KEY` | The same, instead of the free key | Paid per use |
 | `SAKET_GROK_API_KEY` | Research: posts on X | Paid from prepaid credit |
-| `SAKET_GOOGLE_CLIENT_ID`, `SAKET_GOOGLE_CLIENT_SECRET`, `SAKET_GOOGLE_REFRESH_TOKEN` | Every production run: Drive and Gmail | Free |
+| `SAKET_GOOGLE_CLIENT_ID`, `SAKET_GOOGLE_CLIENT_SECRET`, `SAKET_GOOGLE_REFRESH_TOKEN` | Every `--mode production` run, video included: Drive and Gmail | Free |
 | `SAKET_ALERT_EMAIL` | Every production run: where alerts go | Free |
 | `SAKET_DRIVE_INBOX_FOLDER` | Inbox | Free |
 | `SAKET_BUFFER_API_KEY` | Publishing and analytics | Free plan |
@@ -88,7 +98,7 @@ Only for AI avatars. Real recordings never need it.
 
 ## Turn on the cloud
 
-Do this once, after a dry run on your computer looks right.
+Do this once, after a dry run on your computer looks right. The cloud runs only what is on `main`, so first merge `dev` into `main` with a pull request on GitHub.
 
 1. In the repo on GitHub, open **Settings**, **Environments**, **New environment**, and name it `production`.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
@@ -111,7 +121,7 @@ It takes effect once it is on `main`.
 
 ## Switch provider or sign-in
 
-Change the job in `config/providers.toml`. Nothing else in the program changes. For example, writing with Codex and an API key:
+Each job in `config/providers.toml` has its own provider and sign-in. Claude does two of them, `write` and `search_web`, so to move all of it to an API key or to Codex, change both. For example, with Codex and an API key:
 
 ```toml
 [jobs.write]
@@ -120,20 +130,38 @@ auth = "paid_key"
 max_usd_per_run = 2.00
 input_usd_per_million = 1.25   # from OpenAI's price list, for the model you use
 output_usd_per_million = 10.00
+
+[jobs.search_web]
+provider = "codex"
+auth = "paid_key"
+max_usd_per_run = 1.00
+input_usd_per_million = 1.25
+output_usd_per_million = 10.00
 ```
 
-Then run `uv run saket setup` to see which credential it needs, and try it with `--mode dry-run`.
+- Claude with an API key needs `max_usd_per_run` but no prices, because it reports its own cost.
+- To go back to a plan, set `auth = "subscription"` and delete the cap and price lines.
+- Run `uv run saket setup` to see which credential is needed now, and try it with `--mode dry-run`.
+- The cloud follows once the change is on `main` and the new credential is in the `production` environment.
 
 ## Move to another computer
 
-1. On the new one, follow [Install](#install).
-2. Copy two things across by hand, with AirDrop or a USB stick, never through Git or a chat: `.env` and the `.private/` folder. Better still, make new keys there and cancel the old ones.
-3. If you use Codex with a plan, sign in again as [above](#codex). Don't copy the folder.
-4. If you use Google, run `uv run saket google test`. If it fails, sign in again, and update the secret on GitHub.
-5. Run `make check` and `uv run saket setup`.
-6. Copy `data/` too if you want your dry runs and video projects. Production files are already in Drive.
+1. On the new one, follow [Install](#install). For voice memos and video, also run `uv sync --extra transcribe`.
+2. Copy these across by hand, with AirDrop or a USB stick, never through Git or a chat:
 
-Set your Git name and an address you don't mind being public before you commit: every commit is public.
+   | Copy | Why |
+   |---|---|
+   | `.env` | The credentials. Better still, make new ones there and cancel the old |
+   | `.private/` | Your private brief |
+   | `data/` | **Needed.** Video projects exist nowhere else, and `data/avatars/` records which avatar videos you have already paid for |
+   | Your original recordings | Projects point to them and don't hold a copy |
+
+3. If you use Codex with a plan, sign in again as [above](#codex). Don't copy its folder.
+4. Run `make check` and `uv run saket setup`. If you use Google, run `uv run saket google test`. If it fails, sign in again, and update the secret on GitHub.
+5. A project whose recording is now in another place says `… isn't where it was`. Run `uv run saket video add <project> <file>` with the new place.
+6. A video post that was prepared but not sent: prepare and approve it again.
+
+From then on, publish from the new computer only.
 
 ## If something goes wrong
 

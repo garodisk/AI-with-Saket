@@ -38,14 +38,17 @@ class Track(Record):
     def hours(self, moment: datetime) -> float:
         return (moment - self.published) / timedelta(hours=1)
 
-    def note(self, snapshot: Snapshot, settings: AnalyticsSettings) -> Age | None:
-        """Keeps the numbers if they are the closest yet to an age that counts."""
+    def note(
+        self, snapshot: Snapshot, settings: AnalyticsSettings, corrects: bool = False
+    ) -> Age | None:
+        """Keeps the numbers if they are the closest yet to an age, or correct what is there."""
         hours = self.hours(snapshot.at)
         for age, window in settings.ages.items():
             if window.from_hours <= hours <= window.to_hours:
                 known = self.seen.get(age)
                 target = window.target_hours
-                if not known or abs(hours - target) <= abs(self.hours(known.at) - target):
+                closer = known and abs(hours - target) <= abs(self.hours(known.at) - target)
+                if corrects or not known or closer:
                     self.seen[age] = snapshot
                 return age
         return None
@@ -133,8 +136,11 @@ def add_by_hand(
     results = load_results(workspace.store, BY_HAND)
     track = next((track for track in results.tracks if track.id == name), new)
     track.published, track.about = new.published, new.about
+    earlier, track.seen = track.seen, {}
+    for snapshot in earlier.values():
+        track.note(snapshot, settings)  # the date may have been corrected since
     now = workspace.now()
-    age = track.note(Snapshot(at=now, read=now, numbers=dict(numbers)), settings)
+    age = track.note(Snapshot(at=now, read=now, numbers=dict(numbers)), settings, corrects=True)
     if age is None:
         raise OwnerError(
             f"The post is {track.hours(now):.0f} hours old. Numbers count at about "

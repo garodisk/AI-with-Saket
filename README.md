@@ -6,15 +6,14 @@ It is one Python program, `saket`. It runs on a Mac and, on a schedule, in GitHu
 
 ## What works today
 
-Each workflow is built and tested with made-up data first, then checked against the real service with real credentials. **[docs/STATUS.md](docs/STATUS.md) says which is which.** Don't read "built" as "proved live".
+All six workflows are built and pass their tests with made-up data. None has been used with a real credential yet, so expect some to need fixes when they first meet the real service. **[docs/STATUS.md](docs/STATUS.md) says what is proved, and how.**
 
 ## Try it in five minutes
 
 It needs no credentials, costs nothing and sends nothing.
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [gitleaks](https://github.com/gitleaks/gitleaks#installing). On a Mac, `make` and `git` come with Apple's command line tools.
-2. Run `make setup`, then `make check`.
-3. Run `uv run saket research run`. It makes an edition from made-up news in `data/offline/editions/`.
+1. Follow [Install](docs/SETUP.md#install): two tools, a clone and `make setup`.
+2. Run `uv run saket research run`. It makes an edition from made-up news in `data/offline/editions/`.
 
 ## Where to go next
 

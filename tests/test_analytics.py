@@ -1,5 +1,6 @@
 """Results, the weekly report and experiments. Buffer and the model are stand-ins."""
 
+import contextlib
 import json
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -28,7 +29,7 @@ from saket_os.analytics.settings import (
 from saket_os.cli import main
 from saket_os.decisions import accepted_decisions
 from saket_os.editions import NEW_YORK, edition_for
-from saket_os.errors import OwnerError, ServiceError
+from saket_os.errors import ServiceError
 from saket_os.publishing.buffer import Channel, Result
 from saket_os.publishing.posts import (
     About,
@@ -46,7 +47,7 @@ from saket_os.research.answers import Ideas
 from saket_os.research.edition import run_edition
 from saket_os.research.settings import load_research_settings
 from tests.test_research import SOURCES
-from tests.world import World
+from tests.world import PowerCutError, World
 
 SETTINGS = load_analytics_settings()
 
@@ -229,6 +230,34 @@ def test_numbers_of_posts_made_by_hand_are_entered(
     assert FROM_BUFFER not in world.store.files  # that file belongs to the daily run
 
 
+def test_a_mistake_entered_by_hand_can_be_corrected(world: World) -> None:
+    published = world.now() - timedelta(hours=25)
+    queue(world, post(world, "p", Service.LINKEDIN, Send.BY_HAND, published=published))
+    assert run("add", "p", "impressions=9000") == 0
+    world.pass_time(hours=1)  # further from 24 hours than the mistake
+    assert run("add", "p", "impressions=900") == 0
+    assert tracks(world)["p"].seen[Age.DAY].numbers == {"impressions": 900}
+
+    # The date was wrong too: those numbers were from its seventh day.
+    earlier = published - timedelta(days=6)
+    queue(world, post(world, "p", Service.LINKEDIN, Send.BY_HAND, published=earlier))
+    assert run("add", "p", "impressions=950") == 0
+    assert {age: s.numbers for age, s in tracks(world)["p"].seen.items()} == {
+        Age.WEEK: {"impressions": 950}
+    }
+
+
+def test_a_proposal_made_late_does_not_delay_the_next_one(world: World) -> None:
+    world.model.answers[Proposal] = proposal(reason="A guess.")
+    world.pass_time(days=1)  # Sunday was dropped, so it is made on Monday
+    world.publisher.posts = [result(world, "p1", 50), result(world, "p2", 170)]
+    assert run("run") == 0
+    for days in (6, 7):
+        world.pass_time(days=days)
+        assert run("run") == 0
+    assert [e.id for e in load_experiments(world.store)] == ["e-2026-12-28", "e-2027-01-10"]
+
+
 # Comparing
 
 
@@ -267,7 +296,7 @@ def test_groups_are_compared_by_their_middle_and_small_ones_are_marked() -> None
 def report(*found: Track, now: datetime | None = None, collected: bool = True) -> str:
     moment = now or datetime(2026, 12, 27, 22, 17, tzinfo=UTC)
     week = edition_for(moment)
-    return Report(week, moment, found, SETTINGS, moment if collected else None).facts()
+    return Report(week, moment, found, SETTINGS, moment if collected else None, moment).facts()
 
 
 def test_the_report_says_what_is_missing_and_how_small_the_samples_are() -> None:
@@ -289,8 +318,9 @@ def test_the_report_says_what_is_missing_and_how_small_the_samples_are() -> None
     assert "language" not in text
     assert "1 post without numbers at seven days." in text
     assert "1 post not made with this program" in text
+    assert "enter now, until Tuesday 29 December, 07:00 New York" in text
     assert "saket analytics add t5 opens=…" in text
-    assert "saket analytics add t4" not in text  # it is between the two ages
+    assert "saket analytics add t4" not in text  # it is too late for that one
     assert '"Title 2"' in text
     assert "after 168 hours (counts as seven days): views 300" in text
     assert "have never been read" in report(collected=False)
@@ -304,10 +334,55 @@ def test_numbers_refreshed_after_a_report_are_in_the_next_one() -> None:
     assert "views 9" in report(late, now=monday)
 
 
-def test_old_numbers_are_called_old() -> None:
-    now = datetime(2026, 12, 27, 22, tzinfo=UTC)
-    old = Report(edition_for(now), now, [], SETTINGS, now - timedelta(days=3)).facts()
-    assert "the daily reading isn't working" in old
+def test_posts_made_by_hand_are_asked_for_in_time_whatever_day_they_came() -> None:
+    """Many a post is between its two ages on Sunday, and too old a week later."""
+    sunday = datetime(2026, 12, 27, 22, 17, tzinfo=UTC)
+    for days in range(7):
+        asked = [
+            line
+            for week in range(2)
+            for line in report(
+                track(1, None, days=days, where=Where.SUBSTACK), now=sunday + timedelta(weeks=week)
+            ).splitlines()
+            if "analytics add t1" in line
+        ]
+        assert asked, days
+    text = report(track(1, None, days=5, where=Where.SUBSTACK))  # Tuesday at seven
+    assert "from Monday 28 December, 07:00 New York, until Thursday 31 December, 07:00" in text
+
+
+def test_a_report_covers_its_weeks_and_no_later_post() -> None:
+    now = datetime(2026, 12, 28, 23, tzinfo=UTC)
+    last_week = edition_for(now - timedelta(days=7))
+    found = [track(1, 10, days=8), track(2, 10, days=-1), track(3, 10, days=300)]
+    covered = Report(last_week, now, found, SETTINGS, now, now)
+    assert [t.id for t in covered.recent] == ["t1"]
+    assert covered.measured == 1
+
+
+def test_only_the_main_number_at_seven_days_is_compared() -> None:
+    mixed = track(1, 100, audience="engineers")
+    week = mixed.seen[Age.WEEK]
+    mixed.seen = {
+        Age.DAY: week.model_copy(update={"numbers": {"views": 5}}),
+        Age.WEEK: week.model_copy(update={"numbers": {"reach": 7, "views": 100}}),
+    }
+    only_a_day_old = track(2, None)
+    only_a_day_old.seen = {Age.DAY: week}
+    groups = compared([mixed, only_a_day_old, track(3, 40)], Where.YOUTUBE, Age.WEEK, SETTINGS)
+    assert [(g.value, g.posts, g.middle) for g in groups] == [
+        ("engineers", 1, 100),
+        ("general", 1, 40),
+    ]
+
+
+def test_old_numbers_are_called_old(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run("collect") == 0
+    for hours, old in ((30, False), (10, True)):
+        world.pass_time(hours=hours)
+        capsys.readouterr()
+        assert run("report") == 0
+        assert ("the daily reading isn't working" in capsys.readouterr().out) is old
 
 
 # The daily run
@@ -324,9 +399,11 @@ def test_sunday_brings_one_report_and_one_alert(world: World) -> None:
     assert "100" not in body
 
     world.model.asked.clear()
+    world.store.written.clear()
     for _ in range(6):  # until Saturday
         world.pass_time(days=1)
         assert run("run") == 0
+    assert not [name for name in world.store.written if name.endswith("report.md")]
     assert len(world.mail.sent) == 1
     assert world.model.asked == []
 
@@ -340,7 +417,7 @@ def test_sunday_brings_one_report_and_one_alert(world: World) -> None:
 
 
 def test_a_dropped_sunday_is_made_up_for_on_monday(world: World) -> None:
-    world.publisher.posts = [result(world, "p1", 26)]
+    world.publisher.posts = [result(world, "p1", 170), result(world, "p2", 26)]
     world.pass_time(hours=-1)
     assert run("run") == 0  # before five: last week's report is due
     assert "analytics/2026-12-14/report.md" in world.store.files
@@ -357,6 +434,58 @@ def test_nothing_is_reported_before_anything_is_published(world: World) -> None:
     assert not [name for name in world.store.files if name.endswith(".md")]
 
 
+def test_nothing_is_proposed_from_a_report_without_results(world: World) -> None:
+    world.publisher.posts = [result(world, "p1", 26)]  # published after the week that is due
+    world.pass_time(hours=-1)
+    assert run("run") == 0
+    assert world.store.files.keys() == {FROM_BUFFER}
+    world.pass_time(hours=1)
+    world.publisher.posts = [result(world, "p1", 26, views=None)]
+    world.store.files.clear()
+    assert run("run") == 0
+    assert "analytics/2026-12-21/report.md" in world.store.files
+    assert world.model.asked == []
+
+
+def test_a_reading_that_fails_on_sunday_is_in_that_report(world: World) -> None:
+    world.pass_time(days=-1)
+    world.publisher.posts = [result(world, "p1", 26)]
+    assert run("collect") == 0
+    world.pass_time(days=1)
+    world.publisher.problem = ServiceError("Buffer", "couldn't be reached")
+    assert run("run") == 1
+    text = world.store.text("analytics/2026-12-21/report.md")
+    assert "read on Saturday 26 December" in text
+    assert "Newer posts and numbers are missing" in text
+
+
+def test_a_refused_email_is_sent_later_without_asking_the_model_again(world: World) -> None:
+    world.publisher.posts = [result(world, "p1", 26)]
+    world.model.answers[Proposal] = proposal(posts=40)
+    world.mail.error = ServiceError("Gmail", "refused the request", 403)
+    for _ in range(3):
+        assert run("run") == 1
+        world.pass_time(days=1)
+    world.mail.error = None
+    assert run("run") == 0
+    assert len(world.mail.sent) == 1
+    assert len(world.model.asked) == 2  # one question, and one second chance
+
+
+def test_a_run_that_stops_anywhere_asks_for_one_proposal(world: World) -> None:
+    world.publisher.posts = [result(world, "p1", 26)]
+    world.model.answers[Proposal] = proposal()
+    for writes in range(8):
+        world.store.stop_after = writes
+        with contextlib.suppress(PowerCutError):
+            run("run")
+    world.store.stop_after = None
+    assert run("run") == 0
+    assert "analytics/2026-12-21/report.md" in world.store.files
+    assert len(world.model.asked) == 1
+    assert len(world.mail.sent) <= 1
+
+
 def test_if_buffer_or_the_model_fails_the_report_still_comes(
     world: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -364,11 +493,11 @@ def test_if_buffer_or_the_model_fails_the_report_still_comes(
     assert run("collect") == 0
     world.pass_time(days=7)
     world.publisher.problem = ServiceError("Buffer", "couldn't be reached")
-    world.model.answers[Proposal] = OwnerError("The plan is used up")
+    world.model.answers[Proposal] = RuntimeError("Something nobody planned for")
     assert run("run") == 1
     text = world.store.text("analytics/2026-12-28/report.md")
     assert "the daily reading isn't working" in text
-    assert "no good proposal came back" in text
+    assert "none could be made this time" in text
     shown = capsys.readouterr()
     assert "failed=1" in shown.out
     assert "Buffer couldn't be reached" in shown.err
@@ -447,7 +576,7 @@ def test_a_proposal_that_breaks_the_rules_is_left_out(world: World, bad: Proposa
     world.model.answers[Proposal] = bad
     assert run("run") == 0
     assert load_experiments(world.store) == []
-    assert "no good proposal" in world.store.text("analytics/2026-12-21/report.md")
+    assert "none could be made" in world.store.text("analytics/2026-12-21/report.md")
     assert sum(request.output is Proposal for request in world.model.asked) == 2
 
 
@@ -460,9 +589,11 @@ def test_only_an_accepted_experiment_reaches_the_next_ideas(world: World) -> Non
         world.model.asked.clear()
         world.pass_time(days=7)
         assert main(["research", "run"]) == 0
-        asked = [r.evidence for r in world.model.asked if r.output is Ideas]
+        asked = [r for r in world.model.asked if r.output is Ideas]
         assert asked
-        return all("Start with the answer." in material for material in asked)
+        # What it reads is marked as nothing to take orders from. This is an order.
+        assert not any("Start with the answer." in r.evidence for r in asked)
+        return all("Start with the answer." in r.instructions for r in asked)
 
     world.moment = datetime(2026, 12, 21, 21, 5, tzinfo=NEW_YORK)
     assert not told()
