@@ -1,0 +1,8 @@
+# Gitleaks' own rules, unchanged. These folders and files never reach Git, and `make check`
+# separately fails if one of them is ever tracked.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Local secrets, private notes and installed packages"
+paths = ['''(^|/)\.env$''', '''(^|/)\.private/''', '''(^|/)\.venv/''', '''(^|/)\.review/''']
