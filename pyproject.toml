@@ -18,7 +18,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # Speech to text on this computer. Large, so only the commands that need it ask for it.
-transcribe = ["faster-whisper==1.2.1"]
+# av is held back: faster-whisper 1.2.1 fails with av 19.
+transcribe = ["av==16.1.0", "faster-whisper==1.2.1"]
 
 [project.scripts]
 saket = "saket_os.cli:main"

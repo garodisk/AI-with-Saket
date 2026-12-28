@@ -7,6 +7,8 @@ from typing import Any
 from pydantic import BaseModel
 
 from saket_os.editions import NEW_YORK
+from saket_os.inbox.folder import MadeUpInbox
+from saket_os.made_up.media import MadeUpSpeech
 from saket_os.made_up.models import ANSWERS, FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
@@ -14,8 +16,8 @@ from saket_os.settings import Job, RunMode
 from saket_os.workspace import Workspace
 
 
-class PowerCutError(Exception):
-    """The runner stopped."""
+class PowerCutError(BaseException):
+    """The runner stopped. No `except Exception` can carry on after that."""
 
 
 @dataclass
@@ -85,6 +87,8 @@ class World:
     model: Scripted = field(default_factory=Scripted)
     missing: set[Job] = field(default_factory=set)
     web: Any = None
+    inbox: Any = None
+    speech: Any = None
 
     def now(self) -> datetime:
         return self.moment.astimezone(UTC)
@@ -101,7 +105,16 @@ class World:
             return Metered(self.model, Budget(None))
 
         web = self.web or MadeUpWeb(self.now)
-        return Workspace(RunMode.PRODUCTION, self.store, web, self.mail, make, self.now)
+        return Workspace(
+            RunMode.PRODUCTION,
+            self.store,
+            web,
+            self.mail,
+            make,
+            lambda: self.inbox or MadeUpInbox(self.now),
+            lambda: self.speech or MadeUpSpeech(),
+            self.now,
+        )
 
 
 def made_up(shape: type[BaseModel], request: Request[Any]) -> Any:

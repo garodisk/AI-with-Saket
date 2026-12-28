@@ -229,7 +229,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **First step:** share a file from the phone into Drive and prove that an unattended cloud run can find and open it, before building anything else.
 - **Done when:** a link, a typed note, a voice memo and a clip each reach the right place without a research edition; the same file is never handled twice; a half-uploaded file is left alone.
 - **Risks:** `drive.file` probably can't see files added from a phone, and the wider permission can read the whole Drive. Test the narrow options first.
-- **Decide at the start:** Drive permission, transcription tool, and how quickly items must be picked up.
+- **Decided for now:** the narrow Drive permission first, and reading all of Drive only if the phone test needs it. faster-whisper on the machine itself, so audio never leaves it. A look every two hours during the day.
 
 ## Phase 6: Video production
 

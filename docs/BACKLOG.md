@@ -19,7 +19,6 @@ Nothing yet.
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
 
-
 ## Known limits
 
 | # | Added | Limit |
@@ -28,12 +27,14 @@ Nothing yet.
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
 | 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run |
 | 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
+| 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
+| 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
-
 | 8 | 2026-12-28 | If GitHub stops a run at its time limit of 150 minutes, no failure alert is sent. The next run still continues from the saved steps |
 
 ## Ideas
 
+- Look up a note's unsourced facts with web search, so they can be used with a source.
 - An independent spot check of ten claims a month, kept as a score.
 - Apify, only if a permitted source turns out to be unreachable without it.
 

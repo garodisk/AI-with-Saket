@@ -26,6 +26,7 @@ class SourceKind(StrEnum):
     VIDEO = "video"
     WEB = "web"
     X_POST = "x_post"
+    OWNER = "owner"  # the owner's own note or voice memo
 
 
 class Access(StrEnum):
@@ -35,6 +36,7 @@ class Access(StrEnum):
     FEED_SUMMARY = "feed_summary"
     MODEL_NOTES = "model_notes"  # a model watched the video. Not a transcript
     CITED_POST = "cited_post"  # the search tool listed this post as its source
+    OWN_WORDS = "own_words"  # the owner wrote or said it
     REPORTED_POST = "reported_post"  # a model reported it and nothing confirms it
 
 

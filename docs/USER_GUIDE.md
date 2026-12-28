@@ -134,6 +134,55 @@ uv run saket drafts samples ~/Documents/my-writing.md --mode production
 
 General rules belong in `config/voice.md`, which is public.
 
+## 3. Inbox
+
+Send something from your phone, and find drafts for it a little later.
+
+### Send something
+
+Share it to your inbox folder in the Google Drive app:
+
+| You have | Send |
+|---|---|
+| A link worth a post | A text file or a Google Doc with only the link |
+| A thought | A text file or a Google Doc. Add links for any facts |
+| A voice memo | The recording. English, Hindi or a mix |
+| A clip | The video. It waits for [video](#4-video) |
+
+To practise without Google, put files into `data/inbox/` and use `--mode dry-run`. On a Mac, voice memos need `uv sync --extra transcribe` once. The first memo downloads a speech model of about 1.6 GB.
+
+### Handle it
+
+In the cloud this happens every two hours during the day. To do it now, open **Actions**, **Inbox**, **Run workflow**, or on your Mac:
+
+```
+uv run saket inbox run --mode production
+```
+```
+inbox drafted=2 waiting_for_video=1 nothing_to_use=0 unsupported=0 failed=0
+```
+
+### Read the result
+
+`uv run saket inbox list --mode production` gives each item's name, such as `inbox-2026-12-28-04490750`. In Drive:
+
+- `inbox/<name>/summary.md` has what you think, what the links say, and facts to check first because nothing supports them.
+- `drafts/<name>/` has a LinkedIn post, two X posts and a script. Change how many in `config/inbox.toml`.
+
+Everything in [section 2](#2-newsletters-and-posts) works on them. Add `--edition <name>`:
+
+```
+uv run saket drafts revise x-1 "Say it as a question" --edition inbox-2026-12-28-04490750 --mode production
+```
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `nothing_to_use=1` | A page couldn't be opened, or your note had only facts without a source. `uv run saket inbox show <name>` says which |
+| `failed=1` | It is tried again, three times in all. `show` gives the reason. After fixing it, `uv run saket inbox retry <name>` |
+| Nothing happens | The file is less than five minutes old, or the program can't see it. `uv run saket inbox look` counts what it sees |
+
 ## Give feedback in plain words
 
 Open the project in Claude Code or Codex and say what you want. Both read `AGENTS.md`, which tells them how to handle it.

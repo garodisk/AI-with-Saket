@@ -10,6 +10,7 @@ from saket_os import setup_check
 from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
 from saket_os.google import commands as google
+from saket_os.inbox import commands as inbox
 from saket_os.research import commands as research
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import Event, log, log_error
@@ -33,6 +34,7 @@ def parser() -> argparse.ArgumentParser:
     google.add_commands(commands)
     research.add_commands(commands)
     drafts.add_commands(commands)
+    inbox.add_commands(commands)
     return root
 
 

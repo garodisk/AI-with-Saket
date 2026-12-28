@@ -79,6 +79,17 @@ def x_length(text: str) -> int:
     )
 
 
+def _experiences(patterns: Sequence[str], text: str) -> list[str]:
+    found = (re.finditer(pattern, text, re.IGNORECASE) for pattern in patterns)
+    return [match[0] for matches in found for match in matches]
+
+
+def _telling(phrase: str) -> set[str]:
+    """The words that say what happened, without the ones any such phrase has."""
+    small = {"i", "we", "ve", "have", "just", "recently", "personally", "when", "my", "a", "me"}
+    return set(re.findall(r"[a-z]+", phrase.casefold())) - small
+
+
 @dataclass
 class DraftWriter:
     provider: Provider
@@ -92,19 +103,15 @@ class DraftWriter:
     # What must hold for any draft
 
     def _experience(self, passages: Sequence[Passage]) -> list[str]:
-        # The owner may say "I tried it". Then a draft may too, but only in that same sense.
-        patterns = [
-            pattern
-            for pattern in self.settings.claims_of_experience.patterns
-            if not re.search(pattern, self.notes, re.IGNORECASE)
+        # The owner may say "I tried it". Then a draft may say "tried" too, but not "built".
+        patterns = self.settings.claims_of_experience.patterns
+        reported = {word for said in _experiences(patterns, self.notes) for word in _telling(said)}
+        return [
+            f'"{said}" claims an experience the owner never reported'
+            for passage in passages
+            for said in _experiences(patterns, PLACEHOLDER.sub("", passage.text))
+            if not _telling(said) <= reported
         ]
-        found = []
-        for passage in passages:
-            text = PLACEHOLDER.sub("", passage.text)
-            for pattern in patterns:
-                if match := re.search(pattern, text, re.IGNORECASE):
-                    found.append(f'"{match[0]}" claims an experience the owner never reported')
-        return found
 
     def _wrong(self, passages: Sequence[Passage]) -> list[str]:
         return passage_problems(passages, self.material.claims) + self._experience(passages)
@@ -167,7 +174,7 @@ class DraftWriter:
     # The pieces
 
     def newsletter(self, kind: Kind, base: str) -> None:
-        if self._has(kind.value.replace("_", "-")):
+        if self.has(kind.value.replace("_", "-")):
             return
         place, angle = ANGLES[kind]
         least, most = self._words(kind)
@@ -292,7 +299,7 @@ class DraftWriter:
 
     # Saving
 
-    def _has(self, name: str) -> bool:
+    def has(self, name: str) -> bool:
         return any(draft.id == name for draft in self.book.drafts)
 
     def add(
@@ -362,7 +369,8 @@ def as_file(kind: Kind, title: str, passages: Sequence[Passage], material: Mater
 
 def _addresses(passages: Sequence[Passage], material: Material) -> list[str]:
     claims = [material.claims[c] for passage in passages for c in passage.claim_ids]
-    return list(dict.fromkeys(material.sources[claim.source_id].url for claim in claims))
+    links = (material.sources[claim.source_id].url for claim in claims)
+    return list(dict.fromkeys(link for link in links if link))  # the owner's own words have none
 
 
 def overview_file(book: Book, material: Material) -> str:
@@ -374,6 +382,6 @@ def overview_file(book: Book, material: Material) -> str:
             f"## {draft.id}: {draft.title}",
             f"{draft.kind.value}, for {draft.audience.value}, in {draft.language.value}. "
             f"File: `{draft.latest.file}`",
-            f"Rests on:\n\n{links}" if links else "Rests on no outside source.",
+            f"Rests on:\n\n{links}" if links else "Rests on your own words only.",
         ]
     return "\n\n".join(parts) + "\n"

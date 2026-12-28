@@ -15,7 +15,7 @@ from saket_os.evidence import Passage
 from saket_os.providers import Request
 from saket_os.research.answers import Audience, Language
 from saket_os.research.edition import run_edition
-from saket_os.research.ledger import chosen_edition, correct, edition_material
+from saket_os.research.ledger import batch_material, chosen_batch, correct
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import PublicId, show_private
 from tests.test_research import SOURCES
@@ -33,7 +33,7 @@ def world() -> World:
 
 def states(world: World) -> dict[str, State]:
     book = load_book(world.store, MONDAY)
-    claims = dict(edition_material(world.store, MONDAY).claims)
+    claims = dict(batch_material(world.store, MONDAY).claims)
     return {draft.id: state_of(world.store, book, draft, claims) for draft in book.drafts}
 
 
@@ -108,7 +108,7 @@ def test_a_withdrawn_claim_cannot_be_cited(world: World) -> None:
     create(world.workspace(), MONDAY)
     [claim] = load_book(world.store, MONDAY).find("x-1").latest.claims
     correct(world.workspace(), MONDAY, claim, "")
-    assert claim not in edition_material(world.store, MONDAY).claims
+    assert claim not in batch_material(world.store, MONDAY).claims
     assert states(world)["x-1"] is State.OUTDATED
     with pytest.raises(OwnerError, match="no claim"):
         correct(world.workspace(), MONDAY, "c-0000000000", "")
@@ -201,7 +201,7 @@ def test_wrong_hooks_are_sent_back(world: World) -> None:
 
 def test_without_an_edition_the_owner_is_told_what_to_do() -> None:
     with pytest.raises(OwnerError, match="saket research run"):
-        chosen_edition(World().workspace(), None)
+        chosen_batch(World().workspace(), None)
 
 
 def test_length_on_x_counts_wide_letters_twice() -> None:
@@ -231,7 +231,7 @@ def test_every_command_runs_offline(
 ) -> None:
     monkeypatch.setattr(commands, "open_workspace", lambda _mode: world.workspace())
     assert main(["drafts", "create", "--after-research"]) == 0
-    claim = next(iter(edition_material(world.store, MONDAY).claims))
+    claim = next(iter(batch_material(world.store, MONDAY).claims))
     for words in (
         ["script", "2", "--language", "hindi"],
         ["revise", "x-2", "Make it shorter"],

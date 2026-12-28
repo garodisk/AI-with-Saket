@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from saket_os.drafts.writing import Piece, Pieces, Script
 from saket_os.evidence import Confidence, Passage
+from saket_os.inbox.answers import NoteParts, Statement, StatementKind
 from saket_os.providers.base import ProviderError, Request, Result, Usage
 from saket_os.research.answers import (
     Audience,
@@ -267,3 +268,18 @@ def _script(material: Material, _request: Request[Any]) -> Script:
         show_on_screen="A screen recording of the made-up tool",
         question="Which bill would you try first?",
     )
+
+
+@answers(NoteParts)
+def _note(material: Material, _request: Request[Any]) -> NoteParts:
+    statements = []
+    for sentence in re.split(r"(?<=\.) ", material["note"]):
+        if len(sentence.split()) < 3:
+            continue
+        kind = StatementKind.FACT
+        if sentence.startswith("I think"):
+            kind = StatementKind.OPINION
+        elif sentence.startswith("I "):
+            kind = StatementKind.EXPERIENCE
+        statements.append(Statement(quote=sentence, text=sentence, kind=kind))
+    return NoteParts(title="A made-up note", statements=statements)

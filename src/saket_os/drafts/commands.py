@@ -10,7 +10,7 @@ from saket_os.errors import OwnerError
 from saket_os.research.answers import Ideas, Language
 from saket_os.research.commands import add_mode
 from saket_os.research.edition import FOLDER as EDITIONS
-from saket_os.research.ledger import chosen_edition, correct, edition_material
+from saket_os.research.ledger import NOTE, batch_material, chosen_batch, correct, home
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job
 from saket_os.store import load
@@ -24,7 +24,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     def action(name: str, text: str, run: object) -> argparse.ArgumentParser:
         command = actions.add_parser(name, help=text)
         add_mode(command)
-        command.add_argument("--edition", help="an edition's date. The newest one if left out")
+        command.add_argument(
+            "--edition", help="its date, or an inbox item's name. The newest edition if left out"
+        )
         command.set_defaults(run=run)
         return command
 
@@ -51,13 +53,15 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
 def writer_for(workspace: Workspace, edition: str) -> DraftWriter:
     book = load_book(workspace.store, edition)
     book.edition = edition
+    note = workspace.store.read(f"{home(edition)}/{NOTE}")
     return DraftWriter(
         workspace.provider(Job.WRITE),
         workspace.store,
         load_draft_settings(),
-        edition_material(workspace.store, edition),
+        batch_material(workspace.store, edition),
         book,
         workspace.now,
+        note.decode() if note else "",
     )
 
 
@@ -82,7 +86,7 @@ def run_create(options: argparse.Namespace) -> int:
     if options.after_research and not settings.after_research:
         return 0
     workspace = open_workspace(options.mode)
-    writer = create(workspace, chosen_edition(workspace, options.edition))
+    writer = create(workspace, chosen_batch(workspace, options.edition))
     count = {kind: sum(d.kind is kind for d in writer.book.drafts) for kind in Kind}
     log(
         Event.DRAFT,
@@ -97,7 +101,7 @@ def run_create(options: argparse.Namespace) -> int:
 
 def run_script(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    edition = chosen_edition(workspace, options.edition)
+    edition = chosen_batch(workspace, options.edition)
     ideas = edition_ideas(workspace, edition).ideas
     if not 1 <= options.idea <= len(ideas):
         raise OwnerError(f"The edition has {len(ideas)} ideas. Choose one by its number")
@@ -112,9 +116,9 @@ def run_script(options: argparse.Namespace) -> int:
 
 def run_list(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    edition = chosen_edition(workspace, options.edition)
+    edition = chosen_batch(workspace, options.edition)
     book = load_book(workspace.store, edition)
-    claims = dict(edition_material(workspace.store, edition).claims)
+    claims = dict(batch_material(workspace.store, edition).claims)
     for draft in book.drafts:
         log(
             Event.DRAFT,
@@ -129,14 +133,14 @@ def run_list(options: argparse.Namespace) -> int:
 
 def run_show(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    book = load_book(workspace.store, chosen_edition(workspace, options.edition))
+    book = load_book(workspace.store, chosen_batch(workspace, options.edition))
     show_private(read_text(workspace.store, book, book.find(options.draft)))
     return 0
 
 
 def run_revise(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    writer = writer_for(workspace, chosen_edition(workspace, options.edition))
+    writer = writer_for(workspace, chosen_batch(workspace, options.edition))
     draft = writer.revise(options.draft, options.request)
     log(Event.DRAFT, name=PublicId(draft.id), version=draft.latest.number)
     return 0
@@ -153,7 +157,7 @@ def run_samples(options: argparse.Namespace) -> int:
 
 def run_correct(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    edition = chosen_edition(workspace, options.edition)
+    edition = chosen_batch(workspace, options.edition)
     if not options.withdraw and not options.text.strip():
         raise OwnerError("Say what the claim should say, or use --withdraw")
     correct(workspace, edition, options.claim, options.text or "")

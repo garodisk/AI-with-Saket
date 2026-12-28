@@ -254,6 +254,8 @@ def _links(passage: Passage, material: Material, show_ids: bool) -> str:
     links = []
     for name in names:
         source = material.sources[name]
+        if not source.url:  # the owner's own words
+            continue
         label = _label(source.publisher) + (f", {name}" if show_ids else "")
         links.append(f"[{label}]({address(source.url)})")
     return f" ({'; '.join(links)})" if links else ""

@@ -18,7 +18,7 @@
 | 1. Research edition | Offline-tested | A Claude credential, for a dry run the owner reads |
 | 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
 | 2. Newsletters and posts | Offline-tested | A real edition, and the owner's opinion of the drafts |
-| 3. Inbox | Planned | |
+| 3. Inbox | Offline-tested | A test that a cloud run can see a file sent from the phone, then one real item of each kind |
 | 4. Video | Planned | |
 | 5. Publishing | Planned | |
 | 6. Feedback | Planned | |
@@ -35,7 +35,9 @@
 | Grok, X search | Offline-tested | Needs a key. Not documented: what it answers when the credit runs out |
 | Google sign-in, Drive and Gmail | Offline-tested | Needs a sign-in, and a second run more than a week later |
 | GitHub Actions: checks | **In use** | [CI runs](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |
-| GitHub Actions: research | Offline-tested | Can only be tried from `main` |
+| Speech to text on a Mac | **Live-verified** 2026-12-28 | Real model, with sentences spoken by the computer in English and Hindi. A real voice memo is still to be tried |
+| Drive inbox folder | Offline-tested | The permission is an open question: see `BACKLOG.md` |
+| GitHub Actions: research and inbox | Offline-tested | Can only be tried from `main` |
 
 ## Proof by criterion
 
@@ -44,6 +46,7 @@ Numbers are from `plan.md`.
 | # | Result |
 |---|---|
 | 4 | Offline: `test_drafts.py`. Every fact traces to a claim, a correction marks the right drafts, and invented experiences are removed. Open: one real newsletter, published by the owner after light editing |
+| 5 | Offline: `test_inbox.py`. A link, a note, a voice memo and a clip each reach the right place, nothing is handled twice and an unfinished file waits |
 | 1.1 to 1.11 | Done. `make check` on a Mac and in CI, `test_checks.py`, `test_hooks.py`, `test_editions.py`, `test_providers.py`, `test_credentials.py`, `test_settings.py`, and two reviews |
 | 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.11 | Offline: `test_research.py` |
 | 2.9 | Offline: `test_cli.py`. The real log is still to be read |

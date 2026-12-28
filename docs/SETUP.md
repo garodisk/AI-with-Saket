@@ -63,6 +63,12 @@ You make a small private Google app that only you use. Google changes these page
 6. Run `uv run saket google sign-in`. Your browser opens. Tick every permission: files this app creates, and sending email. The program writes `SAKET_GOOGLE_REFRESH_TOKEN` into `.env` itself.
 7. Run `uv run saket google test`. A `connection-test` folder appears in Drive under "Saket OS", and one email arrives.
 
+### The phone inbox
+
+1. In Drive, make a folder for the inbox, such as "Saket inbox". Open it in a browser. Its ID is the last part of the address, after `folders/`. Put it in `SAKET_DRIVE_INBOX_FOLDER`.
+2. Share a small text file to it from your phone, and run `uv run saket inbox look --mode production`.
+3. If the folder or the file can't be seen, the narrow permission isn't enough. Set `drive_access = "read_drive"` in `config/google.toml`, run `uv run saket google sign-in` again, tick the new permission, and update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. The program can then read all of your Drive, though it only opens this folder. You can also stay with the narrow one and use `data/inbox/` on your Mac.
+
 ### Buffer
 
 Connect Instagram, YouTube and X in Buffer. Then make a personal key under **Settings**, **API**, with permission to read channels, posts and results, create posts and upload media. Put it in `SAKET_BUFFER_API_KEY`.
@@ -79,7 +85,7 @@ Do this once, after a dry run on your computer looks right.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
 3. Under **Environment secrets**, add each setting that `uv run saket setup research` lists, with the same name. Don't add them as repository secrets, which every branch can use.
 4. Open **Actions**, **Research**, **Run workflow**, on `main`. Wait for the edition and its email.
-5. When you are happy, open **Settings**, **Secrets and variables**, **Actions**, **Variables**, and add `RESEARCH_SCHEDULE` with the value `on`. Any other value, or deleting it, switches the schedule off.
+5. When you are happy, open **Settings**, **Secrets and variables**, **Actions**, **Variables**, and add `RESEARCH_SCHEDULE` with the value `on`. Any other value, or deleting it, switches the schedule off. `INBOX_SCHEDULE` does the same for the inbox.
 
 A useful extra: under **Settings**, **Rules**, add a rule for `main` that requires the `check` job to pass.
 

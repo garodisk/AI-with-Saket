@@ -38,6 +38,8 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/google/` | Sign-in, Drive and Gmail |
 | `src/saket_os/research/` | The weekly edition |
 | `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
+| `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
+| `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
 | `src/saket_os/made_up/` | Made-up pages and answers for offline runs |
 | `config/` | Settings, prompts and the brand voice. The files you change most |
 | `tests/world.py` | A made-up world for whole-workflow tests: a clock, a store that can break, a mailbox |
@@ -102,6 +104,14 @@ A step never knows which provider it has. `providers/__init__.py` picks one from
 Drafts are written from `sources.jsonl`, not from the report, so a fact reaches a post in one hop. Each version of a draft remembers which claims it used and a fingerprint of what they said. When the owner corrects a claim, its fingerprint changes, and every draft that used it shows as outdated. No model is needed to find them.
 
 > **Learn: provenance.** Keeping track of where each statement came from looks like bookkeeping, but it makes hard questions easy. "Which posts are wrong now?" becomes a comparison of two short strings.
+
+## From a phone to a draft
+
+A note goes through one extra step: a model splits it into opinions, experiences and facts, and copies the owner's words for each. Code checks the words. Opinions and experiences become claims whose source is the owner, so the drafts workflow handles them without knowing where they came from. Facts without a source go to a list for the owner, and the drafting step never sees them.
+
+An inbox item and a research edition are both a **batch**: a folder with a `sources.jsonl`. That is why revising and correcting work the same for both (`research/ledger.py`).
+
+> **Learn: design the data, not the feature.** The inbox reuses the whole drafts workflow because both agree on one small file format. When a new feature needs "the same, but for…", look first for the data shape that would make it the same.
 
 ## Failing safely
 

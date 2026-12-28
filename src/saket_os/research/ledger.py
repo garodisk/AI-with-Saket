@@ -1,4 +1,7 @@
-"""An edition's evidence, read back from its sources.jsonl, with the owner's corrections."""
+"""A batch's evidence, read back from its sources.jsonl, with the owner's corrections.
+
+A batch is a research edition or one item from the inbox. Both keep their evidence the same way.
+"""
 
 from datetime import datetime
 
@@ -21,22 +24,36 @@ class Corrections(Record):
     claims: dict[str, Correction] = Field(default_factory=dict)
 
 
-def _path(edition: str) -> str:
-    return f"{FOLDER}/{edition}/corrections.json"
+INBOX = "inbox"
+NOTE = "note.md"  # what the owner wrote or said, next to an inbox item's evidence
 
 
-def chosen_edition(workspace: Workspace, name: str | None) -> str:
+def home(batch: str) -> str:
+    """The folder that holds a batch's evidence."""
+    return f"{INBOX}/{batch}" if batch.startswith(f"{INBOX}-") else f"{FOLDER}/{batch}"
+
+
+def _path(batch: str) -> str:
+    return f"{home(batch)}/corrections.json"
+
+
+def chosen_batch(workspace: Workspace, name: str | None) -> str:
+    """The one named, or the newest edition."""
+    if name and name.startswith(f"{INBOX}-"):
+        if workspace.store.read(f"{home(name)}/sources.jsonl") is None:
+            raise OwnerError("There is no inbox item with that name, or it had nothing to use")
+        return name
     manifest = load_manifest(workspace, name) if name else latest_delivered(workspace)
     if manifest is None or not manifest.files:
         raise OwnerError("There is no finished edition. Run `saket research run` first")
     return manifest.edition
 
 
-def edition_material(store: Store, edition: str) -> Material:
+def batch_material(store: Store, batch: str) -> Material:
     """Claims as they stand now: corrected ones changed, withdrawn ones gone."""
-    content = store.read(f"{FOLDER}/{edition}/sources.jsonl")
+    content = store.read(f"{home(batch)}/sources.jsonl")
     if content is None:
-        raise OwnerError(f"Edition {edition} has no sources.jsonl")
+        raise OwnerError(f"{batch} has no sources.jsonl")
     lines = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
     claims = [
         Claim(
@@ -66,11 +83,11 @@ def edition_material(store: Store, edition: str) -> Material:
         )
         for line in lines
     }
-    return Material(corrected(store, edition, claims), sources)
+    return Material(corrected(store, batch, claims), sources)
 
 
-def corrected(store: Store, edition: str, claims: list[Claim]) -> dict[str, Claim]:
-    corrections = (load(store, _path(edition), Corrections) or Corrections()).claims
+def corrected(store: Store, batch: str, claims: list[Claim]) -> dict[str, Claim]:
+    corrections = (load(store, _path(batch), Corrections) or Corrections()).claims
     current = {}
     for claim in claims:
         change = corrections.get(claim.id)
@@ -87,11 +104,11 @@ def corrected(store: Store, edition: str, claims: list[Claim]) -> dict[str, Clai
     return current
 
 
-def correct(workspace: Workspace, edition: str, claim: str, text: str) -> None:
-    """Changes a claim, or withdraws it if the text is empty. The edition's files stay as sent."""
-    ledger = workspace.store.read(f"{FOLDER}/{edition}/sources.jsonl") or b""
+def correct(workspace: Workspace, batch: str, claim: str, text: str) -> None:
+    """Changes a claim, or withdraws it if the text is empty. The files stay as they were."""
+    ledger = workspace.store.read(f"{home(batch)}/sources.jsonl") or b""
     if f'"id":"{claim}"' not in ledger.decode():
-        raise OwnerError(f"Edition {edition} has no claim with that ID")
-    corrections = load(workspace.store, _path(edition), Corrections) or Corrections()
+        raise OwnerError(f"{batch} has no claim with that ID")
+    corrections = load(workspace.store, _path(batch), Corrections) or Corrections()
     corrections.claims[claim] = Correction(text=text.strip(), at=workspace.now())
-    save(workspace.store, _path(edition), corrections)
+    save(workspace.store, _path(batch), corrections)

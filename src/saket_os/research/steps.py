@@ -261,7 +261,7 @@ def extract_claims(provider: Provider, event: str, sources: Sequence[Source]) ->
             f"Claim {number}: {problem}"
             for number, claim in enumerate(answer.claims, start=1)
             if (
-                problem := _claim_problem(
+                problem := claim_problem(
                     claim.source_id, claim.text, claim.quote, claim.caveat, by_id
                 )
             )
@@ -269,7 +269,7 @@ def extract_claims(provider: Provider, event: str, sources: Sequence[Source]) ->
     )
     kept: dict[str, Claim] = {}
     for claim in without_links(answer.data).claims:
-        if _claim_problem(claim.source_id, claim.text, claim.quote, claim.caveat, by_id):
+        if claim_problem(claim.source_id, claim.text, claim.quote, claim.caveat, by_id):
             continue
         source = by_id[claim.source_id]
         name = claim_id(claim.source_id, claim.text)
@@ -296,7 +296,7 @@ HOW_KNOWN = {
 }
 
 
-def _claim_problem(
+def claim_problem(
     source_id: str, text: str, quote: str, caveat: str, sources: Mapping[str, Source]
 ) -> str | None:
     if source_id not in sources:

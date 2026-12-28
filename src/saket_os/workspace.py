@@ -7,12 +7,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from saket_os.alerts import Alerts, NoAlerts
-from saket_os.credentials import local_environment
-from saket_os.google import drive_store, gmail_alerts
+from saket_os.credentials import Setting, local_environment, need
+from saket_os.google import drive_store, gmail_alerts, google_access
+from saket_os.http import Http
+from saket_os.inbox.folder import DriveInbox, Inbox, LocalInbox, MadeUpInbox
+from saket_os.made_up.media import MadeUpSpeech
 from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.providers import Budget, Metered, Provider, Usage, live_provider
 from saket_os.settings import Job, RunMode, load_provider_settings
+from saket_os.speech import Speech, local_speech
 from saket_os.store import LocalStore, Store
 from saket_os.web import Web, public_web
 
@@ -30,6 +34,8 @@ class Workspace:
     web: Web
     alerts: Alerts
     make_provider: Callable[[Job], Provider]
+    open_inbox: Callable[[], Inbox]
+    speech: Callable[[], Speech]
     now: Callable[[], datetime] = utc_now
     _providers: dict[Job, Provider] = field(default_factory=dict)
 
@@ -57,8 +63,29 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         return live_provider(job, settings, environment)
 
     if mode is RunMode.DRY_RUN:
-        return Workspace(mode, LocalStore(DATA / mode), public_web(), NoAlerts(), make)
-    return Workspace(mode, drive_store(environment), public_web(), gmail_alerts(environment), make)
+        return Workspace(
+            mode,
+            LocalStore(DATA / mode),
+            public_web(),
+            NoAlerts(),
+            make,
+            lambda: LocalInbox(DATA / "inbox"),
+            local_speech,
+        )
+    return Workspace(
+        mode,
+        drive_store(environment),
+        public_web(),
+        gmail_alerts(environment),
+        make,
+        lambda: drive_inbox(environment),
+        local_speech,
+    )
+
+
+def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
+    folder = need(Setting.DRIVE_INBOX_FOLDER, environment, "It is the folder your phone shares to")
+    return DriveInbox(google_access(environment), Http("Google Drive"), folder)
 
 
 def offline_workspace(store: Store, now: Callable[[], datetime] = utc_now) -> Workspace:
@@ -69,5 +96,7 @@ def offline_workspace(store: Store, now: Callable[[], datetime] = utc_now) -> Wo
         MadeUpWeb(now),
         NoAlerts(),
         lambda _job: Metered(FakeProvider(), Budget(None)),
+        lambda: MadeUpInbox(now),
+        MadeUpSpeech,
         now,
     )

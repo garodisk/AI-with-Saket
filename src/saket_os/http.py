@@ -4,6 +4,7 @@ import ssl
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -90,6 +91,26 @@ class Http:
         if not isinstance(body, dict):
             raise ServiceError(self.service, "sent JSON of the wrong shape")
         return body
+
+    def download(self, url: str, to: Path, **options: Any) -> None:
+        """Saves a file piece by piece, so that a long video doesn't have to fit in memory."""
+        unfinished = to.with_name(f"{to.name}.part")
+        for attempt in range(1, self.attempts + 1):
+            status = None
+            try:
+                with self.client.stream("GET", url, **options) as response:
+                    if response.is_success:
+                        with unfinished.open("wb") as file:
+                            for piece in response.iter_bytes():
+                                file.write(piece)
+                        unfinished.replace(to)
+                        return
+                    status = response.status_code
+            except httpx.HTTPError:
+                pass
+            if attempt == self.attempts or (status and status not in TRY_AGAIN):
+                raise ServiceError(self.service, "couldn't send a file", status)
+            self.sleep(2.0**attempt)
 
     def _wait(self, response: httpx.Response, attempt: int) -> float:
         asked = response.headers.get("Retry-After", "")
