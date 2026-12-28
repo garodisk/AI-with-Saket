@@ -18,8 +18,8 @@ BOUNDARIES = re.compile(r"[\s'\"`$(){}\[\];|&<>=,:]+")
 
 def is_env_file(path: str) -> bool:
     name = PurePath(path.lower()).name  # a Mac's disk ignores case
-    # A wildcard such as `.env*` or `.e*` opens it too. A plain `*` skips hidden files.
-    matches = name.startswith(".") and fnmatch(".env", name)
+    # `.env*` and `.e*` open it too. `.*` is let through, as it is usually a search pattern.
+    matches = name.startswith(".e") and fnmatch(".env", name)
     return matches or (name.startswith(".env.") and name != ".env.example")
 
 

@@ -23,6 +23,9 @@ EVERYTHING = {source.setting: f"value of {source.setting}" for source in SOURCES
 }
 
 
+EVERYTHING["SAKET_CODEX_LOGIN_DIR"] = "/a/codex/folder"
+
+
 def job(provider: ProviderName, auth: Auth) -> JobSettings:
     cap = Decimal(1) if auth is Auth.PAID_KEY else None
     return JobSettings(provider=provider, auth=auth, max_usd_per_run=cap)
@@ -41,7 +44,7 @@ def test_a_provider_sees_only_its_own_credential(provider: ProviderName, auth: A
     assert seen == {
         "PATH": "/usr/bin",
         "HOME": "/its/own/home",
-        source.tool_variable: f"value of {source.setting}",
+        source.tool_variable: EVERYTHING[source.setting],
     }
 
 
@@ -68,7 +71,14 @@ def test_the_coding_agents_own_codex_folder_is_refused(tmp_path: Path) -> None:
     for folder in ("~/.codex", str(Path.home() / ".codex")):
         with pytest.raises(OwnerError, match="Codex's own folder"):
             find_credential(codex, {"SAKET_CODEX_LOGIN_DIR": folder})
-    assert find_credential(codex, {"SAKET_CODEX_LOGIN_DIR": str(tmp_path)})
+    given = {"SAKET_CODEX_LOGIN_DIR": str(tmp_path)}
+    assert find_credential(codex, given).value == str(tmp_path.resolve())
+
+
+def test_a_home_shortcut_in_the_codex_folder_is_written_out() -> None:
+    codex = job(ProviderName.CODEX, Auth.SUBSCRIPTION)
+    found = find_credential(codex, {"SAKET_CODEX_LOGIN_DIR": "~/.codex-for-tests"})
+    assert found.value == str((Path.home() / ".codex-for-tests").resolve())
 
 
 def test_a_credential_does_not_show_its_value() -> None:

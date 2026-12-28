@@ -16,7 +16,11 @@ def git(*arguments: str, given: str | None = None) -> str:
 
 def main() -> int:
     has_history = bool(git("rev-parse", "--verify", "--quiet", "HEAD"))
-    past = git("log", "--format=", "--name-only", "-z", "HEAD") if has_history else ""
+    past = (
+        git("log", "--format=", "--name-only", "--diff-merges=separate", "-z", "HEAD")
+        if has_history
+        else ""
+    )
     names = {name.strip() for name in (git("ls-files", "-z") + past).split("\0")} - {""}
     ignored = git("check-ignore", "--no-index", "-z", "--stdin", given="\0".join(sorted(names)))
     private = [name for name in ignored.split("\0") if name]

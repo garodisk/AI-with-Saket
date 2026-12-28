@@ -50,7 +50,7 @@ When this file gets long, move each area to `specs/<area>.md` and keep an index 
 
 - `make quick`: formatting, linting, types and the fast tests.
 - `make check`: all of those, plus the slow tests, coverage of at least 80% of `src/`, secrets in the files and history, and files that `.gitignore` keeps out but Git has, now or in the past. It runs every check and lists what failed.
-- Before a commit: formatting, linting, secrets and private files, on what is staged.
+- Before a commit: formatting, linting and secrets on what is staged, and the private-file check.
 - When Claude Code finishes a turn with uncommitted changes: `make quick`. A failure is sent back once.
 - Claude Code can't read or edit `.env`. For shell commands this is best effort: a script that opens the file itself, or a recursive search of the whole folder, would get past it.
 - GitHub runs `make check` on every push, with no secrets.

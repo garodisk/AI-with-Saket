@@ -83,15 +83,18 @@ def find_credential(job: JobSettings, environment: Mapping[str, str]) -> Credent
         raise OwnerError(
             f"{source.setting} is missing. {job.provider} needs it to sign in with {job.auth}"
         )
-    if source.setting is Setting.CODEX_LOGIN_DIR and _is_the_coding_agents_codex(value):
-        raise OwnerError(
-            f"{source.setting} is Codex's own folder. Give the product a sign-in of its own"
-        )
+    if source.setting is Setting.CODEX_LOGIN_DIR:
+        value = str(_product_codex_folder(value))
     return Credential(source, value)
 
 
-def _is_the_coding_agents_codex(folder: str) -> bool:
-    return Path(folder).expanduser().resolve() == (Path.home() / ".codex").resolve()
+def _product_codex_folder(folder: str) -> Path:
+    path = Path(folder).expanduser().resolve()
+    if path == (Path.home() / ".codex").resolve():
+        raise OwnerError(
+            f"{Setting.CODEX_LOGIN_DIR} is Codex's own folder. The product needs its own sign-in"
+        )
+    return path
 
 
 def child_environment(

@@ -63,6 +63,8 @@ def test_env_is_blocked(given: dict[str, str], tmp_path: Path) -> None:
         {"command": "ls *"},
         {"command": 'git commit -m "Block .env edits" && git push'},
         {"command": "echo .environment"},
+        {"command": "sed 's/.*=//' names"},
+        {"command": "find . -not -path '*/.*'"},
         {"pattern": "KEY", "glob": "*.py"},
     ],
 )
