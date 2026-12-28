@@ -1,0 +1,85 @@
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from dotenv import dotenv_values
+
+from saket_os.credentials import (
+    SOURCES,
+    child_environment,
+    find_credential,
+    local_environment,
+)
+from saket_os.errors import OwnerError
+from saket_os.settings import SUPPORTED_AUTH, Auth, JobSettings, ProviderName
+
+# Every setting filled in, plus the names the coding agents and provider tools use themselves.
+EVERYTHING = {source.setting: f"value of {source.setting}" for source in SOURCES.values()} | {
+    "ANTHROPIC_API_KEY": "the coding agent's key",
+    "CLAUDE_CODE_OAUTH_TOKEN": "the coding agent's token",
+    "OPENAI_API_KEY": "the coding agent's key",
+    "HOME": "/the/real/home",
+    "PATH": "/usr/bin",
+}
+
+
+def job(provider: ProviderName, auth: Auth) -> JobSettings:
+    cap = Decimal(1) if auth is Auth.PAID_KEY else None
+    return JobSettings(provider=provider, auth=auth, max_usd_per_run=cap)
+
+
+def test_every_supported_sign_in_has_a_credential() -> None:
+    supported = {(provider, auth) for provider, auths in SUPPORTED_AUTH.items() for auth in auths}
+    assert set(SOURCES) == supported
+
+
+@pytest.mark.parametrize(("provider", "auth"), SOURCES)
+def test_a_provider_sees_only_its_own_credential(provider: ProviderName, auth: Auth) -> None:
+    credential = find_credential(job(provider, auth), EVERYTHING)
+    seen = child_environment(credential, EVERYTHING, home=Path("/its/own/home"))
+    source = SOURCES[provider, auth]
+    assert seen == {
+        "PATH": "/usr/bin",
+        "HOME": "/its/own/home",
+        source.tool_variable: f"value of {source.setting}",
+    }
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_a_missing_credential_is_named_and_nothing_else_is_tried(value: str | None) -> None:
+    environment = {name: text for name, text in EVERYTHING.items() if "SUBSCRIPTION" not in name}
+    if value is not None:
+        environment["SAKET_CLAUDE_SUBSCRIPTION_TOKEN"] = value
+    with pytest.raises(OwnerError, match="SAKET_CLAUDE_SUBSCRIPTION_TOKEN is missing"):
+        find_credential(job(ProviderName.CLAUDE, Auth.SUBSCRIPTION), environment)
+
+
+def test_a_chatgpt_login_is_refused_on_github_only() -> None:
+    codex = job(ProviderName.CODEX, Auth.SUBSCRIPTION)
+    assert find_credential(codex, EVERYTHING)
+    with pytest.raises(OwnerError, match="GitHub Actions"):
+        find_credential(codex, EVERYTHING | {"GITHUB_ACTIONS": "true"})
+    paid = job(ProviderName.CODEX, Auth.PAID_KEY)
+    assert find_credential(paid, EVERYTHING | {"GITHUB_ACTIONS": "true"})
+
+
+def test_a_credential_does_not_show_its_value() -> None:
+    credential = find_credential(job(ProviderName.GROK, Auth.PAID_KEY), EVERYTHING)
+    assert credential.value not in repr(credential)
+
+
+def test_real_settings_win_over_the_env_file(tmp_path: Path) -> None:
+    env_file = tmp_path / "local.env"
+    env_file.write_text("SAKET_GROK_API_KEY=from-file\nSAKET_CODEX_API_KEY=from-file\nEMPTY=\n")
+    environment = local_environment({"SAKET_GROK_API_KEY": "real", "HOME": ""}, env_file)
+    assert environment == {"SAKET_GROK_API_KEY": "real", "SAKET_CODEX_API_KEY": "from-file"}
+
+
+def test_the_env_file_is_optional(tmp_path: Path) -> None:
+    assert local_environment({"PATH": "/usr/bin"}, tmp_path / "absent") == {"PATH": "/usr/bin"}
+
+
+def test_the_template_lists_every_setting_and_holds_no_value() -> None:
+    template = dotenv_values(".env.example")
+    assert set(template) == {source.setting for source in SOURCES.values()}
+    assert not any(template.values())

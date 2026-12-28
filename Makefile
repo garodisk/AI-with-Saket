@@ -1,8 +1,9 @@
 .PHONY: setup quick check format review-diff
 
-setup: ## Install everything and the pre-commit hook
+setup: ## Install everything, add the pre-commit hook and start a .env if there isn't one
 	uv sync --locked
 	uv run lefthook install
+	@test -f .env || (cp .env.example .env && chmod 600 .env && echo 'Created .env')
 
 quick: ## Fast checks, for while you work
 	@uv run --locked python tools/check.py --quick

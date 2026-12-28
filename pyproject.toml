@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Research, drafts, video, publishing and analytics for AI with Saket"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pydantic==2.14.4", "tzdata"]
+dependencies = [
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.5",
+    "tzdata",
+]
 
 [project.scripts]
 saket = "saket_os.cli:main"

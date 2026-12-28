@@ -1,0 +1,14 @@
+# Runs before each commit, on what is staged. `make setup` installs it.
+pre-commit:
+  jobs:
+    - name: format
+      glob: "*.py"
+      run: uv run --no-sync ruff format {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: "*.py"
+      run: uv run --no-sync ruff check {staged_files}
+    - name: secrets
+      run: gitleaks git --pre-commit --staged --no-banner --redact
+    - name: private files
+      run: uv run --no-sync python tools/private_files.py
