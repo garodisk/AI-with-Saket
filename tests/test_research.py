@@ -67,7 +67,7 @@ from saket_os.research.settings import (
     load_sources,
 )
 from saket_os.research.steps import extract_claims
-from saket_os.research.writing import FILES, file_problems, words
+from saket_os.research.writing import FILES, Material, cited, file_problems, words
 from saket_os.research.x_api import Post
 from saket_os.settings import Job
 from saket_os.store import load
@@ -443,6 +443,56 @@ def test_a_new_revision_is_only_made_on_request() -> None:
     assert run(world, revision=True)[1].edition == f"{MONDAY}-r2"
     assert run(world, revision=True)[1].edition == f"{MONDAY}-r3"
     assert edition_names(world.workspace()) == [MONDAY, f"{MONDAY}-r2", f"{MONDAY}-r3"]
+
+
+def test_a_run_that_continues_after_the_settings_changed_still_finds_its_stories() -> None:
+    whole = World()
+    run(whole)
+    world = World()
+    world.store.stop_after = whole.store.written.index(f"{FOLDER}/state/main-events.json") + 1
+    with pytest.raises(PowerCutError):
+        run(world)
+    world.store.stop_after = None
+    limits = SETTINGS.limits.model_copy(update={"candidates": 1})
+    smaller = SETTINGS.model_copy(update={"limits": limits})
+    outcome, _ = run_edition(world.workspace(), smaller, load_sources())
+    assert outcome is Outcome.DELIVERED
+
+
+def test_the_coverage_table_counts_what_is_cited_not_what_had_claims() -> None:
+    world = World()
+    _, manifest = run(world)
+    ledger = [json.loads(x) for x in world.store.text(f"{FOLDER}/sources.jsonl").splitlines()]
+    steps = ("report", "summary", "trends", "learning", "experiments", "ideas", "newsletter")
+    written = "".join(world.store.text(f"{FOLDER}/state/main-{name}.json") for name in steps)
+    used = [
+        line
+        for line in ledger
+        if line["id"] in written or any(claim["id"] in written for claim in line["claims"])
+    ]
+    assert len(used) > 0
+    assert sum(line.cited for line in manifest.coverage.looked) == len(used)
+
+
+def test_a_source_with_a_fact_and_a_forecast_is_labelled_with_both() -> None:
+    lab = source("Words")
+    claims = {
+        name: Claim(
+            id=name,
+            text="T",
+            source_id=lab.id,
+            quote="Words",
+            confidence=Confidence.HIGH,
+            caveat="",
+            event="E",
+            nature=nature,
+        )
+        for name, nature in (("c-1", Nature.FACT), ("c-2", Nature.FORECAST), ("c-3", Nature.FACT))
+    }
+    material = Material(claims, {lab.id: lab})
+    both = cited(Passage(text="T", claim_ids=["c-1", "c-2"]), material)
+    assert "fact and forecast" in both
+    assert "fact" not in cited(Passage(text="T", claim_ids=["c-1", "c-3"]), material)
 
 
 # When something is missing or wrong

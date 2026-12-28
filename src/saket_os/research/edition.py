@@ -56,6 +56,7 @@ from saket_os.research.writing import (
     Looked,
     Material,
     Writer,
+    citations,
     edition_files,
     file_problems,
     ledger_file,
@@ -67,6 +68,7 @@ from saket_os.research.x_discovery import (
     best_posts,
     checked,
     discover,
+    forget_old,
     posts_between,
 )
 from saket_os.research.x_ranking import Ranked
@@ -287,11 +289,12 @@ class Run:
     def on_x(self, since: datetime, until: datetime) -> XFound:
         workspace, settings = self.workspace, self.settings
         if not settings.use.x:
+            forget_old(workspace.store, workspace.now())
             off = Gap(source="X", reason=GapReason.SWITCHED_OFF)
             return XFound(ranked=[], discussions=[], collected=0, gaps=[off])
         now, store = workspace.now(), workspace.store
-        run = discover(workspace.x, store, self.sources.x, now)
-        ranked = best_posts(store, self.sources.x, settings.x, since, until, now)
+        run = discover(workspace.x, store, self.sources.x, now, counted_at=until)
+        ranked = best_posts(store, self.sources.x, settings.x, since, until)
         found = XFound(
             ranked=ranked,
             discussions=[],
@@ -314,7 +317,7 @@ class Run:
 
     def videos(self, items: list[Candidate]) -> ChosenVideos:
         if not self.settings.use.videos:
-            return ChosenVideos(ids=[])
+            return ChosenVideos(ids=[i.id for i in items if i.kind is SourceKind.VIDEO])
         return choose_videos(
             self.workspace.youtube, items, self.settings.videos, self.workspace.now()
         )
@@ -377,10 +380,12 @@ class Run:
         ]
         if not items:
             return Material({}, {}), [*headlines.gaps, *x.gaps, *videos.gaps], 0
+        # The settings may have changed since the stories were chosen, and so may the short list.
+        everything = [*posts_found, *headlines.items]
         writer = self.workspace.provider(Job.WRITE)
         known = about(items, feeds, videos)
         chosen = self.step("events", Selection, lambda: select(writer, items, known, self.settings))
-        read = self.step("sources", Read, lambda: self.read(chosen, items, x.sources, videos))
+        read = self.step("sources", Read, lambda: self.read(chosen, everything, x.sources, videos))
         posts = self.step("posts", Posts, lambda: self.posts(chosen, since, until))
         sources = {source.id: source for source in read.sources}
         sources |= {post.id: post for found in posts.posts.values() for post in found}
@@ -399,7 +404,8 @@ class Run:
             self.earlier_themes(),
             [decision.text for decision in accepted_decisions(self.workspace.store)],
         )
-        self.manifest.coverage = self.covered(headlines, x, videos, items, read, posts, material)
+        if self.prefix != LATE:
+            self.manifest.coverage = self.covered(headlines, x, videos, items, read, posts)
         return material, [*headlines.gaps, *x.gaps, *videos.gaps, *read.gaps, *posts.gaps], dropped
 
     def covered(
@@ -410,7 +416,6 @@ class Run:
         shown: list[Candidate],
         read: Read,
         posts: Posts,
-        material: Material,
     ) -> Coverage:
         """Counted by code from the saved steps, so that no model describes its own work."""
         about_events = [post for found in posts.posts.values() for post in found]
@@ -418,14 +423,13 @@ class Run:
         found.update(post.kind for post in about_events)
         offered = Counter(item.kind for item in shown)
         in_depth = Counter(source.kind for source in [*read.sources, *about_events])
-        cited = Counter(source.kind for source in material.used)
         looked = [
             Looked(
                 where=PLACES[kind],
                 found=found[kind],
                 shown=offered[kind],
                 read=in_depth[kind],
-                cited=cited[kind],
+                cited=0,  # known once the files are written
             )
             for kind in PLACES
         ]
@@ -470,7 +474,10 @@ class Run:
             + (f", ${line.cost_usd:.2f}" if line.cost_usd else "")
             for job, line in self.manifest.usage.items()
         ]
-        return Spent(line=f"Used by models: {'; '.join(lines)}. A plan's calls cost nothing extra.")
+        paid = [a for a in self.workspace.accounts() if a.spent]
+        money = [f"{a.service} ${a.spent:.2f} of ${a.limit}" for a in paid]
+        line = f"Used by models: {'; '.join(lines)}. A plan's calls cost nothing extra."
+        return Spent(line=f"{line} Paid this month: {'; '.join(money)}." if money else line)
 
     def earlier_themes(self) -> list[str]:
         names = [n for n in edition_names(self.workspace) if n[:10] < self.manifest.edition[:10]]
@@ -535,6 +542,12 @@ class Run:
         # A step, so that a run that is started again writes the same file.
         spent = self.step("spent", Spent, self.spent)
         notes = [*manifest.coverage.notes, spent.line]
+        kinds = Counter(material.sources[n].kind for n in citations(drafted, material.claims))
+        looked = [
+            line.model_copy(update={"cited": kinds[kind]})
+            for kind, line in zip(PLACES, manifest.coverage.looked, strict=True)
+        ]
+        manifest.coverage = manifest.coverage.model_copy(update={"looked": looked})
         coverage = manifest.coverage.model_copy(update={"notes": notes})
         files = edition_files(drafted, material, manifest.gaps, coverage, instagram)
         self.deliver(files, FILES, "sources.jsonl")
@@ -542,7 +555,17 @@ class Run:
         manifest.stage = Stage.DELIVERED
         manifest.delivered = self.workspace.now()
         self.remember()
+        self.forget_posts()
         return Outcome.DELIVERED
+
+    def forget_posts(self) -> None:
+        """Deletes the edition's copies of posts that didn't become evidence."""
+        for steps in (self.manifest.steps, LATE):
+            path = f"{self.folder}/state/{steps}-x.json"
+            found = load(self.workspace.store, path, XFound)
+            if found and found.sources:
+                empty = found.model_copy(update={"ranked": [], "discussions": []})
+                save(self.workspace.store, path, empty)
 
     def alert(self) -> None:
         def remember(record: AlertRecord | None) -> None:
@@ -584,6 +607,7 @@ class Run:
         late.claims = len(material.claims)
         late.finished = True
         self.remember()
+        self.forget_posts()
         return Outcome.LATE_ADDITIONS
 
 
@@ -643,6 +667,7 @@ def run_edition(
         manifest.late = manifest.late or Late(until=start)
         if not manifest.late.finished:
             return run.finish_late(manifest.late), manifest
+    run.forget_posts()
     return Outcome.ALREADY_DELIVERED, manifest
 
 

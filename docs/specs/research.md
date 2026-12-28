@@ -33,8 +33,8 @@ A model can't read everything, so code first makes a list of at most `candidates
 
 ## Videos
 
-- Channels are read through their public feeds. With `SAKET_YOUTUBE_API_KEY`, code also learns each video's length and views. It leaves out clips under `shortest_minutes` and unfinished live streams, and offers the most watched each day first. Without the key every video is offered, and that is a gap.
-- An edition watches at most `watched` videos and `minutes_total` minutes. Of a longer video, only the first `minutes_each` minutes are watched, and the notes say so.
+- Channels are read through their public feeds. With `SAKET_YOUTUBE_API_KEY`, code also learns each video's length and views. It leaves out clips under `shortest_minutes` and unfinished live streams, and offers the most watched each day first. Without the key every video is offered, and that is a gap. With `videos = false` they are offered as headlines and none is watched.
+- An edition watches at most `watched` videos and `minutes_total` minutes. Of a longer video, or one whose length isn't known, only the first `minutes_each` minutes are watched, and the notes say so.
 - The notes are a model's own words, never a transcript, so claims from them have low confidence.
 - View counts are used once and not saved, because YouTube limits how long they may be kept.
 
@@ -48,13 +48,14 @@ Three ways in, all optional. The first two run before the week's events are chos
 | All of X | X API, `[[x.open]]`, by words and a least number of likes | People nobody listed |
 | Discussions, and posts about the chosen events | Grok's own search, by meaning | Subjects that no list of words would catch |
 
-- **When:** each search runs once in `every_days`, from where it stopped. The daily collection runs a few of those that are due, and an edition runs the rest. A search that fails is a gap and stays due.
+- **When:** each search runs once in `every_days`, from where it stopped. The daily collection runs a few of those that are due, and an edition runs the rest. A `dry-run` collection runs none, because they cost money. A search that fails is a gap and stays due.
+- **Which edition:** a post belongs to the edition during which it was first found, even if it was written before. So nothing that was paid for is lost.
 - **Order:** code gives each post a score from 0 to 100 out of its reactions, their speed, reactions for each view and each follower, the author's followers, words about AI and signs of substance. Weights are in `config/research.toml`. `saket research x` shows each part.
 - **Places:** `least_from_open_search` posts come from accounts that aren't listed, if there are that many. One author gets at most `most_per_author`, and near copies are left out.
 - **Numbers:** likes, reposts, replies, quotes, bookmarks and views come only from X, with the day they were read. A number X didn't send is unknown: it is left out of the score and never shown as 0. A score is ours and is never written as a fact about a post.
 - **Posts a model reports** have no numbers. The first `confirm` of them are looked up at X, which replaces the model's words with the real ones. A post X doesn't have is dropped. The others keep low confidence.
 - **Cost:** X charges for each post and doesn't say what a request cost, so it is worked out from the prices in `config/spending.toml`. A search that this month's money doesn't cover isn't sent.
-- **Keeping:** copies are private, in `x/posts.json`, and are deleted after 15 days. An edition keeps the words it quotes.
+- **Keeping:** copies are private, in `x/posts.json`, and are deleted after 15 days, with or without a credential. When an edition is delivered, its other copies are deleted too. It keeps the posts that it read as evidence.
 
 ## Instagram
 
@@ -72,7 +73,7 @@ This program never opens Instagram. The owner asks a tool that may search it, su
 
 ## Coverage
 
-The report ends with a table, for each kind of source: how much was found, shown to the model, read in depth and cited. Below it are the feeds read, the posts on X, the videos watched and what the models used. Code counts all of it from the saved steps.
+The report ends with a table, for each kind of source: how much was found, shown to the model, read in depth and cited in the finished files. Below it are the feeds read, the posts on X, the videos watched and what the models used. Code counts all of it from the saved steps.
 
 ## The edition
 

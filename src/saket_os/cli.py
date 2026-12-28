@@ -16,7 +16,7 @@ from saket_os.publishing import commands as publishing
 from saket_os.research import commands as research
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import Event, log, log_error
-from saket_os.spending import Account, load_spending_settings
+from saket_os.spending import Account
 from saket_os.spending import add_command as add_spending
 from saket_os.video import commands as video
 from saket_os.workspace import open_workspace
@@ -30,8 +30,7 @@ def show_edition(_options: argparse.Namespace) -> int:
 
 
 def accounts(options: argparse.Namespace) -> list[Account]:
-    workspace = open_workspace(options.mode)
-    return [workspace.account(name) for name in load_spending_settings().monthly_usd]
+    return open_workspace(options.mode).accounts()
 
 
 def parser() -> argparse.ArgumentParser:

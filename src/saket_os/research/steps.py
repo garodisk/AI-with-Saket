@@ -200,7 +200,6 @@ class Reader:
 
     def _watch(self, item: Candidate) -> tuple[str, Access]:
         limits, length = self.settings.videos, self.minutes.get(item.id)
-        # Without a known length, the whole video is asked for and the longest is counted.
         to_watch = min(length or limits.minutes_each, limits.minutes_each)
         if (
             self.video is None
@@ -210,7 +209,8 @@ class Reader:
             return "", Access.FEED_SUMMARY
         self.videos_watched += 1
         self.minutes_watched += to_watch
-        cut = limits.minutes_each if length and length > limits.minutes_each else None
+        fits = length is not None and length <= limits.minutes_each
+        cut = None if fits else limits.minutes_each
         try:
             answer = ask(
                 self.video,
@@ -225,8 +225,9 @@ class Reader:
             self.gaps.append(Gap(source=item.publisher, reason=GapReason.PROVIDER_FAILED))
             return "", Access.FEED_SUMMARY
         notes = "\n".join(f"[{note.at}] {note.text}" for note in answer.data.notes)
-        if cut and length:
-            notes += f"\nOnly the first {cut} of {length:.0f} minutes were watched."
+        if cut:
+            whole = f"{length:.0f}" if length else "an unknown number of"
+            notes += f"\nOnly the first {cut} of {whole} minutes were watched."
         return notes, Access.MODEL_NOTES
 
 

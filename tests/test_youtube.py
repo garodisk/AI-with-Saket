@@ -108,13 +108,14 @@ def test_only_the_beginning_of_a_long_video_is_watched_and_the_notes_say_so() ->
         return VideoNotes(notes=[VideoNote(at="00:10", text="Something was said")])
 
     world.model.answers[VideoNotes] = watch
-    long, short = item("1"), item("2")
+    long, short, unknown = item("1"), item("2"), item("3")
     reading = reader({long.id: 130.0, short.id: 12.0}, world)
     text = reading.read(long).text
     assert "Only the first 45 of 130 minutes were watched." in text
     assert "Only the first" not in reading.read(short).text
-    assert [request.video_minutes for request in asked] == [45, None]
-    assert reading.minutes_watched == 57
+    assert "45 of an unknown number of minutes" in reading.read(unknown).text
+    assert [request.video_minutes for request in asked] == [45, None, 45]
+    assert reading.minutes_watched == 57 + 45
 
 
 def test_the_minutes_and_the_number_of_videos_are_limited() -> None:
@@ -142,6 +143,13 @@ def test_a_busy_source_cannot_push_the_others_out() -> None:
     shown = shortlist([*busy, quiet], feeds, ChosenVideos(ids=[]), SETTINGS, 10)
     assert len(shown) == 10
     assert shown[5].id == quiet.id
+
+
+def test_the_most_watched_video_is_shown_first() -> None:
+    old = item("1", published=NOW - timedelta(days=6))
+    new = item("2", published=NOW - timedelta(hours=2))
+    shown = shortlist([new, old], [], ChosenVideos(ids=[old.id, new.id]), SETTINGS, 10)
+    assert [one.id for one in shown] == [old.id, new.id]
 
 
 def test_a_source_about_many_things_only_keeps_what_mentions_ai() -> None:

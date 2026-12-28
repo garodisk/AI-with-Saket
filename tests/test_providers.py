@@ -347,6 +347,19 @@ def test_a_paid_service_without_a_monthly_limit_cannot_be_used() -> None:
         Metered(grok(Service()), Budget(Decimal(1)), unknown).run(SEARCH)
 
 
+def test_a_paid_tool_that_says_nothing_about_its_cost_stays_counted() -> None:
+    silent = (
+        claude(Command(""), Auth.PAID_KEY),
+        claude(Command('{"is_error": true}'), Auth.PAID_KEY),
+        codex(Command("")),
+    )
+    for provider in silent:
+        account = month(World(), "5")
+        with pytest.raises(ProviderError):
+            Metered(provider, Budget(Decimal(1)), account).run(Request("Look", Line))
+        assert account.spent == 1
+
+
 def test_grok_without_a_cost_uses_up_the_cap() -> None:
     service = Service(grok_says({"input_tokens": 1}))
     metered = Metered(grok(service), Budget(Decimal(1)))

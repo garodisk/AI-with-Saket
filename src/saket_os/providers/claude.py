@@ -13,6 +13,7 @@ from saket_os.providers.base import (
     ProviderError,
     Request,
     Result,
+    UnknownCostError,
     Usage,
     checked,
     prompt,
@@ -48,7 +49,9 @@ class ClaudeProvider:
         except ValueError:
             answer = None
         if not isinstance(answer, dict):
-            raise ProviderError(f"claude stopped with code {finished.code} and no answer")
+            raise UnknownCostError(f"claude stopped with code {finished.code} and no answer")
+        if self.settings.auth is Auth.PAID_KEY and answer.get("total_cost_usd") is None:
+            raise UnknownCostError("claude didn't say what its answer cost")
         usage = self._usage(answer)
         if answer.get("is_error") or "structured_output" not in answer:
             status = answer.get("api_error_status")

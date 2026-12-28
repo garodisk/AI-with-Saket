@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from saket_os.errors import OwnerError, UncertainError
 from saket_os.settings import JobSettings
-from saket_os.spending import Account
+from saket_os.spending import Account, SetAside
 
 
 class ProviderError(OwnerError):
@@ -92,33 +92,38 @@ class Metered:
 
     def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
         self.budget.check()
-        left = self.budget.left
+        left, aside = self.budget.left, None
         if self.account and left is not None:
-            left = self.account.set_aside(left)
+            aside = self.account.set_aside(left)
+            left = aside.usd
         try:
             result = self.provider.run(replace(request, max_usd=left))
         except CostlyError as error:
-            self._add(error.usage, left)
+            self._add(error.usage, aside)
             raise
-        except (UncertainError, TimedOutError):
+        except (UncertainError, UnknownCostError):
             if self.budget.limit is not None:
                 self.budget.spent = self.budget.limit  # it may have been charged
             raise
         except Exception:
-            self._add(Usage(), left)  # refused, so it cost nothing
+            self._add(Usage(), aside)  # refused, so it cost nothing
             raise
-        self._add(result.usage, left)
+        self._add(result.usage, aside)
         return result
 
-    def _add(self, usage: Usage, set_aside: Decimal | None) -> None:
+    def _add(self, usage: Usage, aside: SetAside | None) -> None:
         self.budget.spent += usage.cost_usd
         self.usage += usage
-        if self.account and set_aside is not None:
-            self.account.correct(set_aside, usage.cost_usd)
+        if self.account and aside:
+            self.account.correct(aside, usage.cost_usd)
 
 
-class TimedOutError(ProviderError):
-    """The provider was stopped before it answered, so what it cost is unknown."""
+class UnknownCostError(ProviderError):
+    """The provider may have been paid, and nothing says how much. The whole cap stays counted."""
+
+
+class TimedOutError(UnknownCostError):
+    """The provider was stopped before it answered."""
 
 
 class CostlyError(ProviderError):

@@ -21,12 +21,12 @@ def shortlist(
 ) -> list[Candidate]:
     """Every source's newest few first, by priority, and only then the rest of the busy ones."""
     by_name = {feed.name: feed for feed in feeds}
-    watchable = set(videos.ids)
+    place = {name: number for number, name in enumerate(videos.ids)}  # most watched first
     seen: Counter[str] = Counter()
     placed = []
-    for item in sorted(items, key=lambda item: -item.published.timestamp()):
+    for item in sorted(items, key=lambda i: place.get(i.id, -i.published.timestamp())):
         feed = by_name.get(item.publisher)
-        if item.kind is SourceKind.VIDEO and item.id not in watchable:
+        if item.kind is SourceKind.VIDEO and item.id not in place:
             continue
         text = f"{item.title} {item.snippet}"
         if feed and feed.only_ai and not mentions(text, settings.x.ai_words):
@@ -35,7 +35,7 @@ def shortlist(
         seen[item.publisher] += 1
         priority = feed.priority if feed else USUAL_PRIORITY
         placed.append(((turn, priority, PREFERENCE[item.kind]), item))
-    placed.sort(key=lambda pair: pair[0])  # keeps the newest first among equals
+    placed.sort(key=lambda pair: pair[0])  # keeps the order above among equals
     return [item for _, item in placed[:most]]
 
 

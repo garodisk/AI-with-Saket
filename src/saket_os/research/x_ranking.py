@@ -7,7 +7,6 @@ import math
 import re
 from collections import Counter
 from collections.abc import Collection, Sequence
-from datetime import datetime
 
 from saket_os.evidence import Record, mentions, normalized
 from saket_os.research.settings import XRanking, XWeights
@@ -42,7 +41,7 @@ def reactions(numbers: Numbers) -> int | None:
     return sum(known) if known else None
 
 
-def parts_of(post: Post, now: datetime, ai_words: Collection[str]) -> dict[str, float]:
+def parts_of(post: Post, ai_words: Collection[str]) -> dict[str, float]:
     parts = {
         "about_ai": min(1.0, mentions(post.text, ai_words) / 3),
         "substance": _substance(post),
@@ -52,7 +51,8 @@ def parts_of(post: Post, now: datetime, ai_words: Collection[str]) -> dict[str, 
     done = reactions(post.numbers)
     if done is None:
         return parts
-    hours = max(YOUNGEST_HOURS, (now - post.published).total_seconds() / 3600)
+    # The numbers are from when X was asked, so that is when the time stops too.
+    hours = max(YOUNGEST_HOURS, (post.observed - post.published).total_seconds() / 3600)
     parts["reactions"] = _log_share(done, 20_000)
     parts["speed"] = _log_share(done / hours, 500)
     if post.numbers.views:
@@ -70,11 +70,11 @@ def score(parts: dict[str, float], weights: XWeights) -> int:
     return round(100 * sum(parts[name] * each[name] for name in each) / total) if total else 0
 
 
-def rank(posts: Sequence[tuple[Post, bool]], now: datetime, settings: XRanking) -> list[Ranked]:
+def rank(posts: Sequence[tuple[Post, bool]], settings: XRanking) -> list[Ranked]:
     """The best posts, with places kept for accounts nobody listed. Best first."""
     ranked = []
     for post, from_open_search in posts:
-        parts = parts_of(post, now, settings.ai_words)
+        parts = parts_of(post, settings.ai_words)
         if parts["about_ai"] and not mentions(post.text, settings.skip_words):
             total = score(parts, settings.weights)
             ranked.append(

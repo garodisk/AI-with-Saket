@@ -71,7 +71,7 @@ audience = "engineers"
 
 Add `priority = 1` for a source you never want to miss, `only_ai = true` for one that covers other things too, and `language = "hindi"` or `"hinglish"` if it isn't in English.
 
-Try it with `uv run saket research collect --mode dry-run`, which needs no credentials. Amounts are in `config/research.toml`, prompts in `config/prompts/`, and the voice in `config/voice.md`.
+Try it with `uv run saket research collect --mode dry-run`, which needs no credentials and spends nothing. Amounts are in `config/research.toml`, prompts in `config/prompts/`, and the voice in `config/voice.md`.
 
 ### If something is odd
 

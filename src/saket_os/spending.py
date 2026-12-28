@@ -42,6 +42,14 @@ def load_spending_settings(path: Path = SPENDING_FILE) -> SpendingSettings:
 
 
 @dataclass(frozen=True)
+class SetAside:
+    """Money counted before a request, and the month it was counted in."""
+
+    usd: Decimal
+    month: str
+
+
+@dataclass(frozen=True)
 class Account:
     """One service's money this month.
 
@@ -63,34 +71,39 @@ class Account:
 
     @property
     def spent(self) -> Decimal:
-        return self._month().usd.get(self.service, Decimal(0))
+        return self._used(self._path)
 
     @property
     def is_nearly_used(self) -> bool:
         return self.spent >= self.limit * self.settings.warn_from
 
-    def set_aside(self, wanted: Decimal) -> Decimal:
+    def set_aside(self, wanted: Decimal) -> SetAside:
         """As much of an amount as this month still allows. Never nothing: that is an error."""
-        allowed = min(wanted, self.limit - self.spent)
+        month = self._path
+        allowed = min(wanted, self.limit - self._used(month))
         if allowed <= 0:
             raise OwnerError(f"This month's limit for {self.service} is used up")
-        self._add(allowed)
-        return allowed
+        self._add(month, allowed)
+        return SetAside(allowed, month)
 
-    def correct(self, set_aside: Decimal, cost: Decimal) -> None:
-        self._add(cost - set_aside)
+    def correct(self, set_aside: SetAside, cost: Decimal) -> None:
+        """In the month it was set aside, even if a new one has begun since."""
+        self._add(set_aside.month, cost - set_aside.usd)
 
     @property
     def _path(self) -> str:
         return f"spending/{self.now().astimezone(UTC):%Y-%m}.json"
 
-    def _month(self) -> Month:
-        return load(self.store, self._path, Month) or Month()
+    def _month(self, path: str) -> Month:
+        return load(self.store, path, Month) or Month()
 
-    def _add(self, amount: Decimal) -> None:
-        month = self._month()
+    def _used(self, path: str) -> Decimal:
+        return self._month(path).usd.get(self.service, Decimal(0))
+
+    def _add(self, path: str, amount: Decimal) -> None:
+        month = self._month(path)
         month.usd[self.service] = month.usd.get(self.service, Decimal(0)) + amount
-        save(self.store, self._path, month)
+        save(self.store, path, month)
 
 
 def show_accounts(accounts: list[Account]) -> None:

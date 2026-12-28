@@ -81,7 +81,7 @@ class LiveX:
     def _read(self, url: str, params: dict[str, str], most: int) -> list[Post]:
         wanted = most * (self.prices.usd_per_post + self.prices.usd_per_author)
         set_aside = self.account.set_aside(wanted)
-        if set_aside < wanted:
+        if set_aside.usd < wanted:
             self.account.correct(set_aside, Decimal(0))
             raise OwnerError("What is left of this month's limit for x doesn't cover a search")
         try:

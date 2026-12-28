@@ -12,6 +12,7 @@ from saket_os.providers.base import (
     ProviderError,
     Request,
     Result,
+    UnknownCostError,
     Usage,
     checked,
     priced,
@@ -57,6 +58,8 @@ class CodexProvider:
             command, prompt(request), self.settings.timeout_minutes
         )
         usage = self._usage(finished.output)
+        if usage is None:
+            raise UnknownCostError(f"codex stopped with code {finished.code} and no token counts")
         if finished.code != 0 or "answer.json" not in answers:
             raise CostlyError(f"codex stopped with code {finished.code} and no answer", usage)
         return Result(checked("codex", request.output, answers["answer.json"], usage), usage)
@@ -74,8 +77,9 @@ class CodexProvider:
             command += ["--model", self.settings.model]
         return command
 
-    def _usage(self, output: str) -> Usage:
-        total = Usage(calls=1)
+    def _usage(self, output: str) -> Usage | None:
+        """Nothing if the tool never said how much it read and wrote."""
+        total, counted = Usage(calls=1), False
         for line in output.splitlines():
             try:
                 event = json.loads(line)
@@ -86,4 +90,5 @@ class CodexProvider:
                 read = int(counts.get("input_tokens") or 0)
                 wrote = int(counts.get("output_tokens") or 0)
                 total += Usage(0, read, wrote, priced(self.settings, read, wrote))
-        return total
+                counted = True
+        return total if counted else None

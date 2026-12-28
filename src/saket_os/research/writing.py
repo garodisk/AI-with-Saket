@@ -1,8 +1,9 @@
 """Turns checked claims into the edition's eight files."""
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -96,6 +97,26 @@ class Looked(Record):
 class Coverage(Record):
     looked: list[Looked] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+
+
+def citations(drafted: Drafted, claims: Mapping[str, Claim]) -> set[str]:
+    """The sources that the finished files really cite. Instagram has its own part, so not here."""
+    everything = drafted.model_dump(exclude={"creators"})
+    cited = {claims[name].source_id for names in _all(everything, "claim_ids") for name in names}
+    return cited | set(_all(everything, "read_next_source_id"))
+
+
+def _all(value: Any, key: str) -> Iterator[Any]:
+    """Whatever stands under this key, at any depth."""
+    if isinstance(value, dict):
+        for name, item in value.items():
+            if name == key:
+                yield item
+            else:
+                yield from _all(item, key)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _all(item, key)
 
 
 def words(text: str) -> int:
@@ -298,7 +319,7 @@ def _links(passage: Passage, material: Material, show_ids: bool) -> str:
                 links.append("the tool's own notes")
             continue  # the owner's own words need no link
         label = _label(source.publisher) + (f", {name}" if show_ids else "")
-        if show_ids and Nature.FACT not in kinds:
+        if show_ids and kinds != {Nature.FACT}:
             label += f", {' and '.join(sorted(kinds))}"
         links.append(f"[{label}]({address(source.url)})")
     return f" ({'; '.join(links)})" if links else ""

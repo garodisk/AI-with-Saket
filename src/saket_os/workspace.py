@@ -61,6 +61,10 @@ class Workspace:
             self._providers[job] = self.make_provider(job)
         return self._providers[job]
 
+    def accounts(self) -> list[Account]:
+        """Every service that has a monthly limit."""
+        return [self.account(name) for name in load_spending_settings().monthly_usd]
+
     def usage(self) -> dict[Job, Usage]:
         return {
             job: provider.usage

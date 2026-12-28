@@ -3,15 +3,17 @@
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import httpx
 import pytest
 
+from saket_os.cli import main
 from saket_os.errors import OwnerError, UncertainError
 from saket_os.evidence import Access
+from saket_os.research import commands
 from saket_os.research.answers import Discussed, Discussions, Selection
 from saket_os.research.collect import GapReason
 from saket_os.research.edition import run_edition
@@ -32,9 +34,10 @@ from saket_os.research.x_discovery import (
     checked,
     discover,
     numbers_line,
+    posts_between,
 )
 from saket_os.research.x_ranking import parts_of, rank, score
-from saket_os.settings import Job
+from saket_os.settings import Job, RunMode
 from saket_os.spending import Account, load_spending_settings
 from tests.test_providers import Service
 from tests.world import World
@@ -145,6 +148,17 @@ def test_a_refused_search_is_free_and_a_lost_one_stays_counted() -> None:
     assert account(world).spent == Decimal("0.150")
 
 
+def test_a_request_over_midnight_is_corrected_in_the_month_it_began() -> None:
+    world = World(moment=datetime(2026, 12, 31, 23, 59, tzinfo=UTC))
+    money = account(world)
+    aside = money.set_aside(Decimal(2))
+    world.pass_time(minutes=2)
+    money.correct(aside, Decimal("0.5"))
+    assert money.spent == 0
+    world.pass_time(minutes=-2)
+    assert money.spent == Decimal("0.5")
+
+
 def test_nothing_is_searched_when_the_months_money_would_not_cover_it() -> None:
     service = Service()
     with pytest.raises(OwnerError, match="doesn't cover"):
@@ -189,6 +203,61 @@ def test_old_copies_of_posts_are_deleted() -> None:
     assert json.loads(world.store.text(SAVED))["posts"] == {}
 
 
+def test_a_post_found_after_its_edition_belongs_to_the_next_one() -> None:
+    world = World()
+    monday = world.now()
+    world.pass_time(days=2)
+    late = post("1", published=monday - timedelta(hours=5))
+    discover(lambda: Posts([late]), world.store, SOURCES, world.now())
+    assert posts_between(world.store, monday - timedelta(days=7), monday) == []
+    assert posts_between(world.store, monday, world.now()) == [late]
+    world.pass_time(days=7)  # finding it again doesn't move it
+    discover(lambda: Posts([late]), world.store, SOURCES, world.now())
+    assert posts_between(world.store, world.now() - timedelta(days=1), world.now()) == []
+
+
+def test_an_edition_that_starts_late_can_use_what_it_paid_for() -> None:
+    world = World()
+    until = world.now() - timedelta(minutes=5)  # the scheduled period ends at 21:00
+    x = Posts([post("1"), post("2", published=world.now() - timedelta(minutes=1))])
+    discover(lambda: x, world.store, SOURCES, world.now(), counted_at=until)
+    assert [p.id for p in posts_between(world.store, until - timedelta(days=7), until)] == ["1"]
+
+
+def test_old_copies_go_even_without_a_credential() -> None:
+    def missing() -> Posts:
+        raise OwnerError("made-up missing credential")
+
+    world = World()
+    discover(lambda: Posts([post("1")]), world.store, SOURCES, world.now())
+    world.pass_time(days=15)
+    discover(missing, world.store, SOURCES, world.now())
+    assert json.loads(world.store.text(SAVED))["posts"] == {}
+
+
+def test_an_edition_keeps_only_the_posts_it_used() -> None:
+    world = World(x=Posts([post("1", "Unused words about AI")]))
+    _, manifest = run_edition(world.workspace(), SETTINGS, load_sources())
+    assert "Unused" not in world.store.text(f"editions/{manifest.edition}/state/main-x.json")
+
+
+def test_speed_is_measured_when_x_was_asked_not_today() -> None:
+    young = post("1", published=NOW - timedelta(hours=4))
+    old = post("2", published=NOW - timedelta(hours=40))
+    speeds = [parts_of(one, RANKING.ai_words)["speed"] for one in (young, old)]
+    assert speeds[0] > speeds[1]
+
+
+def test_a_practice_collection_never_pays_for_x(monkeypatch: pytest.MonkeyPatch) -> None:
+    world, x = World(), Posts()
+    world.x = x
+    for mode, searches in ((RunMode.DRY_RUN, 0), (RunMode.PRODUCTION, 3)):
+        workspace = replace(world.workspace(), mode=mode)
+        monkeypatch.setattr(commands, "open_workspace", lambda _mode, w=workspace: w)
+        assert main(["research", "collect"]) == 0
+        assert len(x.searched) == searches
+
+
 def test_a_reported_post_is_replaced_by_the_real_one_or_dropped() -> None:
     world = World()
     x = Posts([post("1", "The real words about AI")])
@@ -212,10 +281,10 @@ def test_a_reported_post_is_replaced_by_the_real_one_or_dropped() -> None:
 def test_a_missing_number_is_left_out_instead_of_counted_as_zero() -> None:
     known = post("1", numbers=Numbers(likes=500, views=10_000))
     unknown = post("2", numbers=Numbers())
-    assert "reactions" not in parts_of(unknown, NOW, RANKING.ai_words)
+    assert "reactions" not in parts_of(unknown, RANKING.ai_words)
     without_views = post("3", numbers=Numbers(likes=500))
-    assert "response" not in parts_of(without_views, NOW, RANKING.ai_words)
-    assert parts_of(known, NOW, RANKING.ai_words)["response"] == 1
+    assert "response" not in parts_of(without_views, RANKING.ai_words)
+    assert parts_of(known, RANKING.ai_words)["response"] == 1
     assert score({}, RANKING.weights) == 0
     assert numbers_line(Numbers(likes=0, views=3), NOW).endswith("0 likes, 3 views.")
     assert "no numbers" in numbers_line(Numbers(), NOW)
@@ -230,7 +299,7 @@ def test_a_small_account_with_a_useful_post_beats_a_famous_one_with_a_slogan() -
         links=["https://github.com/a/b"],
         numbers=Numbers(likes=900),
     )
-    assert [item.post.id for item in rank([(famous, False), (small, True)], NOW, RANKING)] == [
+    assert [item.post.id for item in rank([(famous, False), (small, True)], RANKING)] == [
         "2",
         "1",
     ]
@@ -244,7 +313,7 @@ def test_places_are_kept_for_accounts_nobody_listed() -> None:
     ]
     others = [(post(f"2{n}", f"LLM {word} idea"), True) for n, word in enumerate(topics)]
     settings = RANKING.model_copy(update={"most": 4, "least_from_open_search": 2})
-    chosen = rank([*listed, *others], NOW, settings)
+    chosen = rank([*listed, *others], settings)
     assert [item.from_open_search for item in chosen] == [False, False, True, True]
 
 
@@ -262,7 +331,7 @@ def test_spam_copies_and_a_third_post_by_one_person_are_left_out() -> None:
         (post(name, text, handle="same" if name in "567" else name), True)
         for name, text in texts.items()
     ]
-    assert {item.post.id for item in rank(posts, NOW, RANKING)} == {"3", "5", "6"}
+    assert {item.post.id for item in rank(posts, RANKING)} == {"3", "5", "6"}
 
 
 def test_who_is_listed_is_decided_by_the_account_not_by_the_search() -> None:
@@ -270,7 +339,7 @@ def test_who_is_listed_is_decided_by_the_account_not_by_the_search() -> None:
     x = Posts([post("1", handle="LAB"), post("2", "Someone new made an LLM", handle="stranger")])
     discover(lambda: x, world.store, SOURCES, world.now())
     since = world.now() - timedelta(days=7)
-    best = best_posts(world.store, SOURCES, RANKING, since, world.now(), world.now())
+    best = best_posts(world.store, SOURCES, RANKING, since, world.now())
     assert {item.post.handle: item.from_open_search for item in best} == {
         "LAB": False,
         "stranger": True,

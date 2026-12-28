@@ -16,9 +16,10 @@ from saket_os.research.edition import (
 )
 from saket_os.research.instagram import names
 from saket_os.research.settings import SourceSettings, load_research_settings, load_sources
-from saket_os.research.x_discovery import best_posts, discover, numbers_line
+from saket_os.research.x_discovery import best_posts, discover, forget_old, numbers_line
 from saket_os.safe_log import Event, log, show_private
 from saket_os.settings import RunMode
+from saket_os.spending import show_accounts
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -75,6 +76,7 @@ def run_research(options: argparse.Namespace) -> int:
             report_failure(workspace, name, _reason(error))
         raise
     _log(outcome, manifest)
+    show_accounts([account for account in workspace.accounts() if account.spent])
     if outcome is Outcome.NO_EVIDENCE:
         if options.last_try or not options.scheduled:
             report_failure(
@@ -119,7 +121,9 @@ def run_collection(options: argparse.Namespace) -> int:
         feeds_read=found.feeds_read,
         gaps=len(found.gaps),
     )
-    if settings.use.x:
+    if not settings.use.x:
+        forget_old(workspace.store, workspace.now())
+    elif workspace.mode is not RunMode.DRY_RUN:  # it costs money, and a practice run asks for it
         search_x(workspace, sources, settings.x.searches_per_collection)
     return 0 if found.feeds_read else 1
 
@@ -141,7 +145,7 @@ def run_x(options: argparse.Namespace) -> int:
     if options.searches > 0:
         search_x(workspace, sources, options.searches)
     since, until = window(workspace, edition_for(workspace.now()), settings, scheduled=False)
-    best = best_posts(workspace.store, sources.x, settings.x, since, until, workspace.now())
+    best = best_posts(workspace.store, sources.x, settings.x, since, until)
     for item in best:
         post = item.post
         where = "all of X" if item.from_open_search else "listed account"
