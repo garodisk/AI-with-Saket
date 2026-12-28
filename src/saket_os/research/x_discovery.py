@@ -83,6 +83,11 @@ def _is_due(plan: XSearchPlan, saved: Saved, now: datetime) -> bool:
     return last is None or now - last >= timedelta(days=plan.every_days) - EARLY
 
 
+def posts_between(store: Store, since: datetime, until: datetime) -> list[Post]:
+    saved = load(store, SAVED, Saved) or Saved()
+    return [i.post for i in saved.posts.values() if since < i.post.published <= until]
+
+
 def best_posts(
     store: Store,
     sources: XSources,
@@ -91,12 +96,9 @@ def best_posts(
     until: datetime,
     now: datetime,
 ) -> list[Ranked]:
-    saved = load(store, SAVED, Saved) or Saved()
     listed = {handle.casefold() for watch in sources.watch for handle in watch.handles}
     posts = [
-        (item.post, item.post.handle.casefold() not in listed)
-        for item in saved.posts.values()
-        if since < item.post.published <= until
+        (post, post.handle.casefold() not in listed) for post in posts_between(store, since, until)
     ]
     return rank(posts, now, settings)
 

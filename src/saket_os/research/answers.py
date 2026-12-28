@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from saket_os.evidence import Confidence, Passage, Record
+from saket_os.evidence import Confidence, Nature, Passage, Record
 
 
 class FoundPage(Record):
@@ -61,6 +61,7 @@ class ClaimFound(Record):
     text: str
     source_id: str
     quote: str
+    nature: Nature
     confidence: Confidence
     caveat: str
 

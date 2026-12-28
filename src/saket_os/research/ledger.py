@@ -8,7 +8,7 @@ from datetime import datetime
 from pydantic import Field
 
 from saket_os.errors import OwnerError
-from saket_os.evidence import Access, Claim, Confidence, Record, Source, SourceKind
+from saket_os.evidence import Access, Claim, Confidence, Nature, Record, Source, SourceKind
 from saket_os.research.edition import FOLDER, latest_delivered, load_manifest
 from saket_os.research.writing import LedgerLine, Material
 from saket_os.store import Store, load, save
@@ -53,7 +53,9 @@ def batch_material(store: Store, batch: str) -> Material:
     content = store.read(f"{home(batch)}/sources.jsonl")
     if content is None:
         raise OwnerError(f"{batch} has no sources.jsonl")
-    lines = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
+    every = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
+    # How others present things is inspiration for the owner, never a fact for a draft.
+    lines = [line for line in every if line.kind != SourceKind.INSTAGRAM]
     claims = [
         Claim(
             id=claim.id,
@@ -63,6 +65,7 @@ def batch_material(store: Store, batch: str) -> Material:
             confidence=Confidence(claim.confidence),
             caveat=claim.caveat,
             event=claim.event,
+            nature=Nature(claim.nature),
         )
         for line in lines
         for claim in line.claims

@@ -4,14 +4,16 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from saket_os.asking import ask, instructions, voice
 from saket_os.evidence import (
     Claim,
+    Nature,
     Passage,
     Record,
     Source,
+    SourceKind,
     as_material,
     loose_figures,
     passage_problems,
@@ -78,6 +80,22 @@ class Drafted(Record):
     experiments: Experiments
     ideas: Ideas
     newsletter: Newsletter
+    creators: Report | None = None  # how things are presented on Instagram. Not news
+
+
+class Looked(Record):
+    """One line of the coverage table."""
+
+    where: str
+    found: int
+    shown: int  # to the model that picks the week's stories
+    read: int
+    cited: int
+
+
+class Coverage(Record):
+    looked: list[Looked] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
 
 
 def words(text: str) -> int:
@@ -138,6 +156,15 @@ class Writer:
             lambda report: self._wrong([p for s in report.sections for p in s.passages]),
             least=min(least, 120 * len(self.material.claims)),
             most=most,
+        )
+        return Report(title=answer.title, sections=self._sections(answer.sections))
+
+    def creators(self) -> Report:
+        """Its own material: claims about posts on Instagram, and nothing else."""
+        answer = self._ask(
+            "creators",
+            Report,
+            lambda report: self._wrong([p for s in report.sections for p in s.passages]),
         )
         return Report(title=answer.title, sections=self._sections(answer.sections))
 
@@ -259,13 +286,20 @@ class Writer:
 
 def _links(passage: Passage, material: Material, show_ids: bool) -> str:
     """Links chosen by code from the claims, never copied from a model's text."""
-    names = dict.fromkeys(material.claims[name].source_id for name in passage.claim_ids)
+    natures: dict[str, set[Nature]] = {}
+    for name in passage.claim_ids:
+        claim = material.claims[name]
+        natures.setdefault(claim.source_id, set()).add(claim.nature)
     links = []
-    for name in names:
+    for name, kinds in natures.items():
         source = material.sources[name]
-        if not source.url:  # the owner's own words
-            continue
+        if not source.url:
+            if source.kind is SourceKind.INSTAGRAM:
+                links.append("the tool's own notes")
+            continue  # the owner's own words need no link
         label = _label(source.publisher) + (f", {name}" if show_ids else "")
+        if show_ids and Nature.FACT not in kinds:
+            label += f", {' and '.join(sorted(kinds))}"
         links.append(f"[{label}]({address(source.url)})")
     return f" ({'; '.join(links)})" if links else ""
 
@@ -278,13 +312,31 @@ def cited(passage: Passage, material: Material, show_ids: bool = True) -> str:
     return passage.text.strip() + _links(passage, material, show_ids)
 
 
-def report_file(report: Report, material: Material, gaps: Sequence[Gap]) -> str:
-    parts = [f"# {report.title}"]
-    for section in report.sections:
-        parts.append(f"## {section.heading}")
+def _section_parts(sections: Sequence[Section], material: Material, level: str) -> list[str]:
+    parts = []
+    for section in sections:
+        parts.append(f"{level} {section.heading}")
         for passage in section.passages:
             mark = "" if passage.claim_ids else "*Interpretation:* "
             parts.append(mark + cited(passage, material))
+    return parts
+
+
+def report_file(
+    report: Report,
+    material: Material,
+    gaps: Sequence[Gap],
+    coverage: Coverage,
+    creators: tuple[Report, Material] | None = None,
+) -> str:
+    parts = [f"# {report.title}", *_section_parts(report.sections, material, "##")]
+    if creators and creators[0].sections:
+        parts += [
+            "## How creators present AI on Instagram",
+            "This is about presentation, not news. The numbers come from the tool that looked, "
+            "not from Instagram. Use it for ideas, and make your own version.",
+            *_section_parts(creators[0].sections, creators[1], "###"),
+        ]
     doubts = [
         f"- {claim.text} **{claim.confidence.value}**: {claim.caveat}"
         for claim in material.claims.values()
@@ -292,7 +344,17 @@ def report_file(report: Report, material: Material, gaps: Sequence[Gap]) -> str:
     ]
     if doubts:
         parts += ["## Limits and doubts about these claims", "\n".join(doubts)]
-    return "\n\n".join([*parts, _coverage(gaps)]) + "\n"
+    return "\n\n".join([*parts, coverage_part(coverage), _coverage(gaps)]) + "\n"
+
+
+def coverage_part(coverage: Coverage) -> str:
+    rows = [
+        "| Where | Found | Shown to the model | Read in depth | Cited |",
+        "|---|---|---|---|---|",
+        *(f"| {r.where} | {r.found} | {r.shown} | {r.read} | {r.cited} |" for r in coverage.looked),
+    ]
+    notes = "\n".join(f"- {note}" for note in coverage.notes)
+    return "\n\n".join(["## What this week's research covered", "\n".join(rows), notes]).strip()
 
 
 def summary_file(summary: Summary, material: Material, gaps: Sequence[Gap]) -> str:
@@ -381,6 +443,7 @@ class LedgerClaim(Record):
     confidence: str
     caveat: str
     event: str
+    nature: str = Nature.FACT.value
 
 
 class LedgerLine(Record):
@@ -420,6 +483,7 @@ def ledger_file(material: Material) -> str:
                     confidence=claim.confidence,
                     caveat=claim.caveat,
                     event=claim.event,
+                    nature=claim.nature,
                 )
                 for claim in claims
             ],
@@ -428,11 +492,19 @@ def ledger_file(material: Material) -> str:
     return "\n".join(lines) + "\n"
 
 
-def edition_files(drafted: Drafted, material: Material, gaps: Sequence[Gap]) -> dict[str, str]:
+def edition_files(
+    drafted: Drafted,
+    material: Material,
+    gaps: Sequence[Gap],
+    coverage: Coverage,
+    instagram: Material,
+) -> dict[str, str]:
+    creators = (drafted.creators, instagram) if drafted.creators else None
+    ledger = ledger_file(material) + (ledger_file(instagram) if creators else "")
     return {
-        "research.md": report_file(drafted.report, material, gaps),
+        "research.md": report_file(drafted.report, material, gaps, coverage, creators),
         "executive-summary.md": summary_file(drafted.summary, material, gaps),
-        "sources.jsonl": ledger_file(material),
+        "sources.jsonl": ledger,
         "ideas.json": drafted.ideas.model_dump_json(indent=2) + "\n",
         "learning.md": learning_file(drafted.learning, material),
         "experiments.md": experiments_file(drafted.experiments, material),

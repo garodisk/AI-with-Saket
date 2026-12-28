@@ -24,6 +24,7 @@ class InboxSettings(SettingsModel):
     most_items_per_run: Count
     most_links_per_item: Count
     max_note_characters: Count
+    max_export_characters: Count
     max_file_megabytes: Count
     drafts: ItemDrafts
 

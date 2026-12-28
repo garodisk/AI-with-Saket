@@ -2,6 +2,7 @@
 
 import argparse
 
+from saket_os.asking import instructions
 from saket_os.editions import edition_for
 from saket_os.errors import OwnerError
 from saket_os.research.collect import collect
@@ -13,6 +14,7 @@ from saket_os.research.edition import (
     run_edition,
     window,
 )
+from saket_os.research.instagram import names
 from saket_os.research.settings import SourceSettings, load_research_settings, load_sources
 from saket_os.research.x_discovery import best_posts, discover, numbers_line
 from saket_os.safe_log import Event, log, show_private
@@ -34,6 +36,11 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     daily = actions.add_parser("collect", help="save new headlines, without any model")
     add_mode(daily)
     daily.set_defaults(run=run_collection)
+
+    prompt = actions.add_parser(
+        "instagram-prompt", help="show a request to paste into a tool that can search Instagram"
+    )
+    prompt.set_defaults(run=show_instagram_prompt)
 
     x = actions.add_parser("x", help="search X now, and show the best posts at this computer")
     add_mode(x)
@@ -115,6 +122,11 @@ def run_collection(options: argparse.Namespace) -> int:
     if settings.use.x:
         search_x(workspace, sources, settings.x.searches_per_collection)
     return 0 if found.feeds_read else 1
+
+
+def show_instagram_prompt(_options: argparse.Namespace) -> int:
+    show_private(instructions("instagram_export", **names(load_sources().instagram)))
+    return 0
 
 
 def search_x(workspace: Workspace, sources: SourceSettings, most: int) -> None:

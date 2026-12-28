@@ -10,19 +10,27 @@ Types: `bug`, `request`, `experiment`, `limit`.
 
 ## Now
 
-Nothing yet.
+| # | Type | Added | What | Done when |
+|---|---|---|---|---|
+| 22 | request | 2026-12-28 | Compare the baseline edition with one from the improved research | The owner says which is more useful, and why |
+| 23 | experiment | 2026-12-28 | Measure what one X search costs, and whether an author that comes with a post is charged | `x_prices` in `config/spending.toml` matches the console, and the number of posts is set again |
+| 24 | experiment | 2026-12-28 | Measure what one Grok search through OpenRouter costs, and whether its posts are real | The cost is in `STATUS.md` |
 
 ## Next
 
 | # | Type | Added | What | Done when |
 |---|---|---|---|---|
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
+| 25 | request | 2026-12-28 | Send LinkedIn posts through Buffer and publish on X by hand, to stay within three free channels | The owner agrees, and one approved LinkedIn post arrives as a draft |
+| 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
 
 ## Known limits
 
 | # | Added | Limit |
 |---|---|---|
+| 27 | 2026-12-28 | Spending on a computer's dry runs and in the cloud is counted separately. The limit at the service covers both |
+| 28 | 2026-12-28 | Search words on X are English, so posts in Hindi script are rarely found. Grok's search covers some |
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
 | 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run, and publish from one Mac only |

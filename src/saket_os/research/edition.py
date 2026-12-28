@@ -1,11 +1,13 @@
 """Runs one edition from start to finish, and picks up where an interrupted run stopped."""
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from itertools import batched
 
 from pydantic import BaseModel, Field
 
@@ -13,7 +15,7 @@ from saket_os.alerts import AlertRecord, send_once
 from saket_os.decisions import accepted_decisions
 from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
-from saket_os.evidence import Record, Source
+from saket_os.evidence import Access, Record, Source, SourceKind
 from saket_os.providers import Provider, Usage
 from saket_os.research.answers import (
     Experiments,
@@ -33,6 +35,7 @@ from saket_os.research.collect import (
     collect,
     collected_between,
 )
+from saket_os.research.instagram import exported_between
 from saket_os.research.settings import ResearchSettings, SourceSettings
 from saket_os.research.shortlist import about, shortlist
 from saket_os.research.steps import (
@@ -48,7 +51,9 @@ from saket_os.research.steps import (
 )
 from saket_os.research.writing import (
     FILES,
+    Coverage,
     Drafted,
+    Looked,
     Material,
     Writer,
     edition_files,
@@ -56,7 +61,14 @@ from saket_os.research.writing import (
     ledger_file,
     summary_file,
 )
-from saket_os.research.x_discovery import as_candidate, as_source, best_posts, checked, discover
+from saket_os.research.x_discovery import (
+    as_candidate,
+    as_source,
+    best_posts,
+    checked,
+    discover,
+    posts_between,
+)
 from saket_os.research.x_ranking import Ranked
 from saket_os.research.youtube import ChosenVideos, choose_videos
 from saket_os.settings import Job
@@ -82,13 +94,35 @@ class Outcome(StrEnum):
     NO_EVIDENCE = "no_evidence"
 
 
+AT_ONCE = 8  # posts on Instagram in one request
+
+# The coverage table, in this order.
+PLACES = {
+    SourceKind.OFFICIAL: "Companies and projects",
+    SourceKind.REPOSITORY: "Releases on GitHub",
+    SourceKind.RESEARCH: "Research",
+    SourceKind.NEWS: "News",
+    SourceKind.COMMUNITY: "Writers and communities",
+    SourceKind.VIDEO: "YouTube",
+    SourceKind.WEB: "Web search",
+    SourceKind.X_POST: "X",
+}
+
+
+class Spent(Record):
+    line: str
+
+
+class Exported(Record):
+    sources: list[Source]
+
+
 class XFound(Record):
     """The best posts of the period, from the X API and from Grok, before any story is chosen."""
 
     ranked: list[Ranked]
     discussions: list[Source]
-    searches: int
-    posts_read: int
+    collected: int  # posts of the period, from every search so far
     gaps: list[Gap]
 
     @property
@@ -125,6 +159,7 @@ class Manifest(Record):
     sources_read: int = 0
     claims: int = 0
     claims_dropped: int = 0
+    coverage: Coverage = Field(default_factory=Coverage)
     gaps: list[Gap] = Field(default_factory=list)
     usage: dict[str, UsageLine] = Field(default_factory=dict)
     files: dict[str, str] = Field(default_factory=dict)  # name and checksum, as delivered
@@ -253,15 +288,14 @@ class Run:
         workspace, settings = self.workspace, self.settings
         if not settings.use.x:
             off = Gap(source="X", reason=GapReason.SWITCHED_OFF)
-            return XFound(ranked=[], discussions=[], searches=0, posts_read=0, gaps=[off])
+            return XFound(ranked=[], discussions=[], collected=0, gaps=[off])
         now, store = workspace.now(), workspace.store
         run = discover(workspace.x, store, self.sources.x, now)
         ranked = best_posts(store, self.sources.x, settings.x, since, until, now)
         found = XFound(
             ranked=ranked,
             discussions=[],
-            searches=run.searches,
-            posts_read=run.posts_read,
+            collected=len(posts_between(store, since, until)),
             gaps=run.gaps,
         )
         if self.prefix == LATE:  # a second paid look at the same week isn't worth it
@@ -365,7 +399,78 @@ class Run:
             self.earlier_themes(),
             [decision.text for decision in accepted_decisions(self.workspace.store)],
         )
+        self.manifest.coverage = self.covered(headlines, x, videos, items, read, posts, material)
         return material, [*headlines.gaps, *x.gaps, *videos.gaps, *read.gaps, *posts.gaps], dropped
+
+    def covered(
+        self,
+        headlines: Collected,
+        x: XFound,
+        videos: ChosenVideos,
+        shown: list[Candidate],
+        read: Read,
+        posts: Posts,
+        material: Material,
+    ) -> Coverage:
+        """Counted by code from the saved steps, so that no model describes its own work."""
+        about_events = [post for found in posts.posts.values() for post in found]
+        found = Counter([i.kind for i in headlines.items] + [s.kind for s in x.sources])
+        found.update(post.kind for post in about_events)
+        offered = Counter(item.kind for item in shown)
+        in_depth = Counter(source.kind for source in [*read.sources, *about_events])
+        cited = Counter(source.kind for source in material.used)
+        looked = [
+            Looked(
+                where=PLACES[kind],
+                found=found[kind],
+                shown=offered[kind],
+                read=in_depth[kind],
+                cited=cited[kind],
+            )
+            for kind in PLACES
+        ]
+        watched = [s.id for s in read.sources if s.access is Access.MODEL_NOTES]
+        longest = self.settings.videos.minutes_each
+        minutes = sum(min(videos.minutes.get(name, longest), longest) for name in watched)
+        notes = [
+            f"Feeds read: {headlines.feeds_read} of {len(self.sources.feeds)}.",
+            f"X: searches found {x.collected} posts from this period. The best {len(x.ranked)} "
+            f"were shown to the model, {sum(item.from_open_search for item in x.ranked)} of them "
+            f"by accounts we don't list. Grok added {len(x.discussions)} from discussions and "
+            f"{len(about_events)} about the chosen events.",
+            f"Videos watched by a model: {len(watched)}, at most {minutes:.0f} minutes.",
+        ]
+        return Coverage(looked=looked, notes=notes)
+
+    def instagram(self, since: datetime, until: datetime) -> Material:
+        """Claims from files the owner sent. Kept apart from the news from start to end."""
+        most = self.settings.limits.instagram_posts
+        found = self.step(
+            "instagram",
+            Exported,
+            lambda: Exported(sources=exported_between(self.workspace.store, since, until, most)),
+        )
+        if not found.sources:
+            return Material({}, {})
+        writer = self.workspace.provider(Job.WRITE)
+        claims = {}
+        for number, group in enumerate(batched(found.sources, AT_ONCE), start=1):
+            some = self.step(
+                f"instagram-claims-{number}",
+                Claims,
+                lambda g=group: extract_claims(writer, "Instagram", g, "instagram_claims"),
+            )
+            claims |= {claim.id: claim for claim in some.claims}
+        return Material(claims, {source.id: source for source in found.sources})
+
+    def spent(self) -> Spent:
+        self.remember()
+        lines = [
+            f"{job}: {line.calls} calls, {line.input_tokens + line.output_tokens} tokens"
+            + (f", ${line.cost_usd:.2f}" if line.cost_usd else "")
+            for job, line in self.manifest.usage.items()
+        ]
+        return Spent(line=f"Used by models: {'; '.join(lines)}. A plan's calls cost nothing extra.")
 
     def earlier_themes(self) -> list[str]:
         names = [n for n in edition_names(self.workspace) if n[:10] < self.manifest.edition[:10]]
@@ -379,9 +484,14 @@ class Run:
             themes += [f"{name[:10]}: {theme.name}" for theme in (saved.themes if saved else [])]
         return themes
 
-    def write(self, material: Material) -> Drafted:
-        writer = Writer(self.workspace.provider(Job.WRITE), material, self.settings.writing)
+    def write(self, material: Material, instagram: Material) -> Drafted:
+        provider = self.workspace.provider(Job.WRITE)
+        writer = Writer(provider, material, self.settings.writing)
+        about_creators = Writer(provider, instagram, self.settings.writing)
         return Drafted(
+            creators=self.step("creators", Report, about_creators.creators)
+            if instagram.claims
+            else None,
             report=self.step("report", Report, writer.report),
             summary=self.step("summary", Summary, writer.summary),
             trends=self.step("trends", Trends, writer.trends),
@@ -420,7 +530,13 @@ class Run:
             manifest.stage = Stage.NO_EVIDENCE
             self.remember()
             return Outcome.NO_EVIDENCE
-        files = edition_files(self.write(material), material, manifest.gaps)
+        instagram = self.instagram(manifest.since, manifest.until)
+        drafted = self.write(material, instagram)
+        # A step, so that a run that is started again writes the same file.
+        spent = self.step("spent", Spent, self.spent)
+        notes = [*manifest.coverage.notes, spent.line]
+        coverage = manifest.coverage.model_copy(update={"notes": notes})
+        files = edition_files(drafted, material, manifest.gaps, coverage, instagram)
         self.deliver(files, FILES, "sources.jsonl")
         self.alert()
         manifest.stage = Stage.DELIVERED

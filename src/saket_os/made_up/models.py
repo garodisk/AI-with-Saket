@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from saket_os.analytics.answers import Proposal
 from saket_os.drafts.writing import Piece, Pieces, Script
-from saket_os.evidence import Confidence, Passage
+from saket_os.evidence import Confidence, Nature, Passage
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
 from saket_os.providers.base import ProviderError, Request, Result, Usage
 from saket_os.publishing.answers import PostText
@@ -154,6 +154,7 @@ def _claim_list(material: Material, _request: Request[Any]) -> ClaimList:
                         text=quote,
                         source_id=source["id"],
                         quote=quote,
+                        nature=Nature.FACT,
                         confidence=Confidence.MEDIUM,
                         caveat="Made up for testing.",
                     )

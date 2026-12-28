@@ -26,6 +26,7 @@ class SourceKind(StrEnum):
     VIDEO = "video"
     WEB = "web"
     X_POST = "x_post"
+    INSTAGRAM = "instagram"  # about how things are presented, never news
     OWNER = "owner"  # the owner's own note or voice memo
 
 
@@ -34,6 +35,7 @@ class Access(StrEnum):
 
     FULL_TEXT = "full_text"
     FEED_SUMMARY = "feed_summary"
+    TOOL_EXPORT = "tool_export"  # another tool's report, brought in by the owner
     MODEL_NOTES = "model_notes"  # a model watched the video. Not a transcript
     API_POST = "api_post"  # X itself sent the post and its numbers
     CITED_POST = "cited_post"  # the search tool listed this post as its source
@@ -45,6 +47,12 @@ class Confidence(StrEnum):
     HIGH = "high"
     MEDIUM = "medium"
     LOW = "low"
+
+
+class Nature(StrEnum):
+    FACT = "fact"
+    OPINION = "opinion"
+    FORECAST = "forecast"
 
 
 class Source(Record):
@@ -68,6 +76,7 @@ class Claim(Record):
     confidence: Confidence
     caveat: str
     event: str
+    nature: Nature = Nature.FACT
 
 
 class Passage(Record):

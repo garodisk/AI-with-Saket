@@ -33,6 +33,7 @@
 | Codex command, `subscription` and `paid_key` | Offline-tested | The same |
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
 | Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
+| Instagram, from another tool's file | Offline-tested | One real answer from Muse. We don't know yet how it writes one |
 | YouTube Data API, lengths and views | Offline-tested | Needs a free key |
 | X API, searching posts | Offline-tested | Needs a token and credit. Still to be measured: what one search really costs, and whether authors are charged |
 | OpenRouter, writing and Grok's X search | Offline-tested | Needs a key. Its real cost for one search is still to be measured |

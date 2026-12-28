@@ -303,13 +303,15 @@ def _reported(
     )
 
 
-def extract_claims(provider: Provider, event: str, sources: Sequence[Source]) -> Claims:
+def extract_claims(
+    provider: Provider, event: str, sources: Sequence[Source], prompt: str = "claims"
+) -> Claims:
     """Keeps only claims whose quoted words are really in the source."""
     by_id = {source.id: source for source in sources}
     answer = ask(
         provider,
         Request(
-            instructions=instructions("claims"),
+            instructions=instructions(prompt),
             evidence=as_material(
                 event=event,
                 sources=[
@@ -339,7 +341,7 @@ def extract_claims(provider: Provider, event: str, sources: Sequence[Source]) ->
         source = by_id[claim.source_id]
         name = claim_id(claim.source_id, claim.text)
         confidence, caveat = claim.confidence, claim.caveat
-        if source.access in (Access.MODEL_NOTES, Access.REPORTED_POST, Access.FEED_SUMMARY):
+        if source.access in HOW_KNOWN:
             confidence = Confidence.LOW
             caveat = f"{HOW_KNOWN[source.access]} {caveat}".strip()
         kept[name] = Claim(
@@ -350,11 +352,13 @@ def extract_claims(provider: Provider, event: str, sources: Sequence[Source]) ->
             confidence=confidence,
             caveat=caveat,
             event=event,
+            nature=claim.nature,
         )
     return Claims(claims=list(kept.values()), dropped=len(answer.data.claims) - len(kept))
 
 
 HOW_KNOWN = {
+    Access.TOOL_EXPORT: "Reported by the tool that looked at Instagram.",
     Access.MODEL_NOTES: "From a model's notes on the video, not a transcript.",
     Access.REPORTED_POST: "The search tool reported this post but didn't list it as a source.",
     Access.FEED_SUMMARY: "Only the headline and summary could be read.",

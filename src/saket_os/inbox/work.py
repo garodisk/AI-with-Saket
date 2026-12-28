@@ -41,6 +41,7 @@ from saket_os.providers import ProviderError, Request
 from saket_os.providers.base import CostlyError
 from saket_os.research.answers import Audience
 from saket_os.research.collect import Candidate
+from saket_os.research.instagram import save_export
 from saket_os.research.ledger import INBOX, home
 from saket_os.research.settings import ResearchSettings
 from saket_os.research.steps import SHORTEST_ARTICLE, Reader, extract_claims
@@ -62,6 +63,7 @@ class State(StrEnum):
     DRAFTED = "drafted"
     WAITING_FOR_VIDEO = "waiting_for_video"
     IN_VIDEO = "in_video"  # `saket video new` took it over
+    SAVED_FOR_RESEARCH = "saved_for_research"  # the next edition reads it
     NOTHING_TO_USE = "nothing_to_use"  # no opinion and no readable source
     UNSUPPORTED = "unsupported"
     FAILED = "failed"
@@ -204,8 +206,12 @@ class Handler:
         if item.kind is Kind.UNSUPPORTED:
             return State.UNSUPPORTED
         store = self.workspace.store
+        if item.kind is Kind.CREATORS:
+            text = self._text(item, self.settings.max_export_characters)
+            save_export(store, text, self.workspace.now())
+            return State.SAVED_FOR_RESEARCH
         if store.read(f"{home(name)}/sources.jsonl") is None:  # else an earlier try got this far
-            text = self._text(item)
+            text = self._text(item, self.settings.max_note_characters)
             material, unchecked, unread = self._understand(text)
             self._write(name, "original.txt", text)
             self._write(name, "summary.md", summary_file(item, material, unchecked, unread))
@@ -220,13 +226,13 @@ class Handler:
     def _write(self, name: str, file: str, text: str) -> None:
         self.workspace.store.write(f"{home(name)}/{file}", text.encode())
 
-    def _text(self, item: Item) -> str:
+    def _text(self, item: Item, longest: int) -> str:
         if item.size > self.settings.max_file_megabytes * 1_000_000:
             raise OwnerError("The file is larger than config/inbox.toml allows")
         text = self._words_of(item).strip()
         if not text:
             raise OwnerError("The file has no words in it")
-        if len(text) > self.settings.max_note_characters:
+        if len(text) > longest:
             raise OwnerError("The note is longer than config/inbox.toml allows")
         return text
 

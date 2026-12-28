@@ -42,6 +42,7 @@ class Limits(SettingsModel):
     characters_per_source: Count
     x_posts: Count
     discussions: Count
+    instagram_posts: Count
 
 
 class Writing(SettingsModel):
@@ -160,9 +161,16 @@ class XRanking(SettingsModel):
     weights: XWeights
 
 
+class InstagramSources(SettingsModel):
+    creators: tuple[str, ...] = ()
+    products: tuple[str, ...] = ()
+    storytelling: tuple[str, ...] = ()
+
+
 class SourceSettings(SettingsModel):
     feeds: tuple[Feed, ...] = Field(min_length=1)
     x: XSources
+    instagram: InstagramSources = InstagramSources()
 
 
 class ResearchSettings(SettingsModel):

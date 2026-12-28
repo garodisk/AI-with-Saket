@@ -13,6 +13,7 @@ One private edition a week, built from public sources. Code decides what is coll
 | `sources` | Code opens the pages. A model watches the videos | Public addresses only, size limits |
 | `posts` | Model searches X for posts about the chosen events, once | Real post addresses only |
 | `claims-1`, `claims-2`, … | Model lists the facts of one event, each with quoted words | The words are in the source, and so is every figure |
+| `instagram`, `instagram-claims-1`, … , `creators` | Only if the owner brought in a file: model lists what posts did, then writes a part of the report from that | As for other claims. Never mixed with the news |
 | `report`, `summary`, `trends`, `learning`, `experiments`, `ideas`, `newsletter` | Model writes from the claims | Every cited claim exists, and every figure is in one |
 | Files | Code | Every ID and link in the files is in `sources.jsonl` |
 
@@ -54,6 +55,24 @@ Three ways in, all optional. The first two run before the week's events are chos
 - **Posts a model reports** have no numbers. The first `confirm` of them are looked up at X, which replaces the model's words with the real ones. A post X doesn't have is dropped. The others keep low confidence.
 - **Cost:** X charges for each post and doesn't say what a request cost, so it is worked out from the prices in `config/spending.toml`. A search that this month's money doesn't cover isn't sent.
 - **Keeping:** copies are private, in `x/posts.json`, and are deleted after 15 days. An edition keeps the words it quotes.
+
+## Instagram
+
+This program never opens Instagram. The owner asks a tool that may search it, such as Muse, and puts the answer in the inbox as a file named `instagram-research…` (Markdown, text or JSON).
+
+- Each post in the file becomes one source, by its address. The same post in two files counts once, with the newest words. Text that isn't about one post is kept without a link.
+- Every number is the tool's word, so these claims have low confidence and say so.
+- They go only into the report's part "How creators present AI on Instagram". The rest of the report, the other files and later drafts never see them. No script, footage or design is copied.
+- A file belongs to the edition whose period it arrived in.
+
+## Facts, opinions and forecasts
+
+- Each claim says which of the three it is. In the report, code writes "opinion" or "forecast" beside the link of a claim that isn't a fact.
+- A paragraph without a claim is marked *Interpretation*.
+
+## Coverage
+
+The report ends with a table, for each kind of source: how much was found, shown to the model, read in depth and cited. Below it are the feeds read, the posts on X, the videos watched and what the models used. Code counts all of it from the saved steps.
 
 ## The edition
 

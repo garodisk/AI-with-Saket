@@ -687,6 +687,24 @@ kind = "video"
 who = "educator"
 audience = "professionals"
 
+# Instagram isn't read by this program. `saket research instagram-prompt` puts these names in a
+# request for a tool that may search it, such as Muse. docs/USER_GUIDE.md explains the rest.
+[instagram]
+creators = [
+    "vaibhavsisinty", "thevarunmayya", "ezsnippet", "rowancheung", "ryanprompts",
+    "codewithkavin", "realrileybrown", "nick_saraev", "sanji.chien", "askcatgpt", "gameaiser",
+    "alliekmiller", "pedrambuilds", "gregisenberg", "vibha.in.progress", "danmartell",
+    "youhadmeatllm", "imjonathanacuna", "tusharmuzic",
+]
+products = [
+    "openai", "anthropicai", "claudeai", "google", "meta", "microsoft", "perplexity", "replit",
+    "github", "elevenlabs", "therundownai",
+]
+storytelling = [
+    "rajshamani", "tanmaybhat", "ishansharma7390", "beerbiceps", "techburner", "beebomco",
+    "mkbhd", "mrwhosetheboss",
+]
+
 # Searches of X. Every post read costs money, so each search runs once in `every_days` days and
 # reads at most `posts` posts (10 to 100). config/spending.toml has the prices and the limit.
 #

@@ -13,6 +13,7 @@ from saket_os.evidence import (
     Access,
     Claim,
     Confidence,
+    Nature,
     Passage,
     Source,
     SourceKind,
@@ -241,7 +242,12 @@ def source(text: str, access: Access = Access.FULL_TEXT) -> Source:
 
 def found(text: str, quote: str, where: str = "s-1") -> ClaimFound:
     return ClaimFound(
-        text=text, source_id=where, quote=quote, confidence=Confidence.HIGH, caveat=""
+        text=text,
+        source_id=where,
+        quote=quote,
+        nature=Nature.FACT,
+        confidence=Confidence.HIGH,
+        caveat="",
     )
 
 
@@ -329,7 +335,10 @@ def test_a_run_stopped_at_any_point_is_finished_by_the_next_one() -> None:
         assert len(world.mail.sent) <= 1
         assert set(manifest.files) == set(FILES)
         for name in FILES:
-            assert world.store.files[f"{FOLDER}/{name}"] == whole.store.files[f"{FOLDER}/{name}"]
+            # A model that was asked just before the stop is asked again, and that is counted.
+            assert re.sub("Used by models: .*", "", world.store.text(f"{FOLDER}/{name}")) == (
+                re.sub("Used by models: .*", "", whole.store.text(f"{FOLDER}/{name}"))
+            )
 
 
 def test_finished_steps_are_not_paid_for_twice() -> None:

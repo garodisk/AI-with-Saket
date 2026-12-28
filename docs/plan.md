@@ -208,6 +208,18 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Risks:** small samples read as facts. Buffer won't cover posts made by hand on LinkedIn or Substack, so those numbers are entered by hand or left out.
 - **Decided for now:** views on Instagram and YouTube, impressions on X and LinkedIn, and opens on Substack, in `config/analytics.toml`. The first experiment is proposed once there are results.
 
+## After the eight phases: making it good
+
+Three steps on `dev`, agreed on 2026-12-28. Each ends with tests, a review and updated guides.
+
+| Step | Delivers | Done when |
+|---|---|---|
+| 1. Better research | A wider source list, posts on X found before the stories are chosen, video lengths and limits, Instagram through a file, labels for opinions and forecasts, a coverage table, and monthly limits on spending | A live edition is clearly more useful to the owner than the baseline made before this step, and its real cost fits the limits |
+| 2. Easier to use | One operator skill for Claude Code and Codex, a private memory of the owner's preferences, and optional short daily briefs | The owner runs a week in plain words |
+| 3. Better video and results | Several takes, zooms, transitions, B-roll, and results by topic, hook and format | The owner publishes videos made this way, and compares them |
+
+Scheduled cloud runs stay off until one run in the cloud has succeeded.
+
 ## Left out on purpose
 
 MCP servers, a database, a dashboard, a vector store, containers, a queue, and more than one subagent. Each can be added when real use shows the need.

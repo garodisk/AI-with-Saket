@@ -37,7 +37,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/web.py`, `http.py` | Untrusted pages, and services we have an account with |
 | `src/saket_os/alerts.py`, `safe_log.py`, `errors.py` | At most one alert, and logs a stranger may read |
 | `src/saket_os/google/` | Sign-in, Drive and Gmail |
-| `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `steps.py`, `writing.py` |
+| `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `instagram.py`, `shortlist.py` (which headlines are shown), `steps.py`, `writing.py` |
 | `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |

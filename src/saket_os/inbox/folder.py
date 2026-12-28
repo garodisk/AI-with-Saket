@@ -15,6 +15,7 @@ from saket_os.evidence import Record
 from saket_os.google.drive import FILES, quoted
 from saket_os.google.sign_in import Access
 from saket_os.http import Http
+from saket_os.research.instagram import FILE_NAME
 
 NOTES = {".txt", ".md", ".url", ".webloc"}
 SOUNDS = {".m4a", ".mp3", ".wav", ".aac", ".ogg", ".oga", ".opus", ".flac", ".caf", ".aiff"}
@@ -28,6 +29,7 @@ class Kind(StrEnum):
     NOTE = "note"  # or links. Its text decides which
     VOICE = "voice"
     CLIP = "clip"
+    CREATORS = "creators"  # what another tool found on Instagram, for the next edition
     UNSUPPORTED = "unsupported"
 
 
@@ -48,6 +50,8 @@ class Inbox(Protocol):
 
 def kind_of(name: str) -> Kind:
     suffix = Path(name).suffix.lower()
+    if FILE_NAME.fullmatch(name) and suffix in {".md", ".txt", ".json"}:
+        return Kind.CREATORS
     if suffix in NOTES:
         return Kind.NOTE
     if suffix in SOUNDS:
@@ -155,7 +159,7 @@ class DriveInbox:
         return Item(
             place=file["id"],
             name=file["name"],
-            kind=Kind.NOTE if document else kind_of(file["name"]),
+            kind=kind_of(f"{file['name']}.txt" if document else file["name"]),
             size=int(file.get("size", 0)),
             changed=datetime.fromisoformat(file["modifiedTime"]),
             # A Google Doc has no checksum. This names one state of it, until its text is read.
