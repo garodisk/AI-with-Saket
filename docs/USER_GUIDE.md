@@ -78,6 +78,62 @@ Try it with `uv run saket research collect --mode dry-run`, which needs no crede
 | Many `claims_dropped` | The model quoted loosely. A few are normal. If most are dropped, try another model |
 | A gap for a feed that "no longer listed the start of the period" | It publishes a lot. Daily collection covers it |
 
+## 2. Newsletters and posts
+
+You need a finished edition. Leave out `--mode production` to practise on made-up data.
+
+### Write the week's drafts
+
+```
+uv run saket drafts create --mode production
+```
+```
+draft edition=2026-12-28 newsletters=2 linkedin_posts=4 x_posts=6 wanted=12
+```
+
+In the cloud this happens by itself after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
+
+### Turn an idea into a video script
+
+Look in `ideas.json`, count to the idea you like, and say its number and language:
+
+```
+uv run saket drafts script 3 --language hinglish --mode production
+```
+
+You get seven first lines, two of them recommended, what to show, what to say and one question.
+
+### Change a draft
+
+| You want | Do this |
+|---|---|
+| To edit it yourself | Change the file. Your text is what gets published |
+| To ask for a change | `uv run saket drafts revise linkedin-2 "Shorter, and start with the price"`. The old version stays |
+| To say you tried something | Put it in the request: `… revise x-1 "Say that I tried it on Monday and it missed two invoices"`. Otherwise the system refuses to claim it |
+| To read it in the terminal | `uv run saket drafts show linkedin-2` |
+
+`[Your take: …]` marks a place for a personal line. Fill it in or delete it.
+
+### Correct a fact
+
+Find the claim's ID in `sources.jsonl`:
+
+```
+uv run saket drafts correct c-1a2b3c4d5e --text "The free plan ends in March" --mode production
+```
+
+The list that follows shows which drafts are now `outdated`. Revise each one, for example with "Use the corrected claim". Use `--withdraw` instead of `--text` if the claim is simply wrong.
+
+### Make it sound like you
+
+Put a few pieces of your own writing in one text file outside this folder, then save them privately:
+
+```
+uv run saket drafts samples ~/Documents/my-writing.md --mode production
+```
+
+General rules belong in `config/voice.md`, which is public.
+
 ## Give feedback in plain words
 
 Open the project in Claude Code or Codex and say what you want. Both read `AGENTS.md`, which tells them how to handle it.

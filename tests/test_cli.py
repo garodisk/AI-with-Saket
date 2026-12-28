@@ -4,9 +4,12 @@ import pytest
 
 from saket_os import cli, credentials, setup_check, workspace
 from saket_os.cli import main
+from saket_os.errors import ServiceError
 from saket_os.made_up.pages import STORIES
 from saket_os.research import commands
+from saket_os.research.answers import Report
 from saket_os.setup_check import NEEDS, Workflow
+from tests.world import World
 
 
 @pytest.fixture(autouse=True)
@@ -79,3 +82,33 @@ def test_a_live_run_without_credentials_stops_before_it_starts(
     assert main(["research", "run", "--mode", mode, "--last-try"]) == 1
     assert "is missing" in capsys.readouterr().err
     assert cli.parser().prog == "saket"
+
+
+def test_only_the_last_try_sends_an_alert_about_a_failure(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world = World()
+    world.model.answers[Report] = ServiceError("Service", "refused the request", 401)
+    monkeypatch.setattr(commands, "open_workspace", lambda _mode: world.workspace())
+    assert main(["research", "run", "--scheduled"]) == 1
+    assert world.mail.sent == []
+    assert main(["research", "run", "--scheduled", "--last-try"]) == 1
+    assert main(["research", "run", "--last-try"]) == 1
+    [(subject, body)] = world.mail.sent
+    assert "needs attention" in subject
+    assert "HTTP 401" in body
+    del world.model.answers[Report]
+    assert main(["research", "run"]) == 0
+    assert [subject for subject, _ in world.mail.sent][1:] == [
+        "Research edition 2026-12-28 is ready"
+    ]
+
+
+def test_a_failed_revision_uses_its_own_alert(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = World()
+    monkeypatch.setattr(commands, "open_workspace", lambda _mode: world.workspace())
+    main(["research", "run"])
+    world.model.answers[Report] = ServiceError("Service", "refused the request", 401)
+    assert main(["research", "run", "--new-revision", "--last-try"]) == 1
+    assert "2026-12-28-r2 needs attention" in world.mail.sent[-1][0]
+    assert 'failure_alert": null' in world.store.text("editions/2026-12-28/manifest.json")

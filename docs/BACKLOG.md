@@ -19,6 +19,7 @@ Nothing yet.
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
 
+
 ## Known limits
 
 | # | Added | Limit |
@@ -28,6 +29,8 @@ Nothing yet.
 | 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run |
 | 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
+
+| 8 | 2026-12-28 | If GitHub stops a run at its time limit of 150 minutes, no failure alert is sent. The next run still continues from the saved steps |
 
 ## Ideas
 

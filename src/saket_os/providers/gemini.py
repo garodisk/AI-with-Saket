@@ -21,7 +21,7 @@ from saket_os.providers.base import (
     prompt,
     strict_schema,
 )
-from saket_os.settings import JobSettings
+from saket_os.settings import Auth, JobSettings
 
 ADDRESS = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-3.6-flash"
@@ -56,6 +56,7 @@ class GeminiProvider:
         answer = self.http.json(
             "POST",
             ADDRESS.format(model=self.settings.model or DEFAULT_MODEL),
+            repeatable=self.settings.auth is not Auth.PAID_KEY,
             headers={"x-goog-api-key": self.credential.value},
             json=body,
             timeout=self.settings.timeout_minutes * 60,

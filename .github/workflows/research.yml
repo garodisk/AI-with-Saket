@@ -73,3 +73,17 @@ jobs:
           REVISION: ${{ inputs.new_revision && '--new-revision' || '' }}
         # shellcheck disable=SC2086 - an empty option must disappear
         run: uv run --no-sync saket research run --mode production $SCHEDULED $LAST_TRY $REVISION
+
+      # Uses the edition from the step above, or the newest one. It adds only what is missing.
+      - name: Write the week's drafts
+        if: github.event.schedule != '7 7 * * *'
+        env:
+          SAKET_CLAUDE_SUBSCRIPTION_TOKEN: ${{ secrets.SAKET_CLAUDE_SUBSCRIPTION_TOKEN }}
+          SAKET_CLAUDE_API_KEY: ${{ secrets.SAKET_CLAUDE_API_KEY }}
+          SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
+          SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+        run: uv run --no-sync saket drafts create --mode production --after-research

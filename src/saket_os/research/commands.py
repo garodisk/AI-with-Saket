@@ -5,7 +5,14 @@ import argparse
 from saket_os.editions import edition_for
 from saket_os.errors import OwnerError
 from saket_os.research.collect import collect
-from saket_os.research.edition import Manifest, Outcome, report_failure, run_edition, window
+from saket_os.research.edition import (
+    Manifest,
+    Outcome,
+    report_failure,
+    revision_name,
+    run_edition,
+    window,
+)
 from saket_os.research.settings import load_research_settings, load_sources
 from saket_os.safe_log import Event, log
 from saket_os.settings import RunMode
@@ -40,7 +47,7 @@ def add_mode(command: argparse.ArgumentParser) -> None:
 
 def run_research(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    name = edition_for(workspace.now()).id
+    edition = edition_for(workspace.now())
     try:
         outcome, manifest = run_edition(
             workspace,
@@ -51,12 +58,15 @@ def run_research(options: argparse.Namespace) -> int:
         )
     except Exception as error:
         if options.last_try:
+            name = revision_name(workspace, edition) if options.new_revision else edition.id
             report_failure(workspace, name, _reason(error))
         raise
     _log(outcome, manifest)
     if outcome is Outcome.NO_EVIDENCE:
         if options.last_try or not options.scheduled:
-            report_failure(workspace, name, "No claim could be supported, so there is no edition.")
+            report_failure(
+                workspace, manifest.edition, "No claim could be supported, so there is no edition."
+            )
         return 1
     return 0
 

@@ -45,11 +45,13 @@ from saket_os.research.steps import (
     select,
 )
 from saket_os.research.writing import (
+    FILES,
     Drafted,
     Material,
     Writer,
     edition_files,
     file_problems,
+    ledger_file,
     summary_file,
 )
 from saket_os.settings import Job
@@ -113,7 +115,9 @@ class Manifest(Record):
 
     @property
     def covered_until(self) -> datetime:
-        return self.late.until if self.late and self.late.finished else self.until
+        """Late news without a supported claim is left for the next edition to try again."""
+        late = self.late
+        return late.until if late and late.finished and late.claims else self.until
 
 
 def manifest_path(name: str) -> str:
@@ -308,6 +312,12 @@ class Run:
             self.manifest.files[name] = checksum(content)
         self.remember()
 
+    def deliver(self, files: dict[str, str], wanted: tuple[str, ...], sources_file: str) -> None:
+        if problems := file_problems(files, wanted, sources_file):
+            raise OwnerError(f"The edition failed its last check: {'; '.join(problems)}")
+        for name, text in files.items():
+            self.put(name, text)
+
     def finish_edition(self) -> Outcome:
         manifest = self.manifest
         material, manifest.gaps, manifest.claims_dropped = self.gather(
@@ -320,10 +330,7 @@ class Run:
             self.remember()
             return Outcome.NO_EVIDENCE
         files = edition_files(self.write(material), material, manifest.gaps)
-        if problems := file_problems(files):
-            raise OwnerError(f"The edition failed its last check: {'; '.join(problems)}")
-        for name, text in files.items():
-            self.put(name, text)
+        self.deliver(files, FILES, "sources.jsonl")
         self.alert()
         manifest.stage = Stage.DELIVERED
         manifest.delivered = self.workspace.now()
@@ -362,7 +369,11 @@ class Run:
             summary = self.step("summary", Summary, writer.summary)
             text = summary_file(summary, material, gaps)
             title = f"# Late additions, up to {late.until:%A %H:%M} New York time"
-            self.put("late-additions.md", text.replace("# This week in five minutes", title, 1))
+            files = {
+                "late-sources.jsonl": ledger_file(material),
+                "late-additions.md": text.replace("# This week in five minutes", title, 1),
+            }
+            self.deliver(files, tuple(files), "late-sources.jsonl")
         late.claims = len(material.claims)
         late.finished = True
         self.remember()
@@ -385,7 +396,7 @@ def window(
     return max(since, until - timedelta(days=settings.schedule.longest_window_days)), until
 
 
-def _revision_name(workspace: Workspace, edition: Edition) -> str:
+def revision_name(workspace: Workspace, edition: Edition) -> str:
     """The newest unfinished revision, or the next free one."""
     revisions = [n for n in edition_names(workspace) if n.startswith(f"{edition.id}-r")]
     numbers = sorted(int(name.rsplit("-r", 1)[1]) for name in revisions)
@@ -405,7 +416,7 @@ def run_edition(
 ) -> tuple[Outcome, Manifest]:
     now = workspace.now()
     edition = edition_for(now)
-    name = _revision_name(workspace, edition) if revision else edition.id
+    name = revision_name(workspace, edition) if revision else edition.id
     manifest = load_manifest(workspace, name)
     if manifest is None:
         since, until = window(workspace, edition, settings, scheduled)
@@ -440,7 +451,7 @@ def report_failure(workspace: Workspace, name: str, reason: str) -> None:
     send_once(
         workspace.alerts,
         f"Research edition {name} needs attention",
-        f"{reason}\n\nWhat was finished is saved. Start the run again to continue from there.\n",
+        f"{reason}\n\nWhat was finished is saved. Start the same run again to continue.\n",
         manifest.failure_alert if manifest else None,
         remember,
         workspace.now(),

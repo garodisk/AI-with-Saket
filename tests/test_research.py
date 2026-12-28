@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -6,7 +7,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from saket_os.errors import OwnerError, UncertainError
+from saket_os.errors import OwnerError, ServiceError, UncertainError
 from saket_os.evidence import (
     Access,
     Claim,
@@ -17,6 +18,7 @@ from saket_os.evidence import (
     is_quoted,
     passage_problems,
     source_id,
+    unsupported_numbers,
     without_links,
 )
 from saket_os.made_up.pages import SITE, MadeUpWeb
@@ -386,6 +388,32 @@ def test_the_next_edition_starts_where_the_last_one_ended() -> None:
     assert theme["signal"] == "repeated"
 
 
+def test_late_additions_bring_their_own_sources() -> None:
+    world = World()
+    world.pass_time(hours=-11)
+    run(world)
+    world.pass_time(hours=11)
+    run(world, scheduled=True)
+    files = {
+        n: world.store.text(f"{FOLDER}/{n}") for n in ("late-additions.md", "late-sources.jsonl")
+    }
+    assert "s-" in files["late-additions.md"]
+    assert file_problems(files, tuple(files), "late-sources.jsonl") == []
+
+
+def test_late_news_that_could_not_be_supported_is_left_for_the_next_edition() -> None:
+    world = World()
+    world.pass_time(hours=-11)
+    _, early = run(world)
+    world.pass_time(hours=11)
+    world.model.answers[ClaimList] = ClaimList(claims=[])
+    run(world, scheduled=True)
+    assert f"{FOLDER}/late-additions.md" not in world.store.files
+    del world.model.answers[ClaimList]
+    world.pass_time(days=7)
+    assert run(world, scheduled=True)[1].since == early.until
+
+
 def test_a_new_revision_is_only_made_on_request() -> None:
     world = World()
     run(world)
@@ -409,9 +437,20 @@ def test_a_source_without_a_credential_is_a_gap_in_the_summary(job: Job, label: 
 
 
 @pytest.mark.parametrize("shape", [FoundPages, VideoNotes, FoundPosts])
-def test_a_provider_that_fails_or_runs_out_of_credit_is_a_gap(shape: type[BaseModel]) -> None:
+@pytest.mark.parametrize(
+    "error",
+    [
+        ProviderError("no credit"),
+        ServiceError("Service", "refused the request", 429),
+        UncertainError("Service", "didn't answer"),
+    ],
+    ids=["provider", "refused", "no answer"],
+)
+def test_a_provider_that_fails_or_runs_out_of_credit_is_a_gap(
+    shape: type[BaseModel], error: Exception
+) -> None:
     world = World()
-    world.model.answers[shape] = ProviderError("no credit")
+    world.model.answers[shape] = error
     _, manifest = run(world)
     assert GapReason.PROVIDER_FAILED in {gap.reason for gap in manifest.gaps}
 
@@ -473,6 +512,29 @@ def test_made_up_claims_and_figures_never_reach_a_file() -> None:
     assert words(summary) <= SETTINGS.writing.summary_words_max
 
 
+def test_invented_figures_in_headings_and_suggestions_are_taken_out() -> None:
+    world = World()
+
+    def boast(request: Request[Newsletter]) -> Newsletter:
+        return made_up(Newsletter, request).model_copy(
+            update={"opening": "Cut your costs by 95% and work 7x faster", "subject": "Top 77"}
+        )
+
+    world.model.answers[Newsletter] = boast
+    run(world)
+    text = world.store.text(f"{FOLDER}/newsletter.md")
+    assert "Cut your costs by [figure removed]% and work" in text
+    assert not {"95", "7x", "77"} & set(re.findall(r"\w+", text))
+
+
+@pytest.mark.parametrize(
+    ("text", "wrong"),
+    [("in 3 steps", False), ("5x faster", True), ("$9 billion", True), ("9 %", True)],
+)
+def test_a_lone_digit_is_checked_only_when_it_is_an_amount(text: str, wrong: bool) -> None:
+    assert bool(unsupported_numbers(text, [])) is wrong
+
+
 def test_ideas_that_cite_nothing_real_are_dropped() -> None:
     world = World()
 
@@ -493,6 +555,7 @@ def test_x_posts_need_a_real_address_and_web_pages_a_date_in_the_period() -> Non
         posts=[
             FoundPost(url="https://x.com/someone", **post),
             FoundPost(url="https://evil.test/a/status/1", **post),
+            FoundPost(url="https://[x", **post),
             FoundPost(url="https://twitter.com/real/status/12345", **post),
         ]
     )
@@ -501,6 +564,7 @@ def test_x_posts_need_a_real_address_and_web_pages_a_date_in_the_period() -> Non
         pages=[
             FoundPage(url=f"{SITE}/undated", published="last week", **page),
             FoundPage(url=f"{SITE}/ancient", published="2020-01-01", **page),
+            FoundPage(url="https://[x", published="2026-12-27", **page),
             FoundPage(url="http://plain.test/a", published="2026-12-27", **page),
         ]
     )

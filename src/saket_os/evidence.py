@@ -115,14 +115,25 @@ def is_quoted(quote: str, text: str) -> bool:
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
+_AMOUNT = re.compile(
+    r"[$\u20ac\u20b9\u00a3]\s?(\d)\b(?!\.\d)"
+    r"|\b(\d)\s?(?:%|(?:x|k|times|percent|thousand|million|billion|trillion|lakh|crore)\b)",
+    re.IGNORECASE,
+)
+
+
 def numbers(text: str) -> set[str]:
     return {match.replace(",", "") for match in _NUMBER.findall(text)}
 
 
 def unsupported_numbers(text: str, support: Iterable[str]) -> set[str]:
-    """Figures in a text that none of its support contains. Single digits are let through."""
+    """Figures in a text that none of its support contains.
+
+    A lone digit, as in "3 steps", is let through unless it is an amount, as in "5x" or "$9".
+    """
     known = set().union(*(numbers(part) for part in support))
-    return {number for number in numbers(text) - known if len(number) > 1}
+    amounts = {before or after for before, after in _AMOUNT.findall(text)}
+    return {number for number in numbers(text) - known if len(number) > 1 or number in amounts}
 
 
 def passage_problems(passages: Sequence[Passage], claims: Mapping[str, Claim]) -> list[str]:
@@ -145,6 +156,51 @@ def passage_problems(passages: Sequence[Passage], claims: Mapping[str, Claim]) -
 def supported(passages: Sequence[Passage], claims: Mapping[str, Claim]) -> list[Passage]:
     """The passages that pass, for use after a model has already had its second chance."""
     return [passage for passage in passages if not passage_problems([passage], claims)]
+
+
+REMOVED = "[figure removed]"
+
+
+def _loose_texts(value: Any) -> Iterable[str]:
+    """Every text outside a passage. Passages have their own, stricter check."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _loose_texts(item)
+    elif isinstance(value, dict) and "claim_ids" in value and "text" in value:
+        return
+    elif isinstance(value, dict):
+        for name, item in value.items():
+            if name != "claim_ids":
+                yield from _loose_texts(item)
+
+
+def loose_figures(answer: BaseModel, claims: Mapping[str, Claim]) -> set[str]:
+    """Figures in titles, headings and suggestions that no claim contains."""
+    support = [f"{claim.text} {claim.quote} {claim.caveat}" for claim in claims.values()]
+    texts = _loose_texts(answer.model_dump(mode="json"))
+    return set().union(*(unsupported_numbers(text, support) for text in texts))
+
+
+def without_loose_figures[Model: BaseModel](answer: Model, claims: Mapping[str, Claim]) -> Model:
+    """Replaces them where they stand, so that the owner sees something was taken out."""
+    figures = loose_figures(answer, claims)
+    if not figures:
+        return answer
+
+    def clean(value: Any) -> Any:
+        if isinstance(value, str):
+            return _NUMBER.sub(
+                lambda m: REMOVED if m[0].replace(",", "") in figures else m[0], value
+            )
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        if isinstance(value, dict) and not ("claim_ids" in value and "text" in value):
+            return {k: v if k == "claim_ids" else clean(v) for k, v in value.items()}
+        return value
+
+    return type(answer).model_validate(clean(answer.model_dump(mode="json")))
 
 
 _MARKDOWN_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")

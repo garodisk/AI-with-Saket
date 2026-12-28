@@ -78,13 +78,14 @@ def _moment(entry: feedparser.FeedParserDict) -> datetime | None:
 
 def _candidate(entry: feedparser.FeedParserDict, feed: Feed, now: datetime) -> Candidate | None:
     url, title, published = entry.get("link", ""), entry.get("title", ""), _moment(entry)
-    if not url.startswith(("https://", "http://")) or not title or published is None:
+    address = canonical_url(url)
+    if not url.startswith(("https://", "http://")) or not address or not title or not published:
         return None
     return Candidate(
-        id=source_id(url),
-        url=canonical_url(url),
+        id=source_id(address),
+        url=address,
         title=_plain(title, 300),
-        publisher=urlsplit(canonical_url(url)).netloc if feed.links_elsewhere else feed.name,
+        publisher=urlsplit(address).netloc if feed.links_elsewhere else feed.name,
         author=_plain(entry.get("author", ""), 100),
         published=published,
         observed=now,

@@ -42,7 +42,11 @@ def test_schedules_are_in_new_york_time_and_off_until_switched_on(path: Path) ->
 def test_the_monday_schedule_matches_the_settings() -> None:
     start = load_research_settings().schedule.monday_start
     text = Path(".github/workflows/research.yml").read_text()
-    assert f'cron: "{start.minute} {start.hour} * * 1"' in text
+    monday = f"{start.minute} {start.hour} * * 1"
+    assert f'cron: "{monday}"' in text
+    assert f"github.event.schedule != '{monday}' && '--last-try'" in text
+    named = set(re.findall(r"github\.event\.schedule [!=]= '([^']+)'", text))
+    assert named <= set(re.findall(r'cron: "([^"]+)"', text))
 
 
 def test_the_checks_use_no_secrets() -> None:

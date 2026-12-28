@@ -1,6 +1,6 @@
 """What a request to a model looks like, and what comes back."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any, Protocol
@@ -32,6 +32,7 @@ class Request[Output: BaseModel]:
     web_search: bool = False
     video_url: str | None = None
     x_search: XSearch | None = None
+    max_usd: Decimal | None = None  # what is left of the run's cap, set by Metered
 
 
 @dataclass(frozen=True)
@@ -89,11 +90,11 @@ class Metered:
     def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
         self.budget.check()
         try:
-            result = self.provider.run(request)
+            result = self.provider.run(replace(request, max_usd=self.budget.left))
         except CostlyError as error:
             self._add(error.usage)
             raise
-        except UncertainError:
+        except (UncertainError, TimedOutError):
             if self.budget.limit is not None:
                 self.budget.spent = self.budget.limit  # it may have been charged
             raise
@@ -103,6 +104,10 @@ class Metered:
     def _add(self, usage: Usage) -> None:
         self.budget.spent += usage.cost_usd
         self.usage += usage
+
+
+class TimedOutError(ProviderError):
+    """The provider was stopped before it answered, so what it cost is unknown."""
 
 
 class CostlyError(ProviderError):

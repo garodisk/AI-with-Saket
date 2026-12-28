@@ -66,8 +66,8 @@ class ClaudeProvider:
             command += ["--allowedTools", tools]
         if self.settings.model:
             command += ["--model", self.settings.model]
-        if self.settings.max_usd_per_run is not None:
-            command += ["--max-budget-usd", str(self.settings.max_usd_per_run)]
+        if request.max_usd is not None:
+            command += ["--max-budget-usd", str(request.max_usd)]
         return command
 
     def _usage(self, answer: dict[str, object]) -> Usage:

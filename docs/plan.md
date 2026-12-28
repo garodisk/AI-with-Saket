@@ -221,7 +221,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Delivers:** a Substack newsletter of 600 to 900 words, a LinkedIn version, four LinkedIn posts and at least six X options, all from one edition. That covers a week of LinkedIn and X at the agreed rhythm. Each draft names its audience and format, so Phase 8 can compare them. A brand voice skill holds the tone and banned habits.
 - **Done when:** every fact in a draft traces to the edition; correcting a source marks the drafts that used it; no draft claims the owner tried or saw something they didn't supply; the owner publishes one real newsletter after light editing.
 - **Risks:** drafts that sound generic. Collect samples of the owner's writing first, and compare drafts with them.
-- **Decide at the start:** where drafts are edited, and which writing samples to use.
+- **Decided for now:** drafts are Markdown and text files. The owner edits them directly or asks for a change in plain words. Writing samples are an optional private file in storage, never in the repo.
 
 ## Phase 5: Content inbox
 

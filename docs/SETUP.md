@@ -87,7 +87,7 @@ A useful extra: under **Settings**, **Rules**, add a rule for `main` that requir
 
 GitHub reads schedules only from the workflow file.
 
-- **Monday's time:** change `monday_start` in `config/research.toml` and the first `cron` line in `.github/workflows/research.yml`. A test fails if they differ. In `0 21 * * 1`, the numbers are the minute, the hour and Monday.
+- **Monday's time:** change `monday_start` in `config/research.toml`, and the first `cron` line and the `LAST_TRY` line in `.github/workflows/research.yml`. A test fails if they differ. In `0 21 * * 1`, the numbers are the minute, the hour and Monday.
 - **The later start and the daily collection:** change their `cron` lines, and the places in the same file that repeat them.
 
 It takes effect once it is on `main`.

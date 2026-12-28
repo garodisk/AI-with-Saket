@@ -28,7 +28,11 @@ CHECKS = [
     Check("lint", tool("ruff", "check", "."), quick=True),
     Check("types", tool("ty", "check"), quick=True),
     Check("fast tests", tool("pytest", "-m", "not slow"), quick=True),
-    Check("all tests and coverage", tool("pytest", "--cov", "-n", "4"), quick=False),
+    Check(
+        "all tests and coverage",
+        tool("pytest", "--cov", "-n", "4", "--dist", "worksteal"),
+        quick=False,
+    ),
     Check("private files", [sys.executable, "tools/private_files.py"], quick=False),
     Check("secrets in files", ["gitleaks", "dir", ".", *SCAN_FILES], quick=False),
     Check("secrets in history", ["gitleaks", "git", ".", "--no-banner", "--redact"], quick=False),

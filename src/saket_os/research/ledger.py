@@ -1,0 +1,97 @@
+"""An edition's evidence, read back from its sources.jsonl, with the owner's corrections."""
+
+from datetime import datetime
+
+from pydantic import Field
+
+from saket_os.errors import OwnerError
+from saket_os.evidence import Access, Claim, Confidence, Record, Source, SourceKind
+from saket_os.research.edition import FOLDER, latest_delivered, load_manifest
+from saket_os.research.writing import LedgerLine, Material
+from saket_os.store import Store, load, save
+from saket_os.workspace import Workspace
+
+
+class Correction(Record):
+    text: str  # empty if the claim is withdrawn
+    at: datetime
+
+
+class Corrections(Record):
+    claims: dict[str, Correction] = Field(default_factory=dict)
+
+
+def _path(edition: str) -> str:
+    return f"{FOLDER}/{edition}/corrections.json"
+
+
+def chosen_edition(workspace: Workspace, name: str | None) -> str:
+    manifest = load_manifest(workspace, name) if name else latest_delivered(workspace)
+    if manifest is None or not manifest.files:
+        raise OwnerError("There is no finished edition. Run `saket research run` first")
+    return manifest.edition
+
+
+def edition_material(store: Store, edition: str) -> Material:
+    """Claims as they stand now: corrected ones changed, withdrawn ones gone."""
+    content = store.read(f"{FOLDER}/{edition}/sources.jsonl")
+    if content is None:
+        raise OwnerError(f"Edition {edition} has no sources.jsonl")
+    lines = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
+    claims = [
+        Claim(
+            id=claim.id,
+            text=claim.text,
+            source_id=line.id,
+            quote=claim.quote,
+            confidence=Confidence(claim.confidence),
+            caveat=claim.caveat,
+            event=claim.event,
+        )
+        for line in lines
+        for claim in line.claims
+    ]
+    sources = {
+        line.id: Source(
+            id=line.id,
+            url=line.url,
+            title=line.title,
+            publisher=line.publisher,
+            author=line.author,
+            published=datetime.fromisoformat(line.published) if line.published else None,
+            observed=datetime.fromisoformat(line.observed),
+            kind=SourceKind(line.kind),
+            access=Access(line.access),
+            text="",
+        )
+        for line in lines
+    }
+    return Material(corrected(store, edition, claims), sources)
+
+
+def corrected(store: Store, edition: str, claims: list[Claim]) -> dict[str, Claim]:
+    corrections = (load(store, _path(edition), Corrections) or Corrections()).claims
+    current = {}
+    for claim in claims:
+        change = corrections.get(claim.id)
+        if change is None:
+            current[claim.id] = claim
+        elif change.text:
+            # The owner's words replace the quote too, so that an old figure can't be cited.
+            update = {
+                "text": change.text,
+                "quote": change.text,
+                "caveat": "Corrected by the owner.",
+            }
+            current[claim.id] = claim.model_copy(update=update)
+    return current
+
+
+def correct(workspace: Workspace, edition: str, claim: str, text: str) -> None:
+    """Changes a claim, or withdraws it if the text is empty. The edition's files stay as sent."""
+    ledger = workspace.store.read(f"{FOLDER}/{edition}/sources.jsonl") or b""
+    if f'"id":"{claim}"' not in ledger.decode():
+        raise OwnerError(f"Edition {edition} has no claim with that ID")
+    corrections = load(workspace.store, _path(edition), Corrections) or Corrections()
+    corrections.claims[claim] = Correction(text=text.strip(), at=workspace.now())
+    save(workspace.store, _path(edition), corrections)

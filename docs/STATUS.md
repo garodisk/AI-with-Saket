@@ -17,7 +17,7 @@
 |---|---|---|
 | 1. Research edition | Offline-tested | A Claude credential, for a dry run the owner reads |
 | 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
-| 2. Newsletters and posts | Planned | |
+| 2. Newsletters and posts | Offline-tested | A real edition, and the owner's opinion of the drafts |
 | 3. Inbox | Planned | |
 | 4. Video | Planned | |
 | 5. Publishing | Planned | |
@@ -43,6 +43,7 @@ Numbers are from `plan.md`.
 
 | # | Result |
 |---|---|
+| 4 | Offline: `test_drafts.py`. Every fact traces to a claim, a correction marks the right drafts, and invented experiences are removed. Open: one real newsletter, published by the owner after light editing |
 | 1.1 to 1.11 | Done. `make check` on a Mac and in CI, `test_checks.py`, `test_hooks.py`, `test_editions.py`, `test_providers.py`, `test_credentials.py`, `test_settings.py`, and two reviews |
 | 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.11 | Offline: `test_research.py` |
 | 2.9 | Offline: `test_cli.py`. The real log is still to be read |

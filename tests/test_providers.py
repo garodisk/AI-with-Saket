@@ -1,6 +1,7 @@
 """Our side of each provider's contract. None of this proves that a live service works."""
 
 import json
+import os
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -18,7 +19,7 @@ from saket_os.providers import Budget, Metered, ProviderError, Request, XSearch,
 from saket_os.providers.base import CostlyError, strict_schema
 from saket_os.providers.claude import ClaudeProvider
 from saket_os.providers.codex import CodexProvider
-from saket_os.providers.command import Finished
+from saket_os.providers.command import Finished, run_command
 from saket_os.providers.gemini import GeminiProvider
 from saket_os.providers.grok import GrokProvider
 from saket_os.settings import Auth, Job, JobSettings, ProviderName, load_provider_settings
@@ -99,9 +100,11 @@ def test_claude_can_only_search_the_web_when_asked_to() -> None:
 
 def test_claude_with_a_paid_key_reports_its_cost_and_passes_on_the_cap() -> None:
     command = Command(claude_says(structured_output=GOOD))
-    result = claude(command, Auth.PAID_KEY).run(Request("Summarize", Line))
-    assert result.usage.cost_usd == Decimal("0.5")
-    assert command.command[command.command.index("--max-budget-usd") + 1] == "1"
+    metered = Metered(claude(command, Auth.PAID_KEY), Budget(Decimal(1)))
+    for left in ("1", "0.5"):
+        result = metered.run(Request("Summarize", Line))
+        assert result.usage.cost_usd == Decimal("0.5")
+        assert command.command[command.command.index("--max-budget-usd") + 1] == left
 
 
 @pytest.mark.parametrize(
@@ -252,6 +255,38 @@ def test_a_paid_search_that_times_out_is_not_repeated_and_uses_up_the_cap() -> N
     with pytest.raises(ProviderError, match="cap"):
         metered.run(SEARCH)
     assert len(service.requests) == 1
+
+
+def test_a_paid_gemini_request_without_an_answer_is_not_repeated() -> None:
+    prices = {"input_usd_per_million": 1, "output_usd_per_million": 5}
+    chosen = settings(ProviderName.GEMINI, Auth.PAID_KEY, **prices)
+    service = Service(httpx.ReadTimeout("slow"))
+    credential = find_credential(chosen, {"SAKET_GEMINI_PAID_KEY": "key"})
+    with pytest.raises(UncertainError):
+        GeminiProvider(chosen, credential, {}, service.http).run(Request("Watch", Line))
+    assert len(service.requests) == 1
+
+
+def test_a_tool_that_is_stopped_uses_up_the_cap(tmp_path: Path) -> None:
+    def slow(*_: Any) -> Finished:
+        return run_command(["sleep", "5"], "", {"PATH": os.environ["PATH"]}, tmp_path, 0.05)
+
+    chosen = settings(ProviderName.CLAUDE, Auth.PAID_KEY)
+    provider = ClaudeProvider(chosen, find_credential(chosen, EVERY_KEY), EVERY_KEY, slow)
+    metered = Metered(provider, Budget(Decimal(1)))
+    with pytest.raises(ProviderError, match="time limit"):
+        metered.run(Request("Summarize", Line))
+    with pytest.raises(ProviderError, match="cap"):
+        metered.run(Request("Summarize", Line))
+
+
+def test_a_tool_is_really_run_in_its_own_folder(tmp_path: Path) -> None:
+    path = {"PATH": os.environ["PATH"]}
+    done = run_command(["sh", "-c", "cat; pwd; echo $HOME; exit 3"], "hi\n", path, tmp_path, 5)
+    assert done.code == 3
+    assert done.output.split() == ["hi", str(tmp_path.resolve())]
+    with pytest.raises(ProviderError, match="isn't installed"):
+        run_command(["no-such-tool"], "", path, tmp_path, 5)
 
 
 def test_a_reached_cap_stops_the_next_request() -> None:

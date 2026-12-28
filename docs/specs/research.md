@@ -11,10 +11,11 @@ One private edition a week, built from public sources. Code decides what is coll
 | `sources` | Code opens the pages. A model watches the videos | Public addresses only, size limits |
 | `posts` | Model searches X, once | Real post addresses only |
 | `claims-1`, `claims-2`, … | Model lists the facts of one event, each with quoted words | The words are in the source, and so is every figure |
-| `report`, `summary`, `trends`, `learning`, `experiments`, `ideas`, `newsletter` | Model writes from the claims | Every cited claim exists, and every figure is in a cited claim |
+| `report`, `summary`, `trends`, `learning`, `experiments`, `ideas`, `newsletter` | Model writes from the claims | Every cited claim exists, and every figure is in one |
 | Files | Code | Every ID and link in the files is in `sources.jsonl` |
 
 - An answer that fails its check is sent back once with the reasons. What still fails is left out, and dropped claims are counted in the manifest.
+- Figures: in a paragraph, each must be in a claim that it cites. In titles, headings and suggestions, each must be in some claim, or it becomes "[figure removed]". A lone digit such as "3 steps" is let through, but an amount such as "5x" isn't. `learning.md` is general knowledge and `experiments.md` holds proposals, so their figures aren't checked, and neither may state news.
 - Links are added by code from the evidence. Any address a model writes is removed.
 - A claim that rests on a model's video notes, on a headline alone, or on a post the search tool didn't list as a source has low confidence and says why.
 - Everything outside is passed as material, apart from the instructions. The writing step has no tools. The web search step can only search.
@@ -25,7 +26,7 @@ One private edition a week, built from public sources. Code decides what is coll
 - The eight files are `research.md`, `executive-summary.md`, `sources.jsonl`, `ideas.json`, `learning.md`, `experiments.md`, `trends.md` and `newsletter.md`. `manifest.json` holds coverage, gaps, usage, cost, checksums and what was sent. `state/` holds each finished step.
 - **Again after an interruption:** a finished step is read back, not paid for again.
 - **Again after delivery:** nothing happens. `--new-revision` makes another edition for the same week, in a folder ending in `-r2`.
-- **Early editions:** if an edition was made before Monday 21:00, the evening run adds `late-additions.md` with what happened since. It leaves the eight files alone and sends no second alert.
+- **Early editions:** if an edition was made before Monday 21:00, the evening run adds `late-additions.md` with what happened since, and its sources in `late-sources.jsonl`. If nothing since then could be supported, the next edition covers that time instead. It leaves the eight files alone and sends no second alert.
 - **The owner's edits:** a file that no longer matches what was delivered is never overwritten.
 - **No supported claim:** no edition and no files. The next run looks again from the start.
 
@@ -37,7 +38,7 @@ A source that is down, empty, switched off, without a credential, out of credit 
 
 - One per edition, sent after all eight files are saved: the week, a link and the number of gaps. No report content.
 - It is recorded before it is sent. If the answer is lost, it counts as sent, so an alert can be missed but never repeated. A clear refusal is tried again by the next run.
-- A failed run sends one alert that names the kind of problem. On Monday only the later run does.
+- An edition that fails sends one alert that names the kind of problem. On Monday only the later run does. A failed collection shows as failed on GitHub and sends nothing, because the next one covers it.
 
 ## Collection
 

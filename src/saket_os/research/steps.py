@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
 
 from saket_os.asking import ask, instructions
+from saket_os.errors import OwnerError
 from saket_os.evidence import (
     Access,
     Claim,
@@ -20,7 +21,7 @@ from saket_os.evidence import (
     unsupported_numbers,
     without_links,
 )
-from saket_os.providers import Provider, ProviderError, Request, XSearch
+from saket_os.providers import Provider, Request, XSearch
 from saket_os.research.answers import ClaimList, FoundPages, FoundPosts, Selection, VideoNotes
 from saket_os.research.collect import Candidate, Gap, GapReason
 from saket_os.research.settings import ResearchSettings, SourceSettings
@@ -69,13 +70,14 @@ def search_web(
         # A page only has a day, so it counts if any part of that day is in the period.
         if published is None or not since - timedelta(days=1) < published <= until:
             continue
-        if not page.url.startswith("https://") or source_id(page.url) in seen:
+        address = canonical_url(page.url)
+        if not page.url.startswith("https://") or not address or source_id(address) in seen:
             continue
-        seen.add(source_id(page.url))
+        seen.add(source_id(address))
         found.append(
             Candidate(
-                id=source_id(page.url),
-                url=canonical_url(page.url),
+                id=source_id(address),
+                url=address,
                 title=page.title[:300],
                 publisher=page.publisher[:100],
                 author="",
@@ -185,7 +187,7 @@ class Reader:
                 self.video,
                 Request(instructions("watch_video"), VideoNotes, video_url=item.url),
             )
-        except ProviderError:
+        except OwnerError:
             self.gaps.append(Gap(source=item.publisher, reason=GapReason.PROVIDER_FAILED))
             return "", Access.FEED_SUMMARY
         notes = "\n".join(f"[{note.at}] {note.text}" for note in answer.data.notes)
@@ -258,12 +260,16 @@ def extract_claims(provider: Provider, event: str, sources: Sequence[Source]) ->
         lambda answer: [
             f"Claim {number}: {problem}"
             for number, claim in enumerate(answer.claims, start=1)
-            if (problem := _claim_problem(claim.source_id, claim.text, claim.quote, by_id))
+            if (
+                problem := _claim_problem(
+                    claim.source_id, claim.text, claim.quote, claim.caveat, by_id
+                )
+            )
         ],
     )
     kept: dict[str, Claim] = {}
     for claim in without_links(answer.data).claims:
-        if _claim_problem(claim.source_id, claim.text, claim.quote, by_id):
+        if _claim_problem(claim.source_id, claim.text, claim.quote, claim.caveat, by_id):
             continue
         source = by_id[claim.source_id]
         name = claim_id(claim.source_id, claim.text)
@@ -291,7 +297,7 @@ HOW_KNOWN = {
 
 
 def _claim_problem(
-    source_id: str, text: str, quote: str, sources: Mapping[str, Source]
+    source_id: str, text: str, quote: str, caveat: str, sources: Mapping[str, Source]
 ) -> str | None:
     if source_id not in sources:
         return "its source isn't in the material"
@@ -299,4 +305,6 @@ def _claim_problem(
         return "its quoted words aren't in that source. Copy them exactly"
     if unsupported_numbers(text, [quote]):
         return "it has a number that the quoted words don't"
+    if unsupported_numbers(caveat, [sources[source_id].text]):
+        return "its caveat has a number that the source doesn't"
     return None

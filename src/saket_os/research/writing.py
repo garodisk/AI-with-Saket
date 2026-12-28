@@ -13,9 +13,11 @@ from saket_os.evidence import (
     Record,
     Source,
     as_material,
+    loose_figures,
     passage_problems,
     supported,
     without_links,
+    without_loose_figures,
 )
 from saket_os.providers import Provider, Request
 from saket_os.research.answers import (
@@ -99,10 +101,21 @@ class Writer:
         name: str,
         output: type[Output],
         problems: Callable[[Output], list[str]],
+        news: bool = True,
         **values: object,
     ) -> Output:
+        """`news=False` is for general knowledge and proposals, whose figures aren't reports."""
+        claims = self.material.claims
+
+        def all_problems(answer: Output) -> list[str]:
+            loose = sorted(loose_figures(answer, claims)) if news else []
+            return problems(answer) + (
+                [f"No claim has these figures: {loose}. Remove them everywhere"] if loose else []
+            )
+
         request = Request(instructions(name, **values), output, self.material.shown())
-        return without_links(ask(self.provider, request, problems).data)
+        answer = without_links(ask(self.provider, request, all_problems).data)
+        return without_loose_figures(answer, claims) if news else answer
 
     def _wrong(self, passages: Sequence[Passage]) -> list[str]:
         return passage_problems(passages, self.material.claims)
@@ -182,7 +195,7 @@ class Writer:
             wrong = sorted({c.read_next_source_id for c in learning.concepts} - known)
             return [f"These source IDs don't exist: {wrong}"] if wrong else []
 
-        answer = self._ask("learning", Learning, problems)
+        answer = self._ask("learning", Learning, problems, news=False)
         return Learning(concepts=[c for c in answer.concepts if c.read_next_source_id in known])
 
     def experiments(self) -> Experiments:
@@ -190,6 +203,7 @@ class Writer:
             "experiments",
             Experiments,
             lambda e: self._unknown([name for x in e.experiments for name in x.claim_ids]),
+            news=False,
         )
         return Experiments(
             experiments=[x for x in answer.experiments if not self._unknown(x.claim_ids)]
@@ -355,6 +369,7 @@ class LedgerClaim(Record):
     quote: str
     confidence: str
     caveat: str
+    event: str
 
 
 class LedgerLine(Record):
@@ -393,6 +408,7 @@ def ledger_file(material: Material) -> str:
                     quote=claim.quote,
                     confidence=claim.confidence,
                     caveat=claim.caveat,
+                    event=claim.event,
                 )
                 for claim in claims
             ],
@@ -414,19 +430,21 @@ def edition_files(drafted: Drafted, material: Material, gaps: Sequence[Gap]) -> 
     }
 
 
-def file_problems(files: Mapping[str, str]) -> list[str]:
+def file_problems(
+    files: Mapping[str, str], wanted: Sequence[str] = FILES, sources_file: str = "sources.jsonl"
+) -> list[str]:
     """The last check before delivery: every ID and link in the files is in the ledger."""
-    ledger = [LedgerLine.model_validate_json(line) for line in files["sources.jsonl"].splitlines()]
+    ledger = [LedgerLine.model_validate_json(line) for line in files[sources_file].splitlines()]
     sources, addresses = {line.id for line in ledger}, {address(line.url) for line in ledger}
     claims = {claim.id for line in ledger for claim in line.claims}
-    problems = [f"{name} is missing" for name in FILES if not files.get(name, "").strip()]
+    problems = [f"{name} is missing" for name in wanted if not files.get(name, "").strip()]
     for name, text in files.items():
-        if name == "sources.jsonl":
+        if name == sources_file:
             continue
         if set(re.findall(r"\bs-[0-9a-f]{10}\b", text)) - sources:
-            problems.append(f"{name} cites a source that isn't in sources.jsonl")
+            problems.append(f"{name} cites a source that isn't in {sources_file}")
         if set(re.findall(r"\bc-[0-9a-f]{10}\b", text)) - claims:
-            problems.append(f"{name} cites a claim that isn't in sources.jsonl")
+            problems.append(f"{name} cites a claim that isn't in {sources_file}")
         if set(re.findall(r"\]\((https?://[^)\s]+)\)", text)) - addresses:
-            problems.append(f"{name} has a link that isn't in sources.jsonl")
+            problems.append(f"{name} has a link that isn't in {sources_file}")
     return problems

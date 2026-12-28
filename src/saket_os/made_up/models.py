@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from saket_os.drafts.writing import Piece, Pieces, Script
 from saket_os.evidence import Confidence, Passage
 from saket_os.providers.base import ProviderError, Request, Result, Usage
 from saket_os.research.answers import (
@@ -226,4 +227,43 @@ def _newsletter(material: Material, _request: Request[Any]) -> Newsletter:
         opening="This issue is made up, to test the system. [Your take: ...]",
         sections=sections,
         closing="One idea to learn: an index.",
+    )
+
+
+@answers(Piece)
+def _piece(material: Material, _request: Request[Any]) -> Piece:
+    claims = _claims(material)[:3]
+    opening = Passage(text="[Your take: what surprised you?]", claim_ids=[])
+    ending = Passage(text="What would you try first?", claim_ids=[])
+    passages = [opening, *(_passage(claim) for claim in claims), ending]
+    return Piece(title="A made-up piece", audience=Audience.GENERAL, passages=passages)
+
+
+@answers(Pieces)
+def _pieces(material: Material, request: Request[Any]) -> Pieces:
+    asked = re.search(r"Write (\d+) different", request.instructions)
+    claims = _claims(material)
+    return Pieces(
+        pieces=[
+            Piece(
+                title=f"Made-up post {number + 1}",
+                audience=list(Audience)[number % 3],
+                passages=[_passage(claims[number % len(claims)])],
+            )
+            for number in range(int(asked[1]) if asked else 1)
+        ]
+    )
+
+
+@answers(Script)
+def _script(material: Material, _request: Request[Any]) -> Script:
+    hooks = [f"Made-up first line {number}" for number in range(1, 8)]
+    return Script(
+        title="A made-up script",
+        hooks=hooks,
+        best_hooks=hooks[:2],
+        outcome="The viewer can sort one pile of bills",
+        passages=[_passage(claim) for claim in _claims(material)[:2]],
+        show_on_screen="A screen recording of the made-up tool",
+        question="Which bill would you try first?",
     )

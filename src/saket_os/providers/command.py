@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from saket_os.credentials import Credential, child_environment
-from saket_os.providers.base import ProviderError
+from saket_os.providers.base import ProviderError, TimedOutError
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ def run_command(
     except FileNotFoundError:
         raise ProviderError(f"The {name} command isn't installed") from None
     except subprocess.TimeoutExpired:
-        raise ProviderError(f"{name} took longer than its time limit") from None
+        raise TimedOutError(f"{name} took longer than its time limit") from None
     return Finished(done.returncode, done.stdout)
 
 

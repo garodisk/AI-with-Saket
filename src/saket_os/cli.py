@@ -1,11 +1,13 @@
 """The `saket` command."""
 
 import argparse
+import logging
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from saket_os import setup_check
+from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
 from saket_os.google import commands as google
 from saket_os.research import commands as research
@@ -30,11 +32,14 @@ def parser() -> argparse.ArgumentParser:
     setup_check.add_command(commands)
     google.add_commands(commands)
     research.add_commands(commands)
+    drafts.add_commands(commands)
     return root
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
     options = parser().parse_args(arguments)
+    # Libraries log what they read, and these logs can be public.
+    logging.disable(logging.CRITICAL)
     try:
         return options.run(options)
     except Exception as error:

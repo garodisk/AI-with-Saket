@@ -57,7 +57,10 @@ class PublicWeb:
 
     def get(self, url: str) -> Page:
         for _ in range(MAX_REDIRECTS + 1):
-            answer = self._get_once(httpx.URL(url))
+            try:
+                answer = self._get_once(httpx.URL(url))
+            except (httpx.InvalidURL, UnicodeError):
+                raise PageError("its address isn't valid") from None
             if isinstance(answer, Page):
                 return answer
             url = answer
@@ -80,7 +83,7 @@ class PublicWeb:
                 if not response.is_success:
                     raise PageError(f"it answered with HTTP {response.status_code}")
                 return Page(str(url), self._body(response))
-        except (httpx.HTTPError, httpx.InvalidURL):
+        except httpx.HTTPError:
             raise PageError("it didn't answer") from None
 
     def _body(self, response: httpx.Response) -> bytes:
@@ -95,13 +98,24 @@ class PublicWeb:
 def public_web() -> PublicWeb:
     # trust_env off: a proxy setting would bypass the address check.
     timeout = httpx.Timeout(20, connect=10)
-    return PublicWeb(httpx.Client(verify=trusted_certificates(), timeout=timeout, trust_env=False))
+    # No kept connections: two sites can share an address, and each needs its own certificate check.
+    limits = httpx.Limits(max_keepalive_connections=0)
+    client = httpx.Client(
+        verify=trusted_certificates(), timeout=timeout, limits=limits, trust_env=False
+    )
+    return PublicWeb(client)
 
 
 def canonical_url(url: str) -> str:
-    """One address for one page, so that the same story from two feeds is recognized."""
-    parts = urlsplit(url.strip())
-    host = (parts.hostname or "").removeprefix("www.")
+    """One address for one page, so that the same story from two feeds is recognized.
+
+    Empty if it isn't an address.
+    """
+    try:
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").removeprefix("www.")
+    except ValueError:
+        return ""  # not an address at all, such as https://[x
     query = [(k, v) for k, v in parse_qsl(parts.query) if not k.lower().startswith(TRACKING)]
     if host == "youtu.be":
         host, path, query = "youtube.com", "/watch", [("v", parts.path.strip("/"))]

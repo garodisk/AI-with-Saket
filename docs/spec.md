@@ -6,6 +6,7 @@ What the product does, and the rules it keeps. When the code and this file disag
 |---|---|
 | Rules for everything | This file |
 | Weekly research | [specs/research.md](specs/research.md) |
+| Newsletters and posts | [specs/drafts.md](specs/drafts.md) |
 
 ## Kinds of run
 
@@ -43,7 +44,7 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 | `grok` | `paid_key` |
 
 - A `paid_key` needs `max_usd_per_run`. When the cap is reached, nothing more is asked in that run. One request can go past it, so the real limit is the account's prepaid balance.
-- A paid request that times out isn't repeated, and counts as having used the whole cap.
+- A paid request that gets no answer isn't repeated, and counts as having used the whole cap.
 - `claude` and `codex` run as their own command-line tools in an empty folder with an empty home, one credential and no other setting. The coding agents' own sign-ins are out of reach.
 - The program can't tell whether a Gemini key's project has billing turned on.
 

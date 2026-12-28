@@ -1,0 +1,33 @@
+# What `saket drafts create` makes from an edition. The voice is in config/voice.md.
+
+# Make the drafts in the cloud, straight after the weekly edition.
+after_research = true
+
+[substack]
+words = [600, 900]
+
+[linkedin_newsletter]
+words = [500, 800]
+
+[linkedin_posts]
+count = 4
+words = [60, 220]
+
+[x_posts]
+count = 6
+max_characters = 280
+
+[video_script]
+words = [70, 130]       # spoken in about 30 to 45 seconds
+hooks = 7
+
+# Words that would claim an experience the owner didn't report. Case doesn't matter.
+# Each entry is a regular expression.
+[claims_of_experience]
+patterns = [
+  '\b(I|we)(.ve| have)? (just |recently |personally )?(tried|tested|used|built|ran|saw|met|asked|spoke|interviewed|visited|switched|measured)\b',
+  '\bwhen I (tried|tested|used|built|ran|saw|met|asked|spoke)\b',
+  '\bmy (client|customer|team|company|test|experiment)s?\b',
+  '\b(a friend|a client|someone) told me\b',
+  '\b(maine|humne) (\w+ )?(try|test|use|dekha|banaya|kiya)\b',
+]
