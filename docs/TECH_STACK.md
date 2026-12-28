@@ -1,14 +1,15 @@
 # Tech stack
 
-Agreed for Phase 1. No command has been run yet, so none is listed. Record each one here once it has been run.
+Versions are pinned in `pyproject.toml`, `uv.lock` and `ci.yml`.
 
-- Python 3.12 and uv, with a locked `uv.lock`
+- Python 3.12 and uv
+- Pydantic for settings, python-dotenv for `.env`
 - Ruff for formatting, linting and complexity
 - ty for types
 - pytest and pytest-cov
-- gitleaks for secrets
+- gitleaks for secrets, installed separately
 - lefthook for the pre-commit hook
-- Make, so that `make check` runs everything
+- Make, for `make quick` and `make check`
 - GitHub Actions for CI, on Linux
 
-Tools for later phases are chosen when each phase starts. Likely ones are the Claude Code CLI, Google Drive and Gmail APIs, the Gemini and Grok APIs, FFmpeg, Remotion (which would bring in Node) and Buffer.
+Tools for later phases are chosen when each phase starts. Likely ones are the Claude Code and Codex command-line tools, the Google Drive and Gmail APIs, the Gemini and Grok APIs, FFmpeg, Remotion (which would bring in Node) and Buffer.

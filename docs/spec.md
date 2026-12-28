@@ -35,7 +35,9 @@ When this file gets long, move each area to `specs/<area>.md` and keep an index 
 | `grok` | `paid_key` | `SAKET_GROK_API_KEY` |
 
 - `paid_key` needs `max_usd_per_run`. The other sign-ins refuse it, since they have no price.
-- Only the setting in the table is read. If it is missing, the run stops and names it. Nothing else is tried.
+- On a Mac, settings come from `.env`, and a real environment variable wins over it. On GitHub they come from the `production` environment. `.env.example` lists every setting, and a test keeps it complete.
+- `saket jobs` checks the credentials that the current settings need, or those of the jobs named after it. It shows whether each one is there, never its value, and doesn't sign in.
+- Only the setting in the table is used. If it is missing, the run stops and names it. Nothing else is tried.
 - A provider's command-line tool gets a clean environment: that one credential, the few system settings it needs, and a home folder of its own. It can't see the coding agent's sign-in, or any other credential.
 - The program can't tell whether a Gemini key's Google project has billing turned on. The owner makes the free key in a project without billing.
 

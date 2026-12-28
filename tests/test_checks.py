@@ -1,0 +1,140 @@
+"""Breaks a throwaway copy of the project in each way the checks must catch."""
+
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+VENV = Path(sys.executable).parent.parent
+SLOW_TESTS = ("tests/test_checks.py", "tests/test_hooks.py")
+
+pytestmark = pytest.mark.slow
+
+
+def git(project: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+    return subprocess.run(
+        ["git", *identity, *arguments],
+        cwd=project,
+        # The commit hook runs `uv run`, which must use the tools already installed.
+        env=os.environ | {"UV_PROJECT_ENVIRONMENT": str(VENV), "UV_OFFLINE": "1"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    for name in filter(None, listed.split("\0")):
+        if name not in SLOW_TESTS and (ROOT / name).exists():
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, tmp_path / name)
+    git(tmp_path, "init", "--quiet")
+    git(tmp_path, "add", "--all")
+    return tmp_path
+
+
+def check(project: Path, name: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "tools/check.py", "--only", name],
+        cwd=project,
+        # The copy's own source, not the installed one.
+        env=os.environ | {"PYTHONPATH": str(project / "src")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def made_up_secret() -> str:
+    """Built here, so that no secret-shaped text is ever in the repo."""
+    return f'api_key = "{hashlib.sha256(b"made up").hexdigest()[:40]}"\n'
+
+
+def complex_function() -> str:
+    branches = "".join(f"    if value == {n}:\n        return {n + 1}\n" for n in range(16))
+    return f"def tangled(value: int) -> int:\n{branches}    return 0\n"
+
+
+BROKEN = {
+    "format": ("src/saket_os/broken.py", "x = {  'a':1 }\n", "would be reformatted"),
+    "lint": ("src/saket_os/broken.py", complex_function(), "C901"),
+    "types": ("src/saket_os/broken.py", 'count: int = "three"\n', "invalid-assignment"),
+    "fast tests": ("tests/test_broken.py", "def test_no():\n    assert 1 == 2\n", "1 failed"),
+    "secrets in files": ("src/saket_os/broken.py", made_up_secret(), "leaks found: 1"),
+}
+
+
+@pytest.mark.parametrize("name", BROKEN)
+def test_a_broken_file_fails_its_check(project: Path, name: str) -> None:
+    path, body, message = BROKEN[name]
+    before = check(project, name)
+    assert before.returncode == 0, before.stdout + before.stderr
+    (project / path).write_text(body)
+    after = check(project, name)
+    assert after.returncode == 1
+    assert message in after.stdout + after.stderr
+
+
+def test_low_coverage_fails(project: Path) -> None:
+    for path in (project / "tests").glob("test_*.py"):
+        if path.name != "test_editions.py":
+            path.unlink()
+    run = check(project, "all tests and coverage")
+    assert run.returncode == 1
+    assert "Required test coverage of 80.0% not reached" in run.stdout + run.stderr
+
+
+@pytest.mark.parametrize("name", [".private/brief.md", ".env", "clip.mp4"])
+def test_a_private_file_added_by_force_fails(project: Path, name: str) -> None:
+    assert check(project, "private files").returncode == 0
+    (project / name).parent.mkdir(exist_ok=True)
+    (project / name).write_text("private")
+    git(project, "add", "--force", name)
+    run = check(project, "private files")
+    assert run.returncode == 1
+    assert name in run.stdout
+
+
+def test_a_secret_in_history_fails(project: Path) -> None:
+    git(project, "commit", "--quiet", "--message", "Clean")
+    assert check(project, "secrets in history").returncode == 0
+    (project / "leak.py").write_text(made_up_secret())
+    git(project, "add", "leak.py")
+    git(project, "commit", "--quiet", "--message", "Leak")
+    git(project, "rm", "--quiet", "leak.py")
+    git(project, "commit", "--quiet", "--message", "Remove it again")
+    assert check(project, "secrets in history").returncode == 1
+
+
+def test_the_commit_hook_refuses_a_secret_and_a_private_file(project: Path) -> None:
+    git(project, "commit", "--quiet", "--message", "Clean")
+    subprocess.run([str(VENV / "bin/lefthook"), "install"], cwd=project, check=True)
+
+    (project / "fine.py").write_text("ANSWER = 42\n")
+    git(project, "add", "fine.py")
+    fine = git(project, "commit", "--message", "Fine")
+    assert fine.returncode == 0, fine.stdout + fine.stderr
+
+    (project / "leak.py").write_text(made_up_secret())
+    git(project, "add", "leak.py")
+    assert git(project, "commit", "--message", "Leak").returncode != 0
+    git(project, "rm", "--quiet", "--force", "leak.py")
+
+    (project / "clip.mp4").write_text("private")
+    git(project, "add", "--force", "clip.mp4")
+    assert git(project, "commit", "--message", "Clip").returncode != 0
+    assert git(project, "log", "--format=%s").stdout.split("\n")[0] == "Fine"
