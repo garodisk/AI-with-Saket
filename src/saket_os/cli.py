@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from saket_os import setup_check
+from saket_os.analytics import commands as analytics
 from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
 from saket_os.google import commands as google
@@ -39,6 +40,7 @@ def parser() -> argparse.ArgumentParser:
     inbox.add_commands(commands)
     video.add_commands(commands)
     publishing.add_commands(commands)
+    analytics.add_commands(commands)
     return root
 
 

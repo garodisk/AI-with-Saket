@@ -66,7 +66,9 @@ NEEDS = {
     Workflow.PUBLISHING: Needs(
         {Job.WRITE: Need.OPTIONAL}, GOOGLE | {Setting.BUFFER_API_KEY: Need.ALWAYS}
     ),
-    Workflow.ANALYTICS: Needs({}, GOOGLE | {Setting.BUFFER_API_KEY: Need.OPTIONAL}),
+    Workflow.ANALYTICS: Needs(
+        {Job.WRITE: Need.OPTIONAL}, GOOGLE | {Setting.BUFFER_API_KEY: Need.ALWAYS}
+    ),
 }
 
 

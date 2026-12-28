@@ -10,6 +10,7 @@ What the product does, and the rules it keeps. When the code and this file disag
 | Inbox | [specs/inbox.md](specs/inbox.md) |
 | Video | [specs/video.md](specs/video.md) |
 | Publishing | [specs/publishing.md](specs/publishing.md) |
+| Analytics | [specs/analytics.md](specs/analytics.md) |
 
 ## Kinds of run
 

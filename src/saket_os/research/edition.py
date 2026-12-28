@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from saket_os.alerts import AlertRecord, send_once
 from saket_os.decisions import accepted_decisions
-from saket_os.editions import Edition, edition_for
+from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
 from saket_os.evidence import Record
 from saket_os.providers import Provider, Usage
@@ -139,6 +139,19 @@ def latest_delivered(workspace: Workspace, before: str = "9999") -> Manifest | N
             if manifest and manifest.stage is Stage.DELIVERED:
                 return manifest
     return None
+
+
+def missing_edition(workspace: Workspace) -> Edition | None:
+    """This week's edition, if the last one came and this one is late. GitHub can drop a run."""
+    now = workspace.now()
+    week = edition_for(now)
+    late_from = datetime.combine(week.monday + timedelta(days=1), time(12), NEW_YORK)
+    if now < late_from:
+        return None
+    before = (week.monday - timedelta(days=7)).isoformat()
+    newest = latest_delivered(workspace)
+    # Only the week before: if the schedule is switched off, this must not go on for ever.
+    return week if newest and newest.edition[:10] == before else None
 
 
 @dataclass

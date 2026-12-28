@@ -1,10 +1,12 @@
 """What the cloud workflows may do. Read as text, because the rules are about the text."""
 
 import re
+from datetime import time
 from pathlib import Path
 
 import pytest
 
+from saket_os.analytics.settings import load_analytics_settings
 from saket_os.credentials import SOURCES, Setting
 from saket_os.research.settings import load_research_settings
 from saket_os.settings import SUPPORTED_JOBS, Auth, Job, ProviderName
@@ -48,6 +50,13 @@ def test_the_monday_schedule_matches_the_settings() -> None:
     assert f"github.event.schedule != '{monday}' && '--last-try'" in text
     named = set(re.findall(r"github\.event\.schedule [!=]= '([^']+)'", text))
     assert named <= set(re.findall(r'cron: "([^"]+)"', text))
+
+
+def test_the_daily_analytics_run_comes_after_the_report_time() -> None:
+    text = Path(".github/workflows/analytics.yml").read_text()
+    found = re.search(r'cron: "(\d+) (\d+) \* \* \*"', text)
+    assert found
+    assert time(int(found[2]), int(found[1])) > load_analytics_settings().report_time
 
 
 def test_the_checks_use_no_secrets() -> None:

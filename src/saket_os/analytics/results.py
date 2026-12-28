@@ -1,0 +1,155 @@
+"""The numbers of each post at the same ages. Every file here has one writer: see the spec."""
+
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+
+from pydantic import Field
+
+from saket_os.analytics.settings import Age, AnalyticsSettings, Where
+from saket_os.errors import OwnerError
+from saket_os.evidence import Record
+from saket_os.publishing.posts import About, Post, State, load_queue
+from saket_os.publishing.settings import Send, Service
+from saket_os.store import Store, load, save
+from saket_os.workspace import Workspace
+
+FROM_BUFFER = "analytics/results.json"  # written by the daily run
+BY_HAND = "analytics/by_hand.json"  # written on the owner's Mac
+TITLE = 80
+
+
+class Snapshot(Record):
+    at: datetime  # when these numbers were true
+    read: datetime  # when we read them
+    numbers: dict[str, float]
+
+
+class Track(Record):
+    """One published post."""
+
+    id: str
+    where: Where
+    title: str
+    url: str
+    published: datetime
+    about: About | None = None  # None for a post made outside this program
+    seen: dict[Age, Snapshot] = Field(default_factory=dict)
+
+    def hours(self, moment: datetime) -> float:
+        return (moment - self.published) / timedelta(hours=1)
+
+    def note(self, snapshot: Snapshot, settings: AnalyticsSettings) -> Age | None:
+        """Keeps the numbers if they are the closest yet to an age that counts."""
+        hours = self.hours(snapshot.at)
+        for age, window in settings.ages.items():
+            if window.from_hours <= hours <= window.to_hours:
+                known = self.seen.get(age)
+                target = window.target_hours
+                if not known or abs(hours - target) <= abs(self.hours(known.at) - target):
+                    self.seen[age] = snapshot
+                return age
+        return None
+
+
+class Results(Record):
+    collected: datetime | None = None
+    tracks: list[Track] = Field(default_factory=list)
+
+
+def place_of(service: str, about: About | None) -> Where | None:
+    if service == Service.X:
+        return Where.X
+    if service == Service.LINKEDIN and about and about.format == "newsletter":
+        return Where.LINKEDIN_NEWSLETTER
+    return Where(service) if service in list(Where) else None
+
+
+def load_results(store: Store, path: str) -> Results:
+    return load(store, path, Results) or Results()
+
+
+def _first_line(text: str) -> str:
+    line = text.strip().split("\n")[0]
+    return line if len(line) <= TITLE else line[: TITLE - 1] + "…"
+
+
+def collect(workspace: Workspace, settings: AnalyticsSettings) -> Results:
+    """Reads what Buffer knows about recent posts."""
+    now, publisher = workspace.now(), workspace.publisher()
+    results = load_results(workspace.store, FROM_BUFFER)
+    known = {track.id: track for track in results.tracks}
+    ours = {p.buffer_id: p for p in load_queue(workspace.store).posts if p.buffer_id}
+    services = {channel.id: channel.service for channel in publisher.channels()}
+    for found in publisher.results(now - timedelta(days=settings.follow_days)):
+        about = ours[found.id].about if found.id in ours else None
+        where = place_of(services.get(found.channel, ""), about)
+        if where is None:
+            continue
+        track = known.get(found.id)
+        if track is None:
+            track = Track(
+                id=found.id,
+                where=where,
+                title=_first_line(found.text),
+                url=found.url,
+                published=found.published,
+            )
+            known[found.id] = track
+            results.tracks.append(track)
+        track.about, track.url = about or track.about, found.url or track.url
+        if found.numbers:
+            seen = Snapshot(at=found.updated or now, read=now, numbers=dict(found.numbers))
+            track.note(seen, settings)
+    results.collected = now
+    save(workspace.store, FROM_BUFFER, results)
+    return results
+
+
+def _track_of(post: Post) -> Track | None:
+    where = place_of(post.public.service, post.about)
+    if post.public.send is not Send.BY_HAND or post.state is not State.PUBLISHED:
+        return None
+    if where is None or post.published is None:
+        return None
+    return Track(
+        id=post.id,
+        where=where,
+        title=_first_line(post.public.title or post.public.text),
+        url=post.url,
+        published=post.published,
+        about=post.about,
+    )
+
+
+def add_by_hand(
+    workspace: Workspace, settings: AnalyticsSettings, name: str, numbers: Mapping[str, float]
+) -> tuple[Track, Age]:
+    """Numbers the owner reads on a site now."""
+    new = _track_of(load_queue(workspace.store).find(name))
+    if new is None:
+        raise OwnerError("Only for posts made by hand, after `saket publish done`")
+    if settings.main_number[new.where] not in numbers:
+        raise OwnerError(f"Posts there are compared by {settings.main_number[new.where]}. Add it")
+    results = load_results(workspace.store, BY_HAND)
+    track = next((track for track in results.tracks if track.id == name), new)
+    track.published, track.about = new.published, new.about
+    now = workspace.now()
+    age = track.note(Snapshot(at=now, read=now, numbers=dict(numbers)), settings)
+    if age is None:
+        raise OwnerError(
+            f"The post is {track.hours(now):.0f} hours old. Numbers count at about "
+            "24 hours and about seven days"
+        )
+    if track is new:
+        results.tracks.append(track)
+    save(workspace.store, BY_HAND, results)
+    return track, age
+
+
+def every_track(store: Store) -> list[Track]:
+    """Buffer's posts and those made by hand, also when their numbers are still missing."""
+    entered = load_results(store, BY_HAND).tracks
+    known = {track.id for track in entered}
+    waiting = [_track_of(post) for post in load_queue(store).posts if post.id not in known]
+    tracks = [*load_results(store, FROM_BUFFER).tracks, *entered, *filter(None, waiting)]
+    return sorted(tracks, key=lambda track: track.published)

@@ -42,6 +42,8 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
 | `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` |
 | `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `send.py`, `buffer.py`, `by_hand.py` |
+| `src/saket_os/analytics/` | `results.py` (numbers at the same ages), `report.py`, `experiments.py` |
+| `src/saket_os/decisions.py` | What the owner accepted, which the next edition's ideas follow |
 | `src/saket_os/made_up/` | Made-up pages and answers for offline runs |
 | `config/` | Settings, prompts and the brand voice. The files you change most |
 | `tests/world.py` | A made-up world for whole-workflow tests: a clock, a store that can break, a mailbox |
@@ -155,6 +157,26 @@ An approval is a fingerprint of everything public plus where it came from. Nothi
 > **Learn: a person in the loop.** "Ask before publishing" is easy to build badly: approve a draft, let something change it, and publish the change. So an approval must name exactly what was seen, and be checked at the last moment, by code, right before the action.
 
 > **Learn: when repeating can't be made safe.** HeyGen remembers a key, so asking twice is harmless. Buffer doesn't. There the program writes "sending" first, and after a lost answer it *looks* instead of asking again. If it can't tell, it says so and leaves the decision to a person. An honest "I don't know" is a state of its own, not an error.
+
+## From results back to ideas
+
+```mermaid
+flowchart LR
+  buffer[Buffer] -- every day --> results[Results at\n24 hours and 7 days]
+  hand[Numbers by hand] --> results
+  results -- Sunday --> report[Report\narithmetic]
+  report -- every two weeks --> proposal[Proposal\nmodel]
+  proposal --> owner{Owner accepts?}
+  owner -- yes --> decision[Decision] --> ideas[Next edition's ideas]
+```
+
+The report is arithmetic, and only the proposal comes from a model. It sees the finished report, so code can check that each of its figures is there.
+
+Two computers write here: the cloud every day, and the Mac when you enter numbers or accept an experiment. Drive can't lock a file, so each file has exactly one writer, and the report reads them all.
+
+> **Learn: compare like with like.** A video that is a week old always beats one from yesterday. So every post is measured at the same two ages, in the same place, by the same number. The middle value is used, because one lucky post can pull an average anywhere. And each group shows its size: with three posts, a "winner" is mostly luck.
+
+> **Learn: a feedback loop needs a brake.** A system that changes itself after every result chases noise. Here a loop turns only when a person accepts one change, and a third of the ideas always ignore it, so that something new can still win.
 
 ## Failing safely
 

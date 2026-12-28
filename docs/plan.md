@@ -257,7 +257,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Delivers:** results at about 24 hours and seven days, a private weekly report, and one proposed experiment every two weeks. The report compares audiences (general public, professionals, engineers) and formats, languages and presenters, and shows progress against the weekly rhythm.
 - **Done when:** the report compares posts of the same age on the same platform, shows sample sizes and missing data, and changes nothing about future content until the owner accepts it.
 - **Risks:** small samples read as facts. Buffer won't cover posts made by hand on LinkedIn or Substack, so those numbers are entered by hand or left out.
-- **Decide at the start:** which numbers matter, and the first experiment.
+- **Decided for now:** views on Instagram and YouTube, impressions on X and LinkedIn, and opens on Substack, in `config/analytics.toml`. The first experiment is proposed once there are results.
 
 ## What the owner sets up
 

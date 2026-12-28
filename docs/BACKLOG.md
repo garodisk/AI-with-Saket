@@ -25,7 +25,7 @@ Nothing yet.
 |---|---|---|
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
-| 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run |
+| 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run, and publish from one Mac only |
 | 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
 | 11 | 2026-12-28 | The speech model often leaves out "um" without a trace, so some fillers stay in the video. Ask for a cut by the words around it |
 | 12 | 2026-12-28 | Video projects stay in `data/` on one Mac. Copy that folder to move them |
@@ -36,6 +36,8 @@ Nothing yet.
 | 17 | 2026-12-28 | Buffer's guide and reference disagree: whether a new post must say `needsApproval` and `assets`, and whether posts are sorted by one rule or a list. We send the first two and don't sort. The first test draft settles it |
 | 18 | 2026-12-28 | A video over 100 MB can't be sent, because it goes to Buffer in one piece. That is about ten minutes at our quality |
 | 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
+| 20 | 2026-12-28 | A post made directly in Buffer has no audience, format or language, so it is counted but not compared. Make posts with `saket publish` to have labels |
+| 21 | 2026-12-28 | A piece published on Sunday evening isn't in that Sunday's count of pieces |
 | 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |

@@ -260,6 +260,8 @@ Nothing is sent until you approve that exact version. Runs on your Mac. Set up [
 
 These examples leave out `--mode production`, so they are safe to try. Add it to each one for the real thing.
 
+One publish command runs at a time. While a video is being sent, the others say so and change nothing. Only `pause` works at any moment.
+
 ### Send a post or a video
 
 1. Prepare it:
@@ -269,7 +271,7 @@ These examples leave out `--mode production`, so they are safe to try. Add it to
    ```
    ```
    Post:       x-2026-12-28-x-2
-   Channel:    x (twitter, the only one)
+   Channel:    x (twitter, Your account)
    How:        draft, public
    Time:       Wednesday 30 December 2026, 18:00 New York
    …
@@ -287,7 +289,7 @@ These examples leave out `--mode production`, so they are safe to try. Add it to
 
 4. Send everything that is approved: `uv run saket publish send`.
 5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel.
-6. Later, `uv run saket publish check` finds out whether it was published, and its address.
+6. Later, `uv run saket publish check` finds out whether it was published, and prints its address.
 
 ### Post by hand
 
@@ -303,7 +305,11 @@ A newsletter is copied as a small web page. Open it, select all and paste, and i
 
 ### Stop everything
 
-`uv run saket publish pause` stops all sending until `resume`. What Buffer already has must be stopped in Buffer.
+```
+uv run saket publish pause --mode production
+```
+
+It stops all sending until `resume`, also of a video that is being uploaded right now. What Buffer already has must be stopped in Buffer.
 
 ### If something is odd
 
@@ -311,10 +317,52 @@ A newsletter is copied as a small web page. Open it, select all and paste, and i
 |---|---|
 | `It still has a place to fill in` | Edit the draft's file, or revise it, until no `[Your take: …]` is left. Then prepare it again |
 | `Something changed since it was approved` | `publish show`, then approve again |
-| `state=uncertain` | Buffer's answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer yourself. Only if it isn't there: `publish retry <post>`, then approve and send |
-| `state=refused` | `publish show` has Buffer's reason |
+| `state=uncertain` | Buffer's answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer yourself. If it is there, publish it there and run `publish done <post> --url …`. Only if it isn't: `publish retry <post>`, then approve and send |
+| `state=refused` | `publish show` has Buffer's reason. If Buffer kept the post as failed, delete it there before you approve it again here |
+| `It would go to another account now` | A different account is connected in Buffer. `publish show`, then approve again if it is the right one |
 | `already went to that channel` | On purpose? Add `--again` |
 | `must be connected again` | Sign in to that channel again in Buffer |
+
+## 6. Results and experiments
+
+Every day the cloud reads the numbers of your recent posts. On Sunday evening it writes a report and sends you one email. Until the [schedule is on](SETUP.md#turn-on-the-cloud), start it yourself:
+
+```
+uv run saket analytics run --mode production
+```
+```
+analytics posts=14 measured=11
+analytics week=2026-12-21 measured=11 proposal_failed=False
+analytics failed=0
+```
+
+The report is in Drive, in `analytics/2026-12-21/report.md`. To see the current week at any time: `uv run saket analytics report --mode production`.
+
+### Enter numbers for LinkedIn and Substack
+
+First tell the program where you posted it: [Post by hand](#post-by-hand). Then, about a day later and again about a week later:
+
+```
+uv run saket analytics add linkedin-2026-12-28-linkedin-2 impressions=900 reactions=12 --mode production
+```
+
+The report's "Missing" part has the exact command for each post that is due.
+
+### Decide on an experiment
+
+Every two weeks the report proposes one thing to try, with its reason.
+
+- `uv run saket analytics accept e-2026-12-27 --mode production`: the next editions' ideas follow it.
+- `uv run saket analytics stop e-2026-12-27 --mode production`: decline it, or end it later.
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `Too few to compare` | Fewer posts than `fewest_posts` in `config/analytics.toml`. Treat any difference as luck |
+| `Numbers count at about 24 hours and about seven days` | The post is between the two ages. Enter the numbers when it is a week old |
+| `the daily reading isn't working` | Run it by hand and read the error. Often the Buffer key was changed |
+| An email that an edition hasn't arrived | GitHub dropped the Monday run. Open **Actions**, **Research**, **Run workflow** |
 
 ## Give feedback in plain words
 

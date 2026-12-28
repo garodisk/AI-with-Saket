@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from saket_os.analytics.answers import Proposal
 from saket_os.drafts.writing import Piece, Pieces, Script
 from saket_os.evidence import Confidence, Passage
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
@@ -296,6 +297,18 @@ def _note(material: Material, _request: Request[Any]) -> NoteParts:
             kind = StatementKind.EXPERIENCE
         statements.append(Statement(quote=sentence, text=sentence, kind=kind))
     return NoteParts(title="A made-up note", statements=statements)
+
+
+@answers(Proposal)
+def _proposal(_material: Material, _request: Request[Any]) -> Proposal:
+    return Proposal(
+        where="youtube",
+        change="Open each Short with the answer instead of a question.",
+        keep_the_same="Audience, language and length.",
+        measure="The middle number of views at seven days.",
+        posts=4,
+        reason="This is a guess: too few posts have results.",
+    )
 
 
 @answers(PostText)

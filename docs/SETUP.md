@@ -96,6 +96,7 @@ Do this once, after a dry run on your computer looks right.
 4. Open **Actions**, **Research**, **Run workflow**, on `main`. Wait for the edition and its email.
 5. When you are happy, open **Settings**, **Secrets and variables**, **Actions**, **Variables**, and add `RESEARCH_SCHEDULE` with the value `on`. Any other value, or deleting it, switches the schedule off.
 6. For the inbox, also add the secrets that `uv run saket setup inbox` lists, start **Inbox** by hand once, then add `INBOX_SCHEDULE` in the same way.
+7. For results, once you publish with Buffer: add the secrets that `uv run saket setup analytics` lists, start **Analytics** by hand once, then add `ANALYTICS_SCHEDULE`.
 
 A useful extra: under **Settings**, **Rules**, add a rule for `main` that requires the `check` job to pass.
 
