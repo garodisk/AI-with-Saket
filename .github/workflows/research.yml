@@ -1,0 +1,75 @@
+name: Research
+
+# Anyone can read these logs. The program prints only counts, states and fixed names.
+#
+# The schedules do nothing until the repository variable RESEARCH_SCHEDULE is "on".
+# docs/SETUP.md has the steps. A start by hand always works.
+on:
+  schedule:
+    # The same time as monday_start in config/research.toml. A test checks that they match.
+    - cron: "0 21 * * 1"
+      timezone: America/New_York
+    # Finishes the edition if the first run was dropped or failed. Otherwise it does nothing.
+    - cron: "17 23 * * 1"
+      timezone: America/New_York
+    # New headlines every morning, before short feeds drop them. No model is used.
+    - cron: "7 7 * * *"
+      timezone: America/New_York
+  workflow_dispatch:
+    inputs:
+      new_revision:
+        description: Make this week's edition again, next to the first one
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One at a time. Drive has no locks of its own.
+concurrency:
+  group: research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.RESEARCH_SCHEDULE == 'on')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Collect headlines
+        if: github.event.schedule == '7 7 * * *'
+        env:
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+        run: uv run --no-sync saket research collect --mode production
+
+      - name: Make the edition
+        if: github.event.schedule != '7 7 * * *'
+        env:
+          SAKET_CLAUDE_SUBSCRIPTION_TOKEN: ${{ secrets.SAKET_CLAUDE_SUBSCRIPTION_TOKEN }}
+          SAKET_CLAUDE_API_KEY: ${{ secrets.SAKET_CLAUDE_API_KEY }}
+          SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
+          SAKET_GEMINI_FREE_KEY: ${{ secrets.SAKET_GEMINI_FREE_KEY }}
+          SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_GROK_API_KEY: ${{ secrets.SAKET_GROK_API_KEY }}
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+          SCHEDULED: ${{ github.event_name == 'schedule' && '--scheduled' || '' }}
+          # Only the later Monday run, or a start by hand, sends an alert about a failure.
+          LAST_TRY: ${{ github.event.schedule != '0 21 * * 1' && '--last-try' || '' }}
+          REVISION: ${{ inputs.new_revision && '--new-revision' || '' }}
+        # shellcheck disable=SC2086 - an empty option must disappear
+        run: uv run --no-sync saket research run --mode production $SCHEDULED $LAST_TRY $REVISION

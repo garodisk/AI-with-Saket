@@ -1,0 +1,93 @@
+# User guide
+
+How to use each workflow, with the actual commands. Set up first with [SETUP.md](SETUP.md). [STATUS.md](STATUS.md) says which parts have been proved with real services.
+
+## Three kinds of run
+
+Every command takes `--mode`:
+
+| Mode | What happens |
+|---|---|
+| `--mode offline` (the default) | Made-up data. Free, no credentials. Use it to see what a command does |
+| `--mode dry-run` | Real sources and models. Results stay on this computer in `data/dry-run/` |
+| `--mode production` | The real thing. Results go to Google Drive, with one email |
+
+Forgetting `--mode` is always safe.
+
+## 1. Research
+
+### Make an edition
+
+```
+uv run saket research run --mode dry-run
+```
+
+You see one line of counts, such as:
+
+```
+edition outcome=delivered headlines=209 events=9 claims=48 claims_dropped=5 gaps=2 files=8 …
+```
+
+Open `data/dry-run/editions/<Monday's date>/`:
+
+| File | Use it for |
+|---|---|
+| `executive-summary.md` | Start here. Five minutes, with what is missing at the end |
+| `research.md` | The depth behind it, with doubts listed at the end |
+| `ideas.json` | 20 to 30 ideas, and a shortlist of five |
+| `newsletter.md` | The base for the newsletter |
+| `learning.md`, `experiments.md`, `trends.md` | What to study, try and watch |
+| `sources.jsonl` | The proof: every source, its claims and the exact words |
+| `manifest.json` | Counts, gaps, usage and cost |
+
+In the cloud, open **Actions**, **Research**, **Run workflow**. It works from the GitHub app on a phone too. The email links to the Drive folder.
+
+### Check a claim
+
+Each fact ends with a link and an ID such as `s-1a2b3c4d5e`. Find that ID in `sources.jsonl` to see the words the claim rests on. "Interpretation" marks a paragraph with no source.
+
+### Run it again
+
+| You want | Do this |
+|---|---|
+| To finish a run that stopped | The same command. Finished steps are read back, not paid for again |
+| To see if this week is done | The same command. It says `outcome=already_delivered` |
+| A second version of this week | Add `--new-revision` |
+
+You can edit any delivered file. A later run never overwrites your version.
+
+### Change what it reads
+
+Edit `config/sources.toml`. For a YouTube channel, open its page, view the page source and search for `channel_id`:
+
+```toml
+[[feeds]]
+name = "A channel you like"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC…"
+kind = "video"
+```
+
+Try it with `uv run saket research collect --mode dry-run`, which needs no credentials. Amounts are in `config/research.toml`, prompts in `config/prompts/`, and the voice in `config/voice.md`.
+
+### If something is odd
+
+| You see | It means |
+|---|---|
+| `outcome=no_evidence` | Nothing could be supported, so there is no edition. Check the gaps in `manifest.json` |
+| `kept_edits=1` | A file you changed was left as it is |
+| Many `claims_dropped` | The model quoted loosely. A few are normal. If most are dropped, try another model |
+| A gap for a feed that "no longer listed the start of the period" | It publishes a lot. Daily collection covers it |
+
+## Give feedback in plain words
+
+Open the project in Claude Code or Codex and say what you want. Both read `AGENTS.md`, which tells them how to handle it.
+
+| You say | What happens |
+|---|---|
+| "Add the Mistral blog to research" | It changes `config/sources.toml`, tests the feed, and shows you the change |
+| "The newsletter is too formal" | It asks whether that is for this issue or from now on. From now on means a change to `config/voice.md` |
+| "Spend at most 50 cents a run on X" | It changes `config/providers.toml` |
+| "The summary missed the biggest story" | A line in `BACKLOG.md` with what you saw, then a fix with a test |
+| "I'd like alerts on WhatsApp" | A request in `BACKLOG.md`, and a plan before any building |
+
+A change to settings is a normal change to the project: it is checked, committed to `dev` and reaches the cloud when you merge it to `main`. Spending, publishing and new permissions always wait for your yes.

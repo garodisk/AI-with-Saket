@@ -1,0 +1,39 @@
+# Backlog
+
+Bugs, requests, experiments and known limits that come out of real use. The phases are in `plan.md`, and what is proved is in `STATUS.md`.
+
+**To add something,** tell Claude Code or Codex in plain words, or add a line yourself. Give it the next number, a type, a date and what you saw or want. Say how you'll know it is done. Keep private details out: this file is public.
+
+**To work on something,** move it to "Now", follow the six stages in `AGENTS.md`, and move it to "Done" with the commit.
+
+Types: `bug`, `request`, `experiment`, `limit`.
+
+## Now
+
+Nothing yet.
+
+## Next
+
+| # | Type | Added | What | Done when |
+|---|---|---|---|---|
+| 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
+| 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
+
+## Known limits
+
+| # | Added | Limit |
+|---|---|---|
+| 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
+| 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
+| 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run |
+| 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
+| 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
+
+## Ideas
+
+- An independent spot check of ten claims a month, kept as a score.
+- Apify, only if a permitted source turns out to be unreachable without it.
+
+## Done
+
+Nothing yet.

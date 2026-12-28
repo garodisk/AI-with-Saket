@@ -2,7 +2,7 @@
 
 How the product in `product.md` gets built, end to end. Phases 1 to 3 are detailed because they come next. Phases 4 to 8 say what each must deliver and are detailed when they start. `STATUS.md` records what has actually been done.
 
-**Next goal:** the Monday 9 PM New York research run, live in the cloud, before any work on drafts, video or publishing.
+**Order of delivery, changed by the owner on 28 December 2026:** build all eight phases on `dev`, tested offline with made-up data. Then add credentials, check each service live one at a time, merge what works and switch on the cloud runs, starting with research. Until then, a criterion that needs a live service stays open, and `STATUS.md` says so.
 
 | Phase | What works at the end | Depends on | Goes live |
 |---|---|---|---|
@@ -20,7 +20,7 @@ Phase 6 needs only Phase 1, so it can move earlier if video becomes more urgent.
 ## How we work
 
 - **Branches:** `main` is what runs in the cloud, and `dev` is where work happens. Add another branch only for an experiment, a risky change or a large feature that would block `dev`.
-- **Each phase:** agree its open questions, update the spec, build, run the checks, review, merge. Phases 1 to 3 are planned here, so they need only the owner's go-ahead. Phases 4 to 8 get a short interview first.
+- **Each phase:** design it in the spec, build, test, review and commit. Questions that were to be asked at the start of Phases 4 to 8 are answered with a sensible default, which the phase notes below name. Each default is a setting or easy to change.
 - **Commits:** one per working milestone, on `dev`, with the checks passing.
 - **Merges:** the owner merges `dev` into `main` through a pull request, after CI and a read-only review. A phase can merge in parts.
 - **The owner decides:** merges, spending, publishing, new accounts and permissions. Everything else moves without waiting.
@@ -56,7 +56,7 @@ Each job names a provider in one tracked file, `config/providers.toml`:
 provider = "claude"
 auth = "subscription"   # or "paid_key"
 
-[jobs.watch]        # public YouTube videos
+[jobs.watch_video]  # public YouTube videos
 provider = "gemini"
 auth = "free_key"
 

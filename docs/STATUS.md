@@ -1,27 +1,59 @@
 # Status
 
-**Phase:** 1, harness. Built and reviewed. Waiting for the owner to merge `dev` into `main`.
+**Now:** building all eight phases on `dev`, tested offline. Nothing is on `main` yet. Next come the credentials, a live check of each service, and one pull request for Phases 1 to 3.
 
-Nothing researches, delivers or publishes yet. No provider, Google sign-in or schedule has been tried.
+## What the words mean
 
-## Phase 1 proof
+| Word | Meaning |
+|---|---|
+| **Planned** | Not built |
+| **Offline-tested** | Built, and passes tests with made-up data and stand-ins for services. It may still fail with the real service |
+| **Live-verified** | Worked with the real service, on the date given |
+| **In use** | Live-verified, merged to `main` and switched on |
+
+## Workflows
+
+| Workflow | State | What is missing for the next step |
+|---|---|---|
+| 1. Research edition | Offline-tested | A Claude credential, for a dry run the owner reads |
+| 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
+| 2. Newsletters and posts | Planned | |
+| 3. Inbox | Planned | |
+| 4. Video | Planned | |
+| 5. Publishing | Planned | |
+| 6. Feedback | Planned | |
+
+## Services
+
+| Service | State | Evidence, or what is missing |
+|---|---|---|
+| Reading public feeds and pages | **Live-verified** 2026-12-28 | All 35 feeds, and 16 of 16 sampled articles, from a Mac |
+| Claude Code command, `subscription` and `paid_key` | Offline-tested | The real tool accepted our options and reported a made-up credential as we expect. No answer from a model yet |
+| Codex command, `subscription` and `paid_key` | Offline-tested | The same |
+| Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
+| Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
+| Grok, X search | Offline-tested | Needs a key. Not documented: what it answers when the credit runs out |
+| Google sign-in, Drive and Gmail | Offline-tested | Needs a sign-in, and a second run more than a week later |
+| GitHub Actions: checks | **In use** | [CI runs](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |
+| GitHub Actions: research | Offline-tested | Can only be tried from `main` |
+
+## Proof by criterion
+
+Numbers are from `plan.md`.
 
 | # | Result |
 |---|---|
-| 1.1 | `make check` passes on a Mac and in [GitHub Actions](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |
-| 1.2, 1.3 | `tests/test_checks.py` breaks a throwaway copy in each way and sees it refused, including a secret deleted later |
-| 1.4, 1.5 | `tests/test_hooks.py`. The `.env` hook also blocked a real command during the build |
-| 1.6 | `tests/test_editions.py` |
-| 1.7, 1.8, 1.10 | `tests/test_providers.py`, `tests/test_credentials.py` and `tests/test_settings.py`, with stand-ins for real providers |
-| 1.9 | The reviewer ran with only Read, Grep and Glob, and reported five Important findings. A second review of the fixes found one more. All are fixed |
-| 1.11 | `make quick` takes about two seconds |
+| 1.1 to 1.11 | Done. `make check` on a Mac and in CI, `test_checks.py`, `test_hooks.py`, `test_editions.py`, `test_providers.py`, `test_credentials.py`, `test_settings.py`, and two reviews |
+| 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.11 | Offline: `test_research.py` |
+| 2.9 | Offline: `test_cli.py`. The real log is still to be read |
+| 2.10 | Offline: `test_providers.py`. The live comparison needs both credentials |
+| 2.1, 2.3, 2.12, 2.13 | Need live runs |
+| 3.2, 3.3, 3.4, 3.6, 3.7 | Offline: `test_editions.py`, `test_workflows.py`, `test_research.py` |
+| 3.1, 3.5 | Need live runs |
 
-## Known limits
+## What the first live runs must prove
 
-- The `.env` hook is best effort for shell commands. See the spec.
-- The private-file guard knows file names and types. It can't tell that private text was pasted into a normal document.
-- `main` has no rule yet that requires CI to pass.
-
-## Ideas for later
-
-- WhatsApp alerts.
+1. A week's edition fits the plan's limits, and how long it takes.
+2. Claims survive the quote check often enough. A high `claims_dropped` means the prompts need work.
+3. Google still lets an unattended run in after more than seven days.
+4. The public log really has nothing private in it.

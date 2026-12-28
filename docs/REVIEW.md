@@ -1,6 +1,6 @@
 # Review policy
 
-Review `dev` against `main` before each merge. The reviewer reports findings and changes nothing. Include new and untracked files.
+Review each phase when it is built, and all of `dev` against `main` before a merge. The reviewer reports findings and changes nothing. Include new and untracked files.
 
 ## Passes
 
