@@ -59,6 +59,13 @@ def check(project: Path, name: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def keep_few_tests(project: Path) -> None:
+    """The copy's tests only show that a check reports them. All of them run outside the copy."""
+    for path in (project / "tests").glob("test_*.py"):
+        if path.name != "test_editions.py":
+            path.unlink()
+
+
 def made_up_secret() -> str:
     """Built here, so that no secret-shaped text is ever in the repo."""
     return f'api_key = "{hashlib.sha256(b"made up").hexdigest()[:40]}"\n'
@@ -80,6 +87,7 @@ BROKEN = {
 
 @pytest.mark.parametrize("name", BROKEN)
 def test_a_broken_file_fails_its_check(project: Path, name: str) -> None:
+    keep_few_tests(project)
     path, body, message = BROKEN[name]
     before = check(project, name)
     assert before.returncode == 0, before.stdout + before.stderr
@@ -90,6 +98,10 @@ def test_a_broken_file_fails_its_check(project: Path, name: str) -> None:
 
 
 def test_one_failure_fails_the_whole_run_and_the_rest_still_run(project: Path) -> None:
+    keep_few_tests(project)
+    settings = (project / "pyproject.toml").read_text()
+    assert "fail_under = 80" in settings  # test_low_coverage_fails is about this limit
+    (project / "pyproject.toml").write_text(settings.replace("fail_under = 80", "fail_under = 0"))
     path, body, _message = BROKEN["format"]
     (project / path).write_text(body)
     run = subprocess.run(
@@ -113,9 +125,7 @@ def test_one_failure_fails_the_whole_run_and_the_rest_still_run(project: Path) -
 
 
 def test_low_coverage_fails(project: Path) -> None:
-    for path in (project / "tests").glob("test_*.py"):
-        if path.name != "test_editions.py":
-            path.unlink()
+    keep_few_tests(project)
     run = check(project, "all tests and coverage")
     assert run.returncode == 1
     assert "Required test coverage of 80.0% not reached" in run.stdout + run.stderr
