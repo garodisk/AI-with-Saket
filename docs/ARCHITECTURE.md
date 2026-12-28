@@ -41,6 +41,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
 | `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` |
+| `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `send.py`, `buffer.py`, `by_hand.py` |
 | `src/saket_os/made_up/` | Made-up pages and answers for offline runs |
 | `config/` | Settings, prompts and the brand voice. The files you change most |
 | `tests/world.py` | A made-up world for whole-workflow tests: a clock, a store that can break, a mailbox |
@@ -132,6 +133,28 @@ The edit is data, and the video is made from it. Everything is attached to words
 > **Learn: let the model choose, not do.** A model never writes FFmpeg commands or changes the project file. It answers with a short list such as `cut, words 12 to 15`. Code checks each item ("that has 'unless' in it") and applies it to a copy. This is the idea behind *tool calling*: give a model a few safe verbs, and its mistakes become refusals instead of damage.
 
 > **Learn: paying at most once.** An avatar costs money. The order is written down *before* it is sent, with a key that HeyGen remembers for a day. If the answer gets lost, sending the same key again can't make a second video. After a day the key is forgotten, so the program stops and asks.
+
+## From a piece to a post
+
+```mermaid
+stateDiagram-v2
+  [*] --> prepared
+  prepared --> prepared: approve, change
+  prepared --> sending: send, if the code still fits
+  sending --> in_buffer: Buffer says yes
+  sending --> refused: Buffer says no
+  sending --> uncertain: the answer is lost
+  uncertain --> in_buffer: found in Buffer
+  uncertain --> prepared: the owner looked, and says retry
+  refused --> prepared: approve again
+  in_buffer --> published
+```
+
+An approval is a fingerprint of everything public plus where it came from. Nothing has to remember to cancel it: change one letter, the time or a channel's setting, and the fingerprint no longer fits.
+
+> **Learn: a person in the loop.** "Ask before publishing" is easy to build badly: approve a draft, let something change it, and publish the change. So an approval must name exactly what was seen, and be checked at the last moment, by code, right before the action.
+
+> **Learn: when repeating can't be made safe.** HeyGen remembers a key, so asking twice is harmless. Buffer doesn't. There the program writes "sending" first, and after a lost answer it *looks* instead of asking again. If it can't tell, it says so and leaves the decision to a person. An honest "I don't know" is a state of its own, not an error.
 
 ## Failing safely
 

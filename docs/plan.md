@@ -250,7 +250,7 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Delivers:** approval of an exact version for an exact destination, then a Buffer draft or scheduled post for Instagram, YouTube and X. LinkedIn and Substack get ready-to-paste copy. One switch pauses everything.
 - **Done when:** nothing unapproved can be sent; any change cancels its approval; a timeout or restart never posts twice; one approved test post reaches each platform.
 - **Risks:** a double post after a timeout. Check Buffer's queue before trying again. Platform rules on AI-made media may need a label.
-- **Decide at the start:** how approval is given from a phone, and whether Buffer's draft screen is enough.
+- **Decided for now:** approval is a command on the Mac, and pieces arrive in Buffer as drafts, which can be checked and published from a phone.
 
 ## Phase 8: Analytics
 

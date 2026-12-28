@@ -87,9 +87,13 @@ class Http:
         try:
             body = response.json()
         except ValueError:
-            raise ServiceError(self.service, "sent something that isn't JSON") from None
+            body = None
         if not isinstance(body, dict):
-            raise ServiceError(self.service, "sent JSON of the wrong shape")
+            if options.get("repeatable") is False:
+                raise UncertainError(
+                    self.service, "sent an unreadable answer, so the request may have gone through"
+                )
+            raise ServiceError(self.service, "sent something that isn't a JSON object")
         return body
 
     def download(self, url: str, to: Path, **options: Any) -> None:

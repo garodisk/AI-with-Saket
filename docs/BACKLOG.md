@@ -33,6 +33,9 @@ Nothing yet.
 | 14 | 2026-12-28 | A landscape recording is cropped to its middle. It doesn't follow the speaker |
 | 15 | 2026-12-28 | More than about a second without words is always shortened, also when something is being shown silently. `review.md` lists it, and `longest_pause` in `config/video.toml` changes it for every video |
 | 16 | 2026-12-28 | HEIC photos can't be shown in a video. Save them as JPEG |
+| 17 | 2026-12-28 | Buffer's guide and reference disagree: whether a new post must say `needsApproval` and `assets`, and whether posts are sorted by one rule or a list. We send the first two and don't sort. The first test draft settles it |
+| 18 | 2026-12-28 | A video over 100 MB can't be sent, because it goes to Buffer in one piece. That is about ten minutes at our quality |
+| 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
 | 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |

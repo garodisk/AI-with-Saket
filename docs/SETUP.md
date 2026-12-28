@@ -71,7 +71,12 @@ You make a small private Google app that only you use. Google changes these page
 
 ### Buffer
 
-Connect Instagram, YouTube and X in Buffer. Then make a personal key under **Settings**, **API**, with permission to read channels, posts and results, create posts and upload media. Put it in `SAKET_BUFFER_API_KEY`.
+1. Connect Instagram, YouTube and X in Buffer. The free plan allows ten waiting posts for each.
+2. Make a personal key under **Settings**, **API**. Allow it to read the account, posts, results (`insights`) and media (`assets`), and to write posts and media.
+3. Put it in `SAKET_BUFFER_API_KEY`.
+4. `uv run saket publish channels --mode dry-run` lists your channels. It changes nothing.
+
+Every channel starts as `send = "draft"` in `config/publishing.toml`, so the last button is still yours in Buffer.
 
 ### HeyGen
 

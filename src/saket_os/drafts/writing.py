@@ -37,6 +37,7 @@ from saket_os.research.writing import Material, cited, words
 from saket_os.store import Store, checksum
 
 SAMPLES = "voice/samples.md"
+X_LINK = 23
 NOT_REPORTED = "[you didn't say this happened]"
 PLACEHOLDER = re.compile(r"\[Your take:[^\]]*\]")
 
@@ -76,9 +77,10 @@ ANGLES = {
 
 
 def x_length(text: str) -> int:
-    """How X counts: most Latin text is 1 each, and other scripts and emoji are 2."""
+    """How X counts: most Latin text is 1 each, other scripts and emoji are 2, and a link is 23."""
     return sum(
-        1 if ord(letter) < 0x1100 or 0x2000 <= ord(letter) <= 0x201F else 2 for letter in text
+        1 if ord(letter) < 0x1100 or 0x2000 <= ord(letter) <= 0x201F else 2
+        for letter in re.sub(r"https?://\S+", "x" * X_LINK, text)
     )
 
 
@@ -91,6 +93,13 @@ def _telling(phrase: str) -> set[str]:
     """The words that say what happened, without the ones any such phrase has."""
     small = {"i", "we", "ve", "have", "just", "recently", "personally", "when", "my", "a", "me"}
     return set(re.findall(r"[a-z]+", phrase.casefold())) - small
+
+
+def invented_experiences(text: str, own_words: str, patterns: Sequence[str]) -> list[str]:
+    """Phrases such as "I tested" that nothing in the person's own words supports."""
+    # They may have said "I tried it". Then the text may say "tried" too, but not "built".
+    reported = {word for said in _experiences(patterns, own_words) for word in _telling(said)}
+    return [said for said in _experiences(patterns, text) if not _telling(said) <= reported]
 
 
 @dataclass
@@ -107,12 +116,8 @@ class DraftWriter:
     # What must hold for any draft
 
     def _invented(self, text: str) -> list[str]:
-        """Phrases such as "I tested" that nothing in the owner's own words supports."""
-        # The owner may say "I tried it". Then a draft may say "tried" too, but not "built".
         patterns = self.settings.claims_of_experience.patterns
-        reported = {word for said in _experiences(patterns, self.notes) for word in _telling(said)}
-        found = _experiences(patterns, PLACEHOLDER.sub("", text))
-        return [said for said in found if not _telling(said) <= reported]
+        return invented_experiences(PLACEHOLDER.sub("", text), self.notes, patterns)
 
     def _experience(self, texts: Iterable[str]) -> list[str]:
         return [

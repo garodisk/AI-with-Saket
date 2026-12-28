@@ -1,0 +1,33 @@
+# Where pieces are published, and how. Nothing is sent without approving each post.
+#   send = "draft"     a draft in Buffer, and you press the last button there
+#   send = "schedule"  Buffer publishes it at the chosen time, or at its queue's next free place
+#   send = "by_hand"   text ready to paste
+# name is only needed if Buffer has two channels of the same service.
+
+most_wait_minutes = 10     # for Buffer to process an uploaded video
+
+[channels.instagram]
+service = "instagram"
+name = ""
+send = "draft"
+
+[channels.youtube]
+service = "youtube"
+name = ""
+send = "draft"
+visibility = "public"      # public, unlisted or private
+
+[channels.x]
+service = "twitter"
+name = ""
+send = "draft"
+
+[channels.linkedin]
+service = "linkedin"
+name = ""
+send = "by_hand"
+
+[channels.substack]
+service = "substack"
+name = ""
+send = "by_hand"

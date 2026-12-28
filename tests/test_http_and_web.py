@@ -40,9 +40,11 @@ def test_a_refusal_does_not_quote_the_answer() -> None:
 
 
 def test_an_answer_that_is_not_json_is_an_error() -> None:
-    service = Service(httpx.Response(200, text="<html>"))
-    with pytest.raises(ServiceError, match="isn't JSON"):
+    service = Service(*[httpx.Response(200, text="<html>")] * 2)
+    with pytest.raises(ServiceError, match="isn't a JSON object"):
         service.http.json("GET", "https://service.test")
+    with pytest.raises(UncertainError):  # it answered, so it may have done what was asked
+        service.http.json("POST", "https://service.test", repeatable=False)
 
 
 def web(service: Service, addresses: dict[str, list[str]] | None = None) -> PublicWeb:

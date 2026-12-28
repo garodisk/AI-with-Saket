@@ -11,6 +11,7 @@ from saket_os.drafts.writing import Piece, Pieces, Script
 from saket_os.evidence import Confidence, Passage
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
 from saket_os.providers.base import ProviderError, Request, Result, Usage
+from saket_os.publishing.answers import PostText
 from saket_os.research.answers import (
     Audience,
     ClaimFound,
@@ -295,6 +296,11 @@ def _note(material: Material, _request: Request[Any]) -> NoteParts:
             kind = StatementKind.EXPERIENCE
         statements.append(Statement(quote=sentence, text=sentence, kind=kind))
     return NoteParts(title="A made-up note", statements=statements)
+
+
+@answers(PostText)
+def _post_text(material: Material, _request: Request[Any]) -> PostText:
+    return PostText(title="A made-up title", text=material["said_in_the_video"][0][:200])
 
 
 @answers(Asides)

@@ -254,6 +254,68 @@ The result is a normal project that you can revise.
 | `… isn't where it was` | A recording moved. `video add` it again from its new place |
 | Wrong words in captions | Try a larger model in `config/speech.toml`, or correct them with a request |
 
+## 5. Publishing
+
+Nothing is sent until you approve that exact version. Runs on your Mac. Set up [Buffer](SETUP.md#buffer) first.
+
+These examples leave out `--mode production`, so they are safe to try. Add it to each one for the real thing.
+
+### Send a post or a video
+
+1. Prepare it:
+
+   ```
+   uv run saket publish prepare x-2 --channel x --at "2026-12-30 18:00"
+   ```
+   ```
+   Post:       x-2026-12-28-x-2
+   Channel:    x (twitter, the only one)
+   How:        draft, public
+   Time:       Wednesday 30 December 2026, 18:00 New York
+   …
+   Code:       550e5fc5
+   ```
+
+   For a video, give the project's name: `prepare wrong-plan --channel youtube`. A model suggests the text from what is said in it, or give your own with `--text` and `--title`. Without `--at`, it takes the next free place in Buffer's queue.
+
+2. Read all of it. To alter something: `uv run saket publish change x-2026-12-28-x-2 --text "…"`.
+3. Approve it. This shows it once more and asks you to type yes:
+
+   ```
+   uv run saket publish approve x-2026-12-28-x-2
+   ```
+
+4. Send everything that is approved: `uv run saket publish send`.
+5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel.
+6. Later, `uv run saket publish check` finds out whether it was published, and its address.
+
+### Post by hand
+
+For LinkedIn and Substack:
+
+```
+uv run saket publish prepare linkedin-2 --channel linkedin
+uv run saket publish copy linkedin-2026-12-28-linkedin-2
+uv run saket publish done linkedin-2026-12-28-linkedin-2 --url https://www.linkedin.com/posts/…
+```
+
+A newsletter is copied as a small web page. Open it, select all and paste, and its links and headings stay. `done` lets analytics count it.
+
+### Stop everything
+
+`uv run saket publish pause` stops all sending until `resume`. What Buffer already has must be stopped in Buffer.
+
+### If something is odd
+
+| You see | Do this |
+|---|---|
+| `It still has a place to fill in` | Edit the draft's file, or revise it, until no `[Your take: …]` is left. Then prepare it again |
+| `Something changed since it was approved` | `publish show`, then approve again |
+| `state=uncertain` | Buffer's answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer yourself. Only if it isn't there: `publish retry <post>`, then approve and send |
+| `state=refused` | `publish show` has Buffer's reason |
+| `already went to that channel` | On purpose? Add `--again` |
+| `must be connected again` | Sign in to that channel again in Buffer |
+
 ## Give feedback in plain words
 
 Open the project in Claude Code or Codex and say what you want. Both read `AGENTS.md`, which tells them how to handle it.

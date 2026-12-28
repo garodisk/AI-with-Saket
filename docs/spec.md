@@ -9,6 +9,7 @@ What the product does, and the rules it keeps. When the code and this file disag
 | Newsletters and posts | [specs/drafts.md](specs/drafts.md) |
 | Inbox | [specs/inbox.md](specs/inbox.md) |
 | Video | [specs/video.md](specs/video.md) |
+| Publishing | [specs/publishing.md](specs/publishing.md) |
 
 ## Kinds of run
 

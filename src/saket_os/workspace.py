@@ -14,7 +14,9 @@ from saket_os.inbox.folder import DriveInbox, Inbox, LocalInbox, MadeUpInbox
 from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
 from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
+from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.providers import Budget, Metered, Provider, Usage, live_provider
+from saket_os.publishing.buffer import Buffer, Publisher
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.speech import Speech, local_speech
 from saket_os.store import LocalStore, Store
@@ -38,6 +40,7 @@ class Workspace:
     open_inbox: Callable[[], Inbox]
     speech: Callable[[], Speech]
     avatars: Callable[[], Avatars]
+    publisher: Callable[[], Publisher]
     local: LocalStore  # for videos, which stay on this computer in every kind of run
     paid: LocalStore  # orders that cost money, so that no kind of run buys one twice
     now: Callable[[], datetime] = utc_now
@@ -76,6 +79,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             lambda: LocalInbox(DATA / "inbox"),
             local_speech,
             lambda: heygen(environment),
+            lambda: buffer(environment),
             LocalStore(DATA / mode),
             LocalStore(DATA),
         )
@@ -88,6 +92,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         lambda: drive_inbox(environment),
         local_speech,
         lambda: heygen(environment),
+        lambda: buffer(environment),
         LocalStore(DATA / mode),
         LocalStore(DATA),
     )
@@ -95,6 +100,10 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
 
 def heygen(environment: Mapping[str, str]) -> HeyGen:
     return HeyGen(need(Setting.HEYGEN_API_KEY, environment, "AI avatars need it"))
+
+
+def buffer(environment: Mapping[str, str]) -> Buffer:
+    return Buffer(need(Setting.BUFFER_API_KEY, environment, "Publishing and its results need it"))
 
 
 def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
@@ -116,6 +125,7 @@ def offline_workspace(
         lambda: MadeUpInbox(now),
         MadeUpSpeech,
         MadeUpAvatars,
+        lambda: MadeUpPublisher(now),
         local,
         local,
         now,

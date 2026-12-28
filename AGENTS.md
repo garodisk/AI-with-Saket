@@ -46,7 +46,7 @@ Work out which of these it is. If it could be the first or the second, ask that 
 2. **A lasting preference** ("always shorter", "add this source", "spend less"): change the file in `config/` that holds it, run `make quick`, show the change and commit it. Content style is `config/voice.md`.
 3. **Something is wrong or missing:** add it to `docs/BACKLOG.md`, then fix it through the six stages if it is small, or propose a plan if it isn't. A bug fix starts with a test that fails.
 
-Feedback never counts as approval to publish or spend. Private details from it never enter a tracked file.
+Feedback never counts as approval to publish or spend. `saket publish approve`, `saket publish send` and `--approve-usd` in `--mode production` are the owner's: run them only when the owner has seen that exact content or price in this conversation and said yes to it. Private details from it never enter a tracked file.
 
 ## Commands
 

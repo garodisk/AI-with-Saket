@@ -12,6 +12,7 @@ from saket_os.inbox.folder import MadeUpInbox
 from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
 from saket_os.made_up.models import ANSWERS, FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
+from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
 from saket_os.settings import Job, RunMode
 from saket_os.store import LocalStore
@@ -92,6 +93,7 @@ class World:
     inbox: Any = None
     speech: Any = None
     avatars: Any = None
+    publisher: Any = None
     local: Path = Path("absent")  # a test that makes videos gives a folder
 
     def now(self) -> datetime:
@@ -118,6 +120,7 @@ class World:
             lambda: self.inbox or MadeUpInbox(self.now),
             lambda: self.speech or MadeUpSpeech(),
             lambda: self.avatars or MadeUpAvatars(),
+            lambda: self.publisher or MadeUpPublisher(self.now),
             LocalStore(self.local),
             LocalStore(self.local),
             self.now,
