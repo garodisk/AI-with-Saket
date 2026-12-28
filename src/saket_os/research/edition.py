@@ -1,0 +1,447 @@
+"""Runs one edition from start to finish, and picks up where an interrupted run stopped."""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+from saket_os.alerts import AlertRecord, send_once
+from saket_os.decisions import accepted_decisions
+from saket_os.editions import Edition, edition_for
+from saket_os.errors import OwnerError
+from saket_os.evidence import Record
+from saket_os.providers import Provider, Usage
+from saket_os.research.answers import (
+    Experiments,
+    Ideas,
+    Learning,
+    Newsletter,
+    Report,
+    Selection,
+    Summary,
+    Trends,
+)
+from saket_os.research.collect import (
+    Candidate,
+    Collected,
+    Gap,
+    GapReason,
+    collect,
+    collected_between,
+)
+from saket_os.research.settings import ResearchSettings, SourceSettings
+from saket_os.research.steps import (
+    Claims,
+    Posts,
+    Read,
+    Reader,
+    extract_claims,
+    search_web,
+    search_x,
+    select,
+)
+from saket_os.research.writing import (
+    Drafted,
+    Material,
+    Writer,
+    edition_files,
+    file_problems,
+    summary_file,
+)
+from saket_os.settings import Job
+from saket_os.store import Delivered, checksum, deliver, load, save
+from saket_os.workspace import Workspace
+
+FOLDER = "editions"
+EDITION_NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-r\d+)?")
+THEMES_FROM_EDITIONS = 4
+
+
+class Stage(StrEnum):
+    STARTED = "started"
+    NO_EVIDENCE = "no_evidence"
+    DELIVERED = "delivered"
+
+
+class Outcome(StrEnum):
+    DELIVERED = "delivered"
+    ALREADY_DELIVERED = "already_delivered"
+    LATE_ADDITIONS = "late_additions"
+    NO_EVIDENCE = "no_evidence"
+
+
+class UsageLine(Record):
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost_usd: Decimal
+
+
+class Late(Record):
+    until: datetime
+    finished: bool = False
+    claims: int = 0
+
+
+class Manifest(Record):
+    edition: str
+    mode: str
+    since: datetime
+    until: datetime
+    stage: Stage = Stage.STARTED
+    steps: str = "main"  # which saved steps belong to the edition
+    started: datetime
+    delivered: datetime | None = None
+    runs: int = 0
+    minutes: float = 0
+    headlines: int = 0
+    events: int = 0
+    sources_read: int = 0
+    claims: int = 0
+    claims_dropped: int = 0
+    gaps: list[Gap] = Field(default_factory=list)
+    usage: dict[str, UsageLine] = Field(default_factory=dict)
+    files: dict[str, str] = Field(default_factory=dict)  # name and checksum, as delivered
+    kept_edits: list[str] = Field(default_factory=list)
+    alert: AlertRecord | None = None
+    failure_alert: AlertRecord | None = None
+    late: Late | None = None
+
+    @property
+    def covered_until(self) -> datetime:
+        return self.late.until if self.late and self.late.finished else self.until
+
+
+def manifest_path(name: str) -> str:
+    return f"{FOLDER}/{name}/manifest.json"
+
+
+def edition_names(workspace: Workspace) -> list[str]:
+    return [name for name in workspace.store.names(FOLDER) if EDITION_NAME.fullmatch(name)]
+
+
+def load_manifest(workspace: Workspace, name: str) -> Manifest | None:
+    return load(workspace.store, manifest_path(name), Manifest)
+
+
+def latest_delivered(workspace: Workspace, before: str = "9999") -> Manifest | None:
+    for name in reversed(edition_names(workspace)):
+        if name[:10] < before:
+            manifest = load_manifest(workspace, name)
+            if manifest and manifest.stage is Stage.DELIVERED:
+                return manifest
+    return None
+
+
+@dataclass
+class Run:
+    workspace: Workspace
+    settings: ResearchSettings
+    sources: SourceSettings
+    manifest: Manifest
+    began: datetime
+    prefix: str = ""
+
+    def __post_init__(self) -> None:
+        self.prefix = self.prefix or self.manifest.steps
+        self._usage_before = dict(self.manifest.usage)
+        self._minutes_before = self.manifest.minutes
+
+    @property
+    def folder(self) -> str:
+        return f"{FOLDER}/{self.manifest.edition}"
+
+    def remember(self) -> None:
+        """Saves the manifest, with what every run of this edition has used so far."""
+        for job, used in self.workspace.usage().items():
+            before = self._usage_before.get(job)
+            total = used + (Usage(**before.model_dump()) if before else Usage())
+            self.manifest.usage[job.value] = UsageLine(
+                calls=total.calls,
+                input_tokens=total.input_tokens,
+                output_tokens=total.output_tokens,
+                cost_usd=total.cost_usd,
+            )
+        spent = (self.workspace.now() - self.began).total_seconds() / 60
+        self.manifest.minutes = round(self._minutes_before + spent, 1)
+        save(self.workspace.store, manifest_path(self.manifest.edition), self.manifest)
+
+    def step[Output: BaseModel](
+        self, name: str, shape: type[Output], work: Callable[[], Output]
+    ) -> Output:
+        """Does a step once. A later run reads the saved result instead of paying again."""
+        path = f"{self.folder}/state/{self.prefix}-{name}.json"
+        done = load(self.workspace.store, path, shape)
+        if done is not None:
+            return done
+        result = work()
+        save(self.workspace.store, path, result)
+        self.remember()
+        return result
+
+    def optional_provider(
+        self, job: Job, wanted: bool, label: str
+    ) -> tuple[Provider | None, list[Gap]]:
+        if not wanted:
+            return None, [Gap(source=label, reason=GapReason.SWITCHED_OFF)]
+        try:
+            return self.workspace.provider(job), []
+        except OwnerError:
+            return None, [Gap(source=label, reason=GapReason.NO_CREDENTIAL)]
+
+    # The steps, in order
+
+    def headlines(self, since: datetime, until: datetime) -> Collected:
+        now = self.workspace.now()
+        store = self.workspace.store
+        fresh = collect(self.workspace.web, store, self.sources.feeds, since, now)
+        items = collected_between(store, since, until, now)
+        provider, gaps = self.optional_provider(
+            Job.SEARCH_WEB, self.settings.use.web_search, "Web search"
+        )
+        if provider:
+            try:
+                found = search_web(provider, items, since, until, limit=25)
+                items = [*found, *items]
+                gaps = [] if found else [Gap(source="Web search", reason=GapReason.NOTHING_FOUND)]
+            except OwnerError:
+                gaps = [Gap(source="Web search", reason=GapReason.PROVIDER_FAILED)]
+        return Collected(items=items, gaps=[*fresh.gaps, *gaps], feeds_read=fresh.feeds_read)
+
+    def read(
+        self, chosen: Selection, items: list[Candidate], since: datetime, until: datetime
+    ) -> Read:
+        video, video_gaps = self.optional_provider(
+            Job.WATCH_VIDEO, self.settings.use.videos, "YouTube videos"
+        )
+        reader = Reader(self.workspace.web, self.settings, video, self.workspace.now())
+        by_id = {item.id: item for item in items}
+        events = [[reader.read(by_id[name]) for name in e.headline_ids] for e in chosen.events]
+        sources = {source.id: source for event in events for source in event}
+        return Read(
+            sources=list(sources.values()),
+            events=[[source.id for source in event] for event in events],
+            gaps=[*reader.gaps, *video_gaps],
+        )
+
+    def posts(self, chosen: Selection, since: datetime, until: datetime) -> Posts:
+        """A step of its own, so that an interrupted run doesn't pay for the search again."""
+        x, gaps = self.optional_provider(Job.SEARCH_X, self.settings.use.x, "X")
+        if x is None:
+            return Posts(posts={}, gaps=gaps)
+        titles = [event.title for event in chosen.events]
+        try:
+            found = search_x(x, titles, self.sources, self.settings, since, until)
+        except OwnerError:
+            return Posts(posts={}, gaps=[Gap(source="X", reason=GapReason.PROVIDER_FAILED)])
+        nothing = Gap(source="X", reason=GapReason.NOTHING_FOUND)
+        return Posts(posts=found, gaps=[] if found else [nothing])
+
+    def gather(self, since: datetime, until: datetime) -> tuple[Material, list[Gap], int]:
+        """Everything up to checked claims."""
+        headlines = self.step("headlines", Collected, lambda: self.headlines(since, until))
+        self.manifest.headlines = max(self.manifest.headlines, len(headlines.items))
+        if not headlines.items:
+            return Material({}, {}), headlines.gaps, 0
+        writer = self.workspace.provider(Job.WRITE)
+        chosen = self.step(
+            "events", Selection, lambda: select(writer, headlines.items, self.settings)
+        )
+        read = self.step("sources", Read, lambda: self.read(chosen, headlines.items, since, until))
+        posts = self.step("posts", Posts, lambda: self.posts(chosen, since, until))
+        sources = {source.id: source for source in read.sources}
+        sources |= {post.id: post for found in posts.posts.values() for post in found}
+        claims, dropped = {}, 0
+        for number, (event, names) in enumerate(zip(chosen.events, read.events, strict=True)):
+            title = event.title
+            used = [sources[name] for name in names] + posts.posts.get(number, [])
+            found = self.step(
+                f"claims-{number + 1}", Claims, lambda t=title, u=used: extract_claims(writer, t, u)
+            )
+            claims |= {claim.id: claim for claim in found.claims}
+            dropped += found.dropped
+        material = Material(
+            claims,
+            sources,
+            self.earlier_themes(),
+            [decision.text for decision in accepted_decisions(self.workspace.store)],
+        )
+        return material, [*headlines.gaps, *read.gaps, *posts.gaps], dropped
+
+    def earlier_themes(self) -> list[str]:
+        names = [n for n in edition_names(self.workspace) if n[:10] < self.manifest.edition[:10]]
+        themes = []
+        for name in names[-THEMES_FROM_EDITIONS:]:
+            earlier = load_manifest(self.workspace, name)
+            if earlier is None:
+                continue
+            path = f"{FOLDER}/{name}/state/{earlier.steps}-trends.json"
+            saved = load(self.workspace.store, path, Trends)
+            themes += [f"{name[:10]}: {theme.name}" for theme in (saved.themes if saved else [])]
+        return themes
+
+    def write(self, material: Material) -> Drafted:
+        writer = Writer(self.workspace.provider(Job.WRITE), material, self.settings.writing)
+        return Drafted(
+            report=self.step("report", Report, writer.report),
+            summary=self.step("summary", Summary, writer.summary),
+            trends=self.step("trends", Trends, writer.trends),
+            learning=self.step("learning", Learning, writer.learning),
+            experiments=self.step("experiments", Experiments, writer.experiments),
+            ideas=self.step("ideas", Ideas, writer.ideas),
+            newsletter=self.step("newsletter", Newsletter, writer.newsletter),
+        )
+
+    def put(self, name: str, text: str) -> None:
+        """Delivers one file and saves its receipt at once."""
+        content = text.encode()
+        path = f"{self.folder}/{name}"
+        done = deliver(self.workspace.store, path, content, self.manifest.files, name)
+        if done is Delivered.KEPT_EDIT:
+            if name not in self.manifest.kept_edits:
+                self.manifest.kept_edits.append(name)
+        else:
+            self.manifest.files[name] = checksum(content)
+        self.remember()
+
+    def finish_edition(self) -> Outcome:
+        manifest = self.manifest
+        material, manifest.gaps, manifest.claims_dropped = self.gather(
+            manifest.since, manifest.until
+        )
+        manifest.claims, manifest.sources_read = len(material.claims), len(material.sources)
+        manifest.events = len({claim.event for claim in material.claims.values()})
+        if not material.claims:
+            manifest.stage = Stage.NO_EVIDENCE
+            self.remember()
+            return Outcome.NO_EVIDENCE
+        files = edition_files(self.write(material), material, manifest.gaps)
+        if problems := file_problems(files):
+            raise OwnerError(f"The edition failed its last check: {'; '.join(problems)}")
+        for name, text in files.items():
+            self.put(name, text)
+        self.alert()
+        manifest.stage = Stage.DELIVERED
+        manifest.delivered = self.workspace.now()
+        self.remember()
+        return Outcome.DELIVERED
+
+    def alert(self) -> None:
+        def remember(record: AlertRecord | None) -> None:
+            self.manifest.alert = record
+            self.remember()
+
+        manifest = self.manifest
+        body = (
+            f"The edition for the week of {manifest.edition} is ready.\n\n"
+            f"Open it: {self.workspace.store.link(self.folder)}\n\n"
+            f"Coverage gaps: {len(manifest.gaps)}. The summary lists them.\n"
+        )
+        send_once(
+            self.workspace.alerts,
+            f"Research edition {manifest.edition} is ready",
+            body,
+            manifest.alert,
+            remember,
+            self.workspace.now(),
+        )
+
+    def finish_late(self, late: Late) -> Outcome:
+        """Adds what happened between an early edition and Monday evening, in its own file.
+
+        The delivered files stay as they are, and there is no second alert.
+        """
+        self.prefix = "late"
+        material, gaps, _ = self.gather(self.manifest.until, late.until)
+        if material.claims:
+            writer = Writer(self.workspace.provider(Job.WRITE), material, self.settings.writing)
+            summary = self.step("summary", Summary, writer.summary)
+            text = summary_file(summary, material, gaps)
+            title = f"# Late additions, up to {late.until:%A %H:%M} New York time"
+            self.put("late-additions.md", text.replace("# This week in five minutes", title, 1))
+        late.claims = len(material.claims)
+        late.finished = True
+        self.remember()
+        return Outcome.LATE_ADDITIONS
+
+
+def window(
+    workspace: Workspace, edition: Edition, settings: ResearchSettings, scheduled: bool
+) -> tuple[datetime, datetime]:
+    """From the end of the last edition to now, or to 21:00 for the scheduled run."""
+    now = workspace.now()
+    start = edition.scheduled_start(settings.schedule.monday_start)
+    until = start if scheduled and now >= start else now
+    previous = latest_delivered(workspace, before=edition.id)
+    since = (
+        previous.covered_until
+        if previous
+        else until - timedelta(days=settings.schedule.first_edition_days)
+    )
+    return max(since, until - timedelta(days=settings.schedule.longest_window_days)), until
+
+
+def _revision_name(workspace: Workspace, edition: Edition) -> str:
+    """The newest unfinished revision, or the next free one."""
+    revisions = [n for n in edition_names(workspace) if n.startswith(f"{edition.id}-r")]
+    numbers = sorted(int(name.rsplit("-r", 1)[1]) for name in revisions)
+    newest = numbers[-1] if numbers else 1
+    manifest = load_manifest(workspace, f"{edition.id}-r{newest}") if numbers else None
+    if manifest and manifest.stage is not Stage.DELIVERED:
+        return manifest.edition
+    return f"{edition.id}-r{newest + 1}"
+
+
+def run_edition(
+    workspace: Workspace,
+    settings: ResearchSettings,
+    sources: SourceSettings,
+    scheduled: bool = False,
+    revision: bool = False,
+) -> tuple[Outcome, Manifest]:
+    now = workspace.now()
+    edition = edition_for(now)
+    name = _revision_name(workspace, edition) if revision else edition.id
+    manifest = load_manifest(workspace, name)
+    if manifest is None:
+        since, until = window(workspace, edition, settings, scheduled)
+        manifest = Manifest(
+            edition=name, mode=workspace.mode, since=since, until=until, started=now
+        )
+    manifest.runs += 1
+    if manifest.stage is Stage.NO_EVIDENCE:
+        # Look again from the start. The saved steps only say that nothing was found.
+        manifest.stage, manifest.steps = Stage.STARTED, f"try{manifest.runs}"
+    run = Run(workspace, settings, sources, manifest, began=now)
+    if manifest.stage is not Stage.DELIVERED:
+        run.remember()
+        return run.finish_edition(), manifest
+    start = edition.scheduled_start(settings.schedule.monday_start)
+    if not revision and manifest.until < start <= now:
+        manifest.late = manifest.late or Late(until=start)
+        if not manifest.late.finished:
+            return run.finish_late(manifest.late), manifest
+    return Outcome.ALREADY_DELIVERED, manifest
+
+
+def report_failure(workspace: Workspace, name: str, reason: str) -> None:
+    """One failure alert for an edition. It names the kind of problem and quotes nothing."""
+    manifest = load_manifest(workspace, name)
+
+    def remember(record: AlertRecord | None) -> None:
+        if manifest:
+            manifest.failure_alert = record
+            save(workspace.store, manifest_path(name), manifest)
+
+    send_once(
+        workspace.alerts,
+        f"Research edition {name} needs attention",
+        f"{reason}\n\nWhat was finished is saved. Start the run again to continue from there.\n",
+        manifest.failure_alert if manifest else None,
+        remember,
+        workspace.now(),
+    )

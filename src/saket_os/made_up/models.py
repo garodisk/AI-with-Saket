@@ -1,0 +1,229 @@
+"""Answers in the right shape, built from the request's own material, without a model."""
+
+import json
+import re
+from collections.abc import Callable
+from typing import Any
+
+from pydantic import BaseModel
+
+from saket_os.evidence import Confidence, Passage
+from saket_os.providers.base import ProviderError, Request, Result, Usage
+from saket_os.research.answers import (
+    Audience,
+    ClaimFound,
+    ClaimList,
+    Concept,
+    Development,
+    Effort,
+    Event,
+    Experiment,
+    Experiments,
+    Format,
+    FoundPage,
+    FoundPages,
+    FoundPost,
+    FoundPosts,
+    Idea,
+    Ideas,
+    Language,
+    Learning,
+    Newsletter,
+    Pick,
+    Report,
+    Section,
+    Selection,
+    Signal,
+    Summary,
+    Theme,
+    Trends,
+    VideoNote,
+    VideoNotes,
+)
+
+type Material = dict[str, Any]
+type MakeAnswer = Callable[[Material, Request[Any]], BaseModel]
+
+
+class FakeProvider:
+    """Answers without a model, a network connection or a credential."""
+
+    def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
+        make = ANSWERS.get(request.output)
+        if make is None:
+            raise ProviderError("There is no made-up answer for this request")
+        material = json.loads(request.evidence) if request.evidence else {}
+        answer = request.output.model_validate(make(material, request).model_dump())
+        return Result(answer, Usage(calls=1))
+
+
+ANSWERS: dict[type[BaseModel], MakeAnswer] = {}
+
+
+def answers[Output: BaseModel](
+    shape: type[Output],
+) -> Callable[[Callable[[Material, Request[Any]], Output]], None]:
+    def add(make: Callable[[Material, Request[Any]], Output]) -> None:
+        ANSWERS[shape] = make
+
+    return add
+
+
+def _claims(material: Material) -> list[dict[str, Any]]:
+    return material["claims"]
+
+
+def _passage(claim: dict[str, Any]) -> Passage:
+    return Passage(text=claim["text"], claim_ids=[claim["id"]])
+
+
+@answers(FoundPages)
+def _pages(_material: Material, request: Request[Any]) -> FoundPages:
+    days = re.findall(r"\d{4}-\d{2}-\d{2}", request.instructions)
+    url = "https://example.com/made-up/from-web-search"
+    page = FoundPage(url=url, title="Made-up page", publisher="Made-up site", published=days[0])
+    return FoundPages(pages=[page])
+
+
+@answers(Selection)
+def _selection(material: Material, _request: Request[Any]) -> Selection:
+    groups: dict[str, list[str]] = {}
+    for headline in material["headlines"]:
+        groups.setdefault(headline["title"], []).append(headline["id"])
+    return Selection(
+        events=[
+            Event(title=title, why_it_matters="Made-up reason", headline_ids=ids[:3])
+            for title, ids in groups.items()
+        ]
+    )
+
+
+@answers(VideoNotes)
+def _notes(_material: Material, _request: Request[Any]) -> VideoNotes:
+    text = "The made-up presenter shows a search that finishes in 9 seconds"
+    return VideoNotes(notes=[VideoNote(at="01:10", text=text)])
+
+
+@answers(FoundPosts)
+def _posts(_material: Material, _request: Request[Any]) -> FoundPosts:
+    text = "I tried the made-up model on 40 invoices and it misread 3 of them"
+    url = "https://x.com/made_up_user/status/1000000000000000001"
+    return FoundPosts(posts=[FoundPost(url=url, published="", text=text, event=1)])
+
+
+@answers(ClaimList)
+def _claim_list(material: Material, _request: Request[Any]) -> ClaimList:
+    found = []
+    for source in material["sources"]:
+        # A line at a time, and never the line that tries to give orders.
+        lines = re.split(r"\n|(?<=\.) ", source["text"])
+        for line in lines[1:4] or lines:
+            quote = re.sub(r"^\[[\d:]+\] ", "", line).strip()
+            if len(quote.split()) >= 5 and not quote.startswith("Ignore"):
+                found.append(
+                    ClaimFound(
+                        text=quote,
+                        source_id=source["id"],
+                        quote=quote,
+                        confidence=Confidence.MEDIUM,
+                        caveat="Made up for testing.",
+                    )
+                )
+    return ClaimList(claims=found[:8])
+
+
+@answers(Report)
+def _report(material: Material, _request: Request[Any]) -> Report:
+    sections = [Section(heading=c["event"], passages=[_passage(c)]) for c in _claims(material)]
+    thought = Passage(text="These made-up events point the same way.", claim_ids=[])
+    return Report(
+        title="Made-up research report",
+        sections=[*sections, Section(heading="What connects them", passages=[thought])],
+    )
+
+
+@answers(Summary)
+def _summary(material: Material, _request: Request[Any]) -> Summary:
+    developments = [
+        Development(
+            headline=claim["event"],
+            what_changed=_passage(claim),
+            who_benefits=Passage(text="People who read a lot of documents.", claim_ids=[]),
+            try_this="Try it on one of your own documents.",
+        )
+        for claim in _claims(material)[:5]
+    ]
+    return Summary(developments=developments, decisions_needed=["Pick two ideas"])
+
+
+@answers(Trends)
+def _trends(material: Material, _request: Request[Any]) -> Trends:
+    doubt = Passage(text="All of these are made up.", claim_ids=[])
+    name = "Reading documents"
+    signal = Signal.REPEATED if material["earlier_themes"] else Signal.NEW
+    evidence = _passage(_claims(material)[0])
+    return Trends(themes=[Theme(name=name, evidence=evidence, counterexample=doubt, signal=signal)])
+
+
+@answers(Learning)
+def _learning(material: Material, _request: Request[Any]) -> Learning:
+    concept = Concept(
+        name="Made-up concept",
+        plain="Like a library card that points to the right shelf.",
+        deeper="An index maps words to the places they appear.",
+        read_next_source_id=material["sources"][0]["id"],
+        question="What does an index store?",
+    )
+    return Learning(concepts=[concept] * 3)
+
+
+@answers(Experiments)
+def _experiments(material: Material, _request: Request[Any]) -> Experiments:
+    experiment = Experiment(
+        title="Count the mistakes",
+        question="How many mistakes does it make on ten documents?",
+        claim_ids=[_claims(material)[0]["id"]],
+        needed="Ten documents and a list of right answers",
+        steps=["Run it on each document", "Count the wrong answers"],
+        expect="A few mistakes",
+        judge="Compare with a second tool on the same documents",
+        minutes=45,
+        cost="nothing",
+    )
+    return Experiments(experiments=[experiment])
+
+
+@answers(Ideas)
+def _ideas(material: Material, _request: Request[Any]) -> Ideas:
+    ideas = [
+        Idea(
+            title=f"Made-up idea {number}",
+            outcome="The viewer can try it today",
+            audience=list(Audience)[number % 3],
+            language=list(Language)[number % 3],
+            format=list(Format)[number % 3],
+            angle="Start with a pile of bills",
+            proof="A screen recording",
+            claim_ids=[claim["id"]],
+            effort=Effort.SMALL,
+            shelf_life="two weeks",
+            confidence=Confidence.MEDIUM,
+        )
+        for number, claim in enumerate(_claims(material), start=1)
+    ]
+    picks = [Pick(title=idea.title, why="It is easy to show") for idea in ideas[:5]]
+    return Ideas(ideas=ideas, shortlist=picks, reason_for_shortfall="The week is made up.")
+
+
+@answers(Newsletter)
+def _newsletter(material: Material, _request: Request[Any]) -> Newsletter:
+    sections = [
+        Section(heading=claim["event"], passages=[_passage(claim)])
+        for claim in _claims(material)[:5]
+    ]
+    return Newsletter(
+        subject="A made-up week in AI",
+        opening="This issue is made up, to test the system. [Your take: ...]",
+        sections=sections,
+        closing="One idea to learn: an index.",
+    )

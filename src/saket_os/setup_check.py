@@ -1,0 +1,122 @@
+"""`saket setup`: which credentials each workflow needs with the current settings.
+
+It says whether each one is filled in, never its value, and it doesn't sign in anywhere.
+"""
+
+import argparse
+import os
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+
+from saket_os.credentials import Setting, find_credential, local_environment, source_for
+from saket_os.errors import OwnerError
+from saket_os.safe_log import Event, log, log_error
+from saket_os.settings import Job, ProviderSettings, load_provider_settings
+
+
+class Workflow(StrEnum):
+    RESEARCH = "research"
+    DRAFTS = "drafts"
+    INBOX = "inbox"
+    VIDEO = "video"
+    PUBLISHING = "publishing"
+    ANALYTICS = "analytics"
+
+
+class Need(StrEnum):
+    ALWAYS = "always"
+    OPTIONAL = "optional"  # without it the workflow still runs, and says what is missing
+
+
+class State(StrEnum):
+    READY = "ready"
+    MISSING = "missing"
+
+
+@dataclass(frozen=True)
+class Needs:
+    jobs: Mapping[Job, Need]
+    settings: Mapping[Setting, Need]
+
+
+GOOGLE = {
+    Setting.GOOGLE_CLIENT_ID: Need.ALWAYS,
+    Setting.GOOGLE_CLIENT_SECRET: Need.ALWAYS,
+    Setting.GOOGLE_REFRESH_TOKEN: Need.ALWAYS,
+    Setting.ALERT_EMAIL: Need.ALWAYS,
+}
+
+NEEDS = {
+    Workflow.RESEARCH: Needs(
+        {
+            Job.WRITE: Need.ALWAYS,
+            Job.SEARCH_WEB: Need.OPTIONAL,
+            Job.WATCH_VIDEO: Need.OPTIONAL,
+            Job.SEARCH_X: Need.OPTIONAL,
+        },
+        GOOGLE,
+    ),
+    Workflow.DRAFTS: Needs({Job.WRITE: Need.ALWAYS}, GOOGLE),
+    Workflow.INBOX: Needs(
+        {Job.WRITE: Need.ALWAYS}, GOOGLE | {Setting.DRIVE_INBOX_FOLDER: Need.ALWAYS}
+    ),
+    Workflow.VIDEO: Needs({Job.WRITE: Need.ALWAYS}, {Setting.HEYGEN_API_KEY: Need.OPTIONAL}),
+    Workflow.PUBLISHING: Needs({}, GOOGLE | {Setting.BUFFER_API_KEY: Need.ALWAYS}),
+    Workflow.ANALYTICS: Needs({}, GOOGLE | {Setting.BUFFER_API_KEY: Need.OPTIONAL}),
+}
+
+
+@dataclass(frozen=True)
+class Finding:
+    setting: Setting
+    need: Need
+    state: State
+    problem: OwnerError | None = None
+
+
+def findings(
+    workflow: Workflow, providers: ProviderSettings, environment: Mapping[str, str]
+) -> Iterator[Finding]:
+    seen = set()
+    for job, need in NEEDS[workflow].jobs.items():
+        chosen = providers.for_job(job)
+        setting = source_for(chosen).setting
+        if setting in seen:
+            continue
+        seen.add(setting)
+        try:
+            find_credential(chosen, environment)
+            yield Finding(setting, need, State.READY)
+        except OwnerError as problem:
+            yield Finding(setting, need, State.MISSING, problem)
+    for setting, need in NEEDS[workflow].settings.items():
+        filled = bool(environment.get(setting, "").strip())
+        yield Finding(setting, need, State.READY if filled else State.MISSING)
+
+
+def add_command(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    setup = commands.add_parser("setup", help="show the credentials each workflow needs")
+    setup.add_argument("workflows", nargs="*", type=Workflow, help="only these, such as: research")
+    setup.set_defaults(run=show)
+
+
+def show(options: argparse.Namespace) -> int:
+    environment = local_environment(os.environ)
+    providers = load_provider_settings()
+    for job, chosen in providers.jobs.items():
+        log(Event.JOB, name=job, provider=chosen.provider, auth=chosen.auth)
+    ready = True
+    for workflow in options.workflows or list(Workflow):
+        for found in findings(workflow, providers, environment):
+            log(
+                Event.CREDENTIAL,
+                workflow=workflow,
+                setting=found.setting,
+                needed=found.need,
+                state=found.state,
+            )
+            if found.problem and found.need is Need.ALWAYS:
+                log_error(found.problem)
+            ready &= found.state is State.READY or found.need is Need.OPTIONAL
+    return 0 if ready else 1

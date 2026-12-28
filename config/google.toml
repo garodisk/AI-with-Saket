@@ -1,0 +1,8 @@
+# Where production files go in the owner's Google Drive.
+drive_folder = "Saket OS"
+
+# What the sign-in asks for beyond files this app creates and sending the alert.
+#   "app_files"   only files the app created, or that were opened with it
+#   "read_drive"  also read everything in Drive. Only if the phone inbox can't work without it
+# After a change, run `uv run saket google sign-in` again.
+drive_access = "app_files"

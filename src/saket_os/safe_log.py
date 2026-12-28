@@ -18,6 +18,9 @@ SafeValue = int | float | Decimal | date | Enum
 class Event(StrEnum):
     EDITION = "edition"
     JOB = "job"
+    COLLECTION = "collection"
+    CREDENTIAL = "credential"
+    GOOGLE = "google"
 
 
 def log(event: Event, **fields: SafeValue) -> None:

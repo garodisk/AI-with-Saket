@@ -5,10 +5,20 @@ description = "Research, drafts, video, publishing and analytics for AI with Sak
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "feedparser==6.0.14",
+    "httpx==0.29.0",
+    "imageio-ffmpeg==0.8.2",
+    "pillow==13.0.0",
     "pydantic==2.14.4",
     "python-dotenv==1.2.5",
+    "trafilatura==2.4.0",
+    "truststore==0.10.5",
     "tzdata",
 ]
+
+[project.optional-dependencies]
+# Speech to text on this computer. Large, so only the commands that need it ask for it.
+transcribe = ["faster-whisper==1.2.1"]
 
 [project.scripts]
 saket = "saket_os.cli:main"
@@ -18,6 +28,7 @@ dev = [
   "lefthook==2.3.3",
   "pytest==9.2.0",
   "pytest-cov==7.1.0",
+  "pytest-xdist==3.9.0",
   "ruff==0.17.8",
   "ty==1.5.0",
 ]

@@ -1,55 +1,65 @@
 # Spec
 
-What the product does today, and the rules it keeps. When the code and this file disagree, one of them is wrong. What comes later is in `plan.md`.
+What the product does, and the rules it keeps. When the code and this file disagree, one of them is wrong. `STATUS.md` says what has been proved and how. `ARCHITECTURE.md` says how it is built.
 
-Today it is a foundation: a command-line program, `saket`, with two commands. `saket edition` shows this week's edition, and `saket jobs` shows each job's provider and checks its credential. No provider is connected, and nothing runs research or delivers anything yet. The rules below for kinds of run and providers are in the code and tested with stand-ins, ready for the first real provider.
-
-When this file gets long, move each area to `specs/<area>.md` and keep an index here.
-
-## Editions
-
-- An edition is one week's research, and its ID is the date of its Monday in New York, such as `2026-12-28`.
-- A week runs from Monday 00:00 to the next Monday 00:00, in `America/New_York`. Its scheduled start is Monday 21:00.
-- A time without a timezone is refused.
+| Area | File |
+|---|---|
+| Rules for everything | This file |
+| Weekly research | [specs/research.md](specs/research.md) |
 
 ## Kinds of run
 
-- `offline` is the default. Every job uses the `fake` provider, whatever the settings say, and no credential is read.
-- `dry-run` and `production` use the providers in the settings. Only `production` will be allowed to deliver, once there is something to deliver.
+- `offline` is the default. It uses made-up pages and answers, reads no credential and opens no connection.
+- `dry-run` uses real sources and models, and writes to `data/dry-run/`. It doesn't deliver, alert or publish. It can use plan limits, and paid credit within a cap.
+- `production` uses real services and Google Drive.
 
-## Providers
+## Editions
 
-- `config/providers.toml` gives each job a provider, a sign-in and, if needed, a model. An unknown name or option is an error.
-- A job asks for text with a `Request` and gets a `Result` with its usage. Only provider modules know which provider that is.
-- A provider that isn't built yet is an error in `dry-run` and `production`.
+An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A week runs from Monday 00:00 to the next, in `America/New_York`. A time without a timezone is refused.
 
-| Provider | Sign-in | Setting it reads |
-|---|---|---|
-| `claude` | `subscription` | `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` |
-| `claude` | `paid_key` | `SAKET_CLAUDE_API_KEY` |
-| `codex` | `subscription` | `SAKET_CODEX_LOGIN_DIR`, never in GitHub Actions |
-| `codex` | `paid_key` | `SAKET_CODEX_API_KEY` |
-| `gemini` | `free_key` | `SAKET_GEMINI_FREE_KEY` |
-| `gemini` | `paid_key` | `SAKET_GEMINI_PAID_KEY` |
-| `grok` | `paid_key` | `SAKET_GROK_API_KEY` |
+## Settings and credentials
 
-- `paid_key` needs `max_usd_per_run`. The other sign-ins refuse it, since they have no price.
-- On a Mac, settings come from `.env`, and a real environment variable wins over it. On GitHub they come from the `production` environment. `.env.example` lists every setting, and a test keeps it complete.
-- `saket jobs` checks the credentials that the current settings need, or those of the jobs named after it. It shows whether each one is there, never its value, and doesn't sign in.
-- Only the setting in the table is used. If it is missing, the run stops and names it. Nothing else is tried.
-- The environment prepared for a provider's command-line tool is clean: that one credential, the few system settings it needs, and a home folder of its own. It leaves out the coding agent's sign-in and every other credential. Codex's own `~/.codex` folder is refused. Whether a Mac's Keychain is also out of reach is unproved until a real tool runs.
-- The program can't tell whether a Gemini key's Google project has billing turned on. The owner makes the free key in a project without billing.
+- Settings are the tracked files in `config/`. An unknown name is an error, so a typo can't be ignored. Prompts and the brand voice are Markdown files there too.
+- Credentials are `SAKET_…` settings, from `.env` on a Mac and the `production` environment on GitHub. A real environment variable wins over `.env`. `.env.example` lists every one, and a test keeps it complete.
+- `saket setup` shows which credentials each workflow needs with the current settings and whether they are filled in. It never shows a value and doesn't sign in.
+- A missing credential is an error that names it. Nothing else is tried in its place.
+
+## Model providers
+
+- `config/providers.toml` gives each job a provider, a sign-in and, if needed, a model. A provider that can't do a job is refused.
+
+| Job | Can be done by |
+|---|---|
+| `write` | `claude`, `codex`, `gemini` |
+| `search_web` | `claude`, `codex` |
+| `watch_video` | `gemini` |
+| `search_x` | `grok` |
+
+| Provider | Sign-in |
+|---|---|
+| `claude` | `subscription` or `paid_key` |
+| `codex` | `subscription`, never in GitHub Actions, or `paid_key` |
+| `gemini` | `free_key` or `paid_key` |
+| `grok` | `paid_key` |
+
+- A `paid_key` needs `max_usd_per_run`. When the cap is reached, nothing more is asked in that run. One request can go past it, so the real limit is the account's prepaid balance.
+- A paid request that times out isn't repeated, and counts as having used the whole cap.
+- `claude` and `codex` run as their own command-line tools in an empty folder with an empty home, one credential and no other setting. The coding agents' own sign-ins are out of reach.
+- The program can't tell whether a Gemini key's project has billing turned on.
+
+## Reading the web
+
+Only https pages at public addresses are read. The address is checked and then connected to directly, again on every redirect. Pages over 8 MB are refused. Certificates are checked against the computer's own list.
 
 ## Logs
 
 - A log line is a named event with numbers, dates, true or false values and fixed names. Free text is refused, so source text can't leak by accident.
-- An unexpected error prints its type and where it happened, never its message.
-- An error written for the owner, such as a missing setting, prints its message. It never contains a credential, source text or model output. It can name an unknown key from the settings file.
+- An unexpected error prints its type and where it happened, never its message. An error written for the owner prints its message, which never holds a credential, source text or model output.
 
 ## Checks
 
 - `make quick`: formatting, linting, types and the fast tests.
-- `make check`: all of those, plus the slow tests, coverage of at least 80% of `src/`, secrets in the files and history, and files that `.gitignore` keeps out but Git has, now or in the past. It runs every check and lists what failed.
+- `make check`: those, plus the slow tests, coverage of at least 80% of `src/`, secrets in the files and history, and files that `.gitignore` keeps out but Git has, now or in the past. It runs every check and lists what failed.
 - Before a commit: formatting, linting and secrets on what is staged, and the private-file check.
 - When Claude Code finishes a turn with uncommitted changes: `make quick`. A failure is sent back once.
 - Claude Code can't read or edit `.env`. For shell commands this is best effort: a script that opens the file itself, or a recursive search of the whole folder, would get past it.

@@ -23,6 +23,13 @@ class Setting(StrEnum):
     GEMINI_FREE_KEY = "SAKET_GEMINI_FREE_KEY"
     GEMINI_PAID_KEY = "SAKET_GEMINI_PAID_KEY"
     GROK_API_KEY = "SAKET_GROK_API_KEY"
+    GOOGLE_CLIENT_ID = "SAKET_GOOGLE_CLIENT_ID"
+    GOOGLE_CLIENT_SECRET = "SAKET_GOOGLE_CLIENT_SECRET"  # noqa: S105 - a name, not a value
+    GOOGLE_REFRESH_TOKEN = "SAKET_GOOGLE_REFRESH_TOKEN"  # noqa: S105 - a name, not a value
+    ALERT_EMAIL = "SAKET_ALERT_EMAIL"
+    DRIVE_INBOX_FOLDER = "SAKET_DRIVE_INBOX_FOLDER"
+    BUFFER_API_KEY = "SAKET_BUFFER_API_KEY"
+    HEYGEN_API_KEY = "SAKET_HEYGEN_API_KEY"
 
 
 @dataclass(frozen=True)
@@ -67,6 +74,13 @@ def local_environment(process: Mapping[str, str], env_file: Path = ENV_FILE) -> 
     return from_file | {name: value for name, value in process.items() if value}
 
 
+def need(setting: Setting, environment: Mapping[str, str], reason: str) -> str:
+    value = environment.get(setting, "").strip()
+    if not value:
+        raise OwnerError(f"{setting} is missing. {reason}. docs/SETUP.md says how to get it")
+    return value
+
+
 def source_for(job: JobSettings) -> CredentialSource:
     return SOURCES[job.provider, job.auth]
 
@@ -78,11 +92,7 @@ def find_credential(job: JobSettings, environment: Mapping[str, str]) -> Credent
         raise OwnerError(
             "codex can't use a ChatGPT login in GitHub Actions. Use a paid_key, or another provider"
         )
-    value = environment.get(source.setting, "").strip()
-    if not value:
-        raise OwnerError(
-            f"{source.setting} is missing. {job.provider} needs it to sign in with {job.auth}"
-        )
+    value = need(source.setting, environment, f"{job.provider} needs it to sign in with {job.auth}")
     if source.setting is Setting.CODEX_LOGIN_DIR:
         value = str(_product_codex_folder(value))
     return Credential(source, value)

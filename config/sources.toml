@@ -1,0 +1,190 @@
+# Where research looks. Add, remove or edit entries freely. docs/USER_GUIDE.md has examples.
+#
+#   kind = "official"    the company or project itself. Preferred as evidence
+#   kind = "repository"  GitHub releases (add /releases.atom to a repository's address)
+#   kind = "research"    papers and research labs
+#   kind = "news"        journalists
+#   kind = "community"   independent writers and discussion
+#   kind = "video"       a YouTube channel: use its channel ID in the address
+#
+# This file is public. Don't add a private or paid feed address.
+
+[[feeds]]
+name = "OpenAI"
+url = "https://openai.com/news/rss.xml"
+kind = "official"
+
+[[feeds]]
+name = "Google DeepMind"
+url = "https://deepmind.google/blog/rss.xml"
+kind = "official"
+
+[[feeds]]
+name = "Google AI"
+url = "https://blog.google/technology/ai/rss/"
+kind = "official"
+
+[[feeds]]
+name = "Hugging Face"
+url = "https://huggingface.co/blog/feed.xml"
+kind = "official"
+
+[[feeds]]
+name = "NVIDIA"
+url = "https://blogs.nvidia.com/feed/"
+kind = "official"
+
+[[feeds]]
+name = "AWS Machine Learning"
+url = "https://aws.amazon.com/blogs/machine-learning/feed/"
+kind = "official"
+
+[[feeds]]
+name = "Engineering at Meta"
+url = "https://engineering.fb.com/feed/"
+kind = "official"
+
+[[feeds]]
+name = "GitHub AI"
+url = "https://github.blog/ai-and-ml/feed/"
+kind = "official"
+
+[[feeds]]
+name = "Google Research"
+url = "https://research.google/blog/rss/"
+kind = "research"
+
+[[feeds]]
+name = "Microsoft Research"
+url = "https://www.microsoft.com/en-us/research/feed/"
+kind = "research"
+
+[[feeds]]
+name = "Claude Code releases"
+url = "https://github.com/anthropics/claude-code/releases.atom"
+kind = "repository"
+
+[[feeds]]
+name = "Codex releases"
+url = "https://github.com/openai/codex/releases.atom"
+kind = "repository"
+
+[[feeds]]
+name = "Model Context Protocol releases"
+url = "https://github.com/modelcontextprotocol/modelcontextprotocol/releases.atom"
+kind = "repository"
+
+[[feeds]]
+name = "Transformers releases"
+url = "https://github.com/huggingface/transformers/releases.atom"
+kind = "repository"
+
+[[feeds]]
+name = "vLLM releases"
+url = "https://github.com/vllm-project/vllm/releases.atom"
+kind = "repository"
+
+[[feeds]]
+name = "Ollama releases"
+url = "https://github.com/ollama/ollama/releases.atom"
+kind = "repository"
+
+[[feeds]]
+name = "LangGraph releases"
+url = "https://github.com/langchain-ai/langgraph/releases.atom"
+kind = "repository"
+
+[[feeds]]
+name = "TechCrunch AI"
+url = "https://techcrunch.com/category/artificial-intelligence/feed/"
+kind = "news"
+
+[[feeds]]
+name = "The Verge AI"
+url = "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+kind = "news"
+
+[[feeds]]
+name = "Ars Technica AI"
+url = "https://arstechnica.com/ai/feed/"
+kind = "news"
+
+[[feeds]]
+name = "MIT Technology Review AI"
+url = "https://www.technologyreview.com/topic/artificial-intelligence/feed"
+kind = "news"
+
+[[feeds]]
+name = "Analytics India Magazine"
+url = "https://analyticsindiamag.com/feed/"
+kind = "news"
+
+[[feeds]]
+name = "Simon Willison"
+url = "https://simonwillison.net/atom/everything/"
+kind = "community"
+
+[[feeds]]
+name = "Latent Space"
+url = "https://www.latent.space/feed"
+kind = "community"
+
+[[feeds]]
+name = "Import AI"
+url = "https://importai.substack.com/feed"
+kind = "community"
+
+[[feeds]]
+name = "Interconnects"
+url = "https://www.interconnects.ai/feed"
+kind = "community"
+
+[[feeds]]
+name = "Hacker News AI"
+url = "https://hnrss.org/newest?q=AI+OR+LLM&points=150"
+kind = "community"
+links_elsewhere = true  # credit the page it links to, not the list
+
+[[feeds]]
+name = "OpenAI on YouTube"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCXZCJLdBC09xxGZ6gcdrc6A"
+kind = "video"
+
+[[feeds]]
+name = "Anthropic on YouTube"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCrDwWp7EBBv4NwvScIpBDOA"
+kind = "video"
+
+[[feeds]]
+name = "Google DeepMind on YouTube"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCP7jMXSY2xbc3KCAE0MHQ-A"
+kind = "video"
+
+[[feeds]]
+name = "Andrej Karpathy"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCXUPKJO5MZQN11PqgIvyuvQ"
+kind = "video"
+
+[[feeds]]
+name = "Two Minute Papers"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCbfYPyITQ-7l4upoX8nvctg"
+kind = "video"
+
+[[feeds]]
+name = "AI Explained"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCNJ1Ymd5yFuUPtn21xtRbbw"
+kind = "video"
+
+[[feeds]]
+name = "Krish Naik"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCNU_lfiiWBdtULKOw6X0Dig"
+kind = "video"
+
+[[feeds]]
+name = "CampusX"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCCWi3hpnq_Pe03nGxuS7isg"
+kind = "video"
+
+# Accounts to search on X. Leave empty to search all of X. At most 20.
+[x]
+handles = []

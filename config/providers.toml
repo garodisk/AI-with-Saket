@@ -1,12 +1,17 @@
-# Which provider does each job, and how it signs in. README.md explains the credentials.
+# Which provider does each job, and how it signs in. docs/SETUP.md explains the credentials.
 #
 #   auth = "subscription"  a personal plan (claude, or codex on a Mac)
 #   auth = "free_key"      an API key with no billing behind it (gemini)
 #   auth = "paid_key"      an API key that costs money. Needs max_usd_per_run
 #
 # model is optional. Without it, the provider's own default is used.
+# codex and gemini with a paid_key also need input_usd_per_million and output_usd_per_million.
 
 [jobs.write]
+provider = "claude"
+auth = "subscription"
+
+[jobs.search_web]
 provider = "claude"
 auth = "subscription"
 

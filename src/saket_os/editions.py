@@ -5,7 +5,6 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
-SCHEDULED_START = time(21, 0)
 
 
 @dataclass(frozen=True, order=True)
@@ -16,9 +15,9 @@ class Edition:
     def id(self) -> str:
         return self.monday.isoformat()
 
-    @property
-    def scheduled_start(self) -> datetime:
-        return datetime.combine(self.monday, SCHEDULED_START, NEW_YORK)
+    def scheduled_start(self, at: time) -> datetime:
+        """`at` is monday_start in config/research.toml."""
+        return datetime.combine(self.monday, at, NEW_YORK)
 
 
 def edition_for(moment: datetime) -> Edition:

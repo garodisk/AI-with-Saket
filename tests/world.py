@@ -1,0 +1,110 @@
+"""A made-up world for whole-workflow tests: a clock, a store that can break, and alerts."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from pydantic import BaseModel
+
+from saket_os.editions import NEW_YORK
+from saket_os.made_up.models import ANSWERS, FakeProvider
+from saket_os.made_up.pages import MadeUpWeb
+from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
+from saket_os.settings import Job, RunMode
+from saket_os.workspace import Workspace
+
+
+class PowerCutError(Exception):
+    """The runner stopped."""
+
+
+@dataclass
+class MemoryStore:
+    files: dict[str, bytes] = field(default_factory=dict)
+    stop_after: int | None = None  # writes before the power goes
+    written: list[str] = field(default_factory=list)
+
+    def read(self, path: str) -> bytes | None:
+        return self.files.get(path)
+
+    def write(self, path: str, content: bytes) -> None:
+        if self.stop_after is not None:
+            if self.stop_after == 0:
+                raise PowerCutError
+            self.stop_after -= 1
+        self.files[path] = content
+        self.written.append(path)
+
+    def names(self, folder: str) -> list[str]:
+        inside = [
+            name.removeprefix(f"{folder}/") for name in self.files if name.startswith(f"{folder}/")
+        ]
+        return sorted({name.split("/")[0] for name in inside})
+
+    def link(self, folder: str) -> str:
+        return f"https://drive.test/{folder}"
+
+    def text(self, path: str) -> str:
+        return self.files[path].decode()
+
+
+@dataclass
+class Mailbox:
+    sent: list[tuple[str, str]] = field(default_factory=list)
+    error: Exception | None = None
+
+    def send(self, subject: str, body: str) -> None:
+        if self.error:
+            raise self.error
+        self.sent.append((subject, body))
+
+
+@dataclass
+class Scripted:
+    """The fake provider, with some answers replaced by a test."""
+
+    answers: dict[type[BaseModel], Any] = field(default_factory=dict)
+    asked: list[Request[Any]] = field(default_factory=list)
+
+    def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
+        self.asked.append(request)
+        planned = self.answers.get(request.output)
+        if isinstance(planned, Exception):
+            raise planned
+        if planned is None:
+            return FakeProvider().run(request)
+        answer = planned(request) if callable(planned) else planned
+        return Result(answer, Usage(calls=1))
+
+
+@dataclass
+class World:
+    moment: datetime = datetime(2026, 12, 28, 21, 5, tzinfo=NEW_YORK)
+    store: MemoryStore = field(default_factory=MemoryStore)
+    mail: Mailbox = field(default_factory=Mailbox)
+    model: Scripted = field(default_factory=Scripted)
+    missing: set[Job] = field(default_factory=set)
+    web: Any = None
+
+    def now(self) -> datetime:
+        return self.moment.astimezone(UTC)
+
+    def pass_time(self, **time: float) -> None:
+        self.moment += timedelta(**time)
+
+    def workspace(self) -> Workspace:
+        """A new one each time, like a new runner. Only the store survives."""
+
+        def make(job: Job) -> Provider:
+            if job in self.missing:
+                raise ProviderError("made-up missing credential")
+            return Metered(self.model, Budget(None))
+
+        web = self.web or MadeUpWeb(self.now)
+        return Workspace(RunMode.PRODUCTION, self.store, web, self.mail, make, self.now)
+
+
+def made_up(shape: type[BaseModel], request: Request[Any]) -> Any:
+    """What the fake provider would have said, for a test that changes a part of it."""
+    assert shape in ANSWERS
+    return FakeProvider().run(request).data

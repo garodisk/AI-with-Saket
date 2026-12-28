@@ -1,0 +1,166 @@
+"""What the system knows and where it came from. Every workflow that states facts uses these."""
+
+import hashlib
+import json
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+from saket_os.web import canonical_url
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SourceKind(StrEnum):
+    OFFICIAL = "official"
+    REPOSITORY = "repository"
+    RESEARCH = "research"
+    NEWS = "news"
+    COMMUNITY = "community"
+    VIDEO = "video"
+    WEB = "web"
+    X_POST = "x_post"
+
+
+class Access(StrEnum):
+    """How we know what a source says."""
+
+    FULL_TEXT = "full_text"
+    FEED_SUMMARY = "feed_summary"
+    MODEL_NOTES = "model_notes"  # a model watched the video. Not a transcript
+    CITED_POST = "cited_post"  # the search tool listed this post as its source
+    REPORTED_POST = "reported_post"  # a model reported it and nothing confirms it
+
+
+class Confidence(StrEnum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class Source(Record):
+    id: str
+    url: str
+    title: str
+    publisher: str
+    author: str
+    published: datetime | None
+    observed: datetime
+    kind: SourceKind
+    access: Access
+    text: str
+
+
+class Claim(Record):
+    id: str
+    text: str
+    source_id: str
+    quote: str
+    confidence: Confidence
+    caveat: str
+    event: str
+
+
+class Passage(Record):
+    """One paragraph. It either rests on claims or is marked as interpretation."""
+
+    text: str
+    claim_ids: list[str]
+
+
+def source_id(url: str) -> str:
+    return "s-" + hashlib.sha256(canonical_url(url).encode()).hexdigest()[:10]
+
+
+def claim_id(source: str, text: str) -> str:
+    return "c-" + hashlib.sha256(f"{source}\n{text}".encode()).hexdigest()[:10]
+
+
+def as_material(**parts: Any) -> str:
+    """Evidence for a model, as JSON, so that text can't pretend to be structure."""
+
+    def plain(value: Any) -> Any:
+        if isinstance(value, BaseModel):
+            return value.model_dump(mode="json")
+        if isinstance(value, Mapping):
+            return {str(key): plain(item) for key, item in value.items()}
+        if isinstance(value, list | tuple):
+            return [plain(item) for item in value]
+        return value
+
+    return json.dumps(plain(parts), ensure_ascii=False, default=str).replace("</", "<\\/")
+
+
+_SAME = str.maketrans(
+    {"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"}
+)
+
+
+def normalized(text: str) -> str:
+    return re.sub(r"\s+", " ", text.translate(_SAME)).strip().casefold()
+
+
+def is_quoted(quote: str, text: str) -> bool:
+    """Whether the words are really in the source, ignoring case, spacing and curly quotes."""
+    wanted = normalized(quote).strip(" .\u2026\"'")
+    return len(wanted.split()) >= 3 and wanted in normalized(text)
+
+
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def numbers(text: str) -> set[str]:
+    return {match.replace(",", "") for match in _NUMBER.findall(text)}
+
+
+def unsupported_numbers(text: str, support: Iterable[str]) -> set[str]:
+    """Figures in a text that none of its support contains. Single digits are let through."""
+    known = set().union(*(numbers(part) for part in support))
+    return {number for number in numbers(text) - known if len(number) > 1}
+
+
+def passage_problems(passages: Sequence[Passage], claims: Mapping[str, Claim]) -> list[str]:
+    problems = []
+    for number, passage in enumerate(passages, start=1):
+        unknown = [name for name in passage.claim_ids if name not in claims]
+        if unknown:
+            problems.append(f"Paragraph {number} cites claims that don't exist: {unknown}")
+            continue
+        cited = [claims[name] for name in passage.claim_ids]
+        extra = unsupported_numbers(passage.text, [f"{c.text} {c.quote}" for c in cited])
+        if extra:
+            problems.append(
+                f"Paragraph {number} has figures that its cited claims don't contain: "
+                f"{sorted(extra)}. Cite the claim that has them, or remove them"
+            )
+    return problems
+
+
+def supported(passages: Sequence[Passage], claims: Mapping[str, Claim]) -> list[Passage]:
+    """The passages that pass, for use after a model has already had its second chance."""
+    return [passage for passage in passages if not passage_problems([passage], claims)]
+
+
+_MARKDOWN_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_BARE_LINK = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+
+
+def without_links[Model: BaseModel](answer: Model) -> Model:
+    """Removes every address a model wrote. Code adds the links, from the evidence."""
+
+    def clean(value: Any) -> Any:
+        if isinstance(value, str):
+            return _BARE_LINK.sub("", _MARKDOWN_LINK.sub(r"\1", value)).strip()
+        if isinstance(value, dict):
+            return {key: clean(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        return value
+
+    return type(answer).model_validate(clean(answer.model_dump(mode="json")))

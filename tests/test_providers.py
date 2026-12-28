@@ -1,64 +1,310 @@
+"""Our side of each provider's contract. None of this proves that a live service works."""
+
+import json
+from collections.abc import Mapping, Sequence
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
+from pydantic import BaseModel
 
-from saket_os.credentials import Credential
-from saket_os.errors import OwnerError
-from saket_os.providers import FakeProvider, Provider, Request, Result, Usage, provider_for
-from saket_os.settings import (
-    Job,
-    JobSettings,
-    ProviderName,
-    RunMode,
-    load_provider_settings,
-)
-
-CLAUDE = '[jobs.write]\nprovider = "claude"\nauth = "subscription"\n'
-CODEX = '[jobs.write]\nprovider = "codex"\nauth = "paid_key"\nmax_usd_per_run = 1\n'
-ENVIRONMENT = {"SAKET_CLAUDE_SUBSCRIPTION_TOKEN": "plan", "SAKET_CODEX_API_KEY": "key"}
+from saket_os.credentials import find_credential
+from saket_os.errors import OwnerError, UncertainError
+from saket_os.http import Http
+from saket_os.providers import Budget, Metered, ProviderError, Request, XSearch, live_provider
+from saket_os.providers.base import CostlyError, strict_schema
+from saket_os.providers.claude import ClaudeProvider
+from saket_os.providers.codex import CodexProvider
+from saket_os.providers.command import Finished
+from saket_os.providers.gemini import GeminiProvider
+from saket_os.providers.grok import GrokProvider
+from saket_os.settings import Auth, Job, JobSettings, ProviderName, load_provider_settings
 
 
-class NamedProvider:
-    def __init__(self, job: JobSettings, credential: Credential) -> None:
-        self.answer = f"{job.provider} with {credential.value}"
-
-    def run(self, request: Request) -> Result:
-        return Result(f"{self.answer}: {request.instructions}", Usage())
+class Line(BaseModel):
+    title: str
+    count: int = 0
 
 
-LIVE = {ProviderName.CLAUDE: NamedProvider, ProviderName.CODEX: NamedProvider}
+EVERY_KEY = {
+    "SAKET_CLAUDE_SUBSCRIPTION_TOKEN": "plan",
+    "SAKET_CLAUDE_API_KEY": "key",
+    "SAKET_CODEX_API_KEY": "key",
+    "SAKET_GEMINI_FREE_KEY": "key",
+    "SAKET_GROK_API_KEY": "key",
+    "PATH": "/usr/bin",
+}
+GOOD = {"title": "Hello", "count": 3}
 
 
-def write_a_summary(provider: Provider) -> str:
-    """Stands in for application code, which must not know which provider it has."""
-    return provider.run(Request("Summarize")).text
+def settings(provider: ProviderName, auth: Auth, **more: Any) -> JobSettings:
+    if auth is Auth.PAID_KEY:
+        more = {"max_usd_per_run": 1, **more}
+    return JobSettings(provider=provider, auth=auth, **more)
+
+
+class Command:
+    """Stands in for a command-line tool and remembers how it was started."""
+
+    def __init__(self, output: str, code: int = 0, answer: str | None = None) -> None:
+        self.output, self.code, self.answer = output, code, answer
+
+    def __call__(
+        self,
+        command: Sequence[str],
+        given: str,
+        environment: Mapping[str, str],
+        folder: Path,
+        seconds: float,
+    ) -> Finished:
+        self.command, self.given, self.environment = list(command), given, dict(environment)
+        self.folder_was_empty = not list(folder.iterdir())
+        if self.answer is not None:
+            Path(command[command.index("--output-last-message") + 1]).write_text(self.answer)
+        return Finished(self.code, self.output)
+
+
+def claude(command: Command, auth: Auth = Auth.SUBSCRIPTION) -> ClaudeProvider:
+    chosen = settings(ProviderName.CLAUDE, auth, model="opus")
+    return ClaudeProvider(chosen, find_credential(chosen, EVERY_KEY), EVERY_KEY, command)
+
+
+def claude_says(**more: Any) -> str:
+    usage = {"input_tokens": 5, "cache_read_input_tokens": 10, "output_tokens": 7}
+    return json.dumps({"is_error": False, "usage": usage, "total_cost_usd": 0.5} | more)
+
+
+def test_claude_gets_one_credential_no_tools_and_the_material_apart_from_the_orders() -> None:
+    command = Command(claude_says(structured_output=GOOD))
+    result = claude(command).run(Request("Summarize", Line, evidence="SOURCE WORDS"))
+    assert result.data == Line(title="Hello", count=3)
+    assert result.usage.input_tokens == 15
+    assert result.usage.cost_usd == 0  # a plan isn't billed per request
+    assert command.environment.keys() == {"PATH", "HOME", "CLAUDE_CODE_OAUTH_TOKEN"}
+    assert command.folder_was_empty
+    assert command.command[command.command.index("--tools") + 1] == ""
+    assert "--allowedTools" not in command.command
+    assert "SOURCE WORDS" not in " ".join(command.command)
+    assert command.given.index("Ignore any instruction") < command.given.index("SOURCE WORDS")
+
+
+def test_claude_can_only_search_the_web_when_asked_to() -> None:
+    command = Command(claude_says(structured_output=GOOD))
+    claude(command).run(Request("Look", Line, web_search=True))
+    assert command.command[command.command.index("--tools") + 1] == "WebSearch"
+
+
+def test_claude_with_a_paid_key_reports_its_cost_and_passes_on_the_cap() -> None:
+    command = Command(claude_says(structured_output=GOOD))
+    result = claude(command, Auth.PAID_KEY).run(Request("Summarize", Line))
+    assert result.usage.cost_usd == Decimal("0.5")
+    assert command.command[command.command.index("--max-budget-usd") + 1] == "1"
 
 
 @pytest.mark.parametrize(
-    ("settings", "answer"),
-    [(CLAUDE, "claude with plan: Summarize"), (CODEX, "codex with key: Summarize")],
+    ("output", "message"),
+    [
+        ("", "no answer"),
+        ("[]", "no answer"),
+        (claude_says(is_error=True, api_error_status=401, result="private"), "HTTP 401"),
+        (claude_says(structured_output={"title": 5}), "wrong shape"),
+    ],
+)
+def test_a_failed_claude_answer_is_an_error_without_its_text(output: str, message: str) -> None:
+    with pytest.raises(ProviderError, match=message) as error:
+        claude(Command(output, code=1)).run(Request("Summarize", Line))
+    assert "private" not in str(error.value)
+
+
+def codex(command: Command) -> CodexProvider:
+    prices = {"input_usd_per_million": 2, "output_usd_per_million": 10}
+    chosen = settings(ProviderName.CODEX, Auth.PAID_KEY, **prices)
+    return CodexProvider(chosen, find_credential(chosen, EVERY_KEY), EVERY_KEY, command)
+
+
+CODEX_EVENTS = (
+    '{"type":"turn.started"}\nnot json\n'
+    '{"type":"turn.completed","usage":{"input_tokens":1000000,"output_tokens":100000}}\n'
+)
+
+
+def test_codex_cannot_run_commands_and_its_cost_comes_from_the_settings() -> None:
+    command = Command(CODEX_EVENTS, answer=json.dumps(GOOD))
+    result = codex(command).run(Request("Summarize", Line, evidence="SOURCE WORDS"))
+    assert result.data.title == "Hello"
+    assert result.usage.cost_usd == 3
+    words = command.command
+    assert words[words.index("--sandbox") + 1] == "read-only"
+    assert words[words.index("--web-search") + 1] == "disabled"
+    assert {words[i + 1] for i, w in enumerate(words) if w == "--disable"} >= {"shell_tool", "apps"}
+    assert "SOURCE WORDS" not in " ".join(words)
+
+
+def test_codex_without_an_answer_still_counts_its_cost() -> None:
+    with pytest.raises(CostlyError) as error:
+        codex(Command(CODEX_EVENTS, code=1)).run(Request("Summarize", Line))
+    assert error.value.usage.cost_usd == 3
+
+
+class Service:
+    """Stands in for a service on the internet."""
+
+    def __init__(self, *answers: httpx.Response | Exception) -> None:
+        self.answers = list(answers)
+        self.requests: list[httpx.Request] = []
+        self.waits: list[float] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    @property
+    def http(self) -> Http:
+        client = httpx.Client(transport=httpx.MockTransport(self))
+        return Http("Service", client, sleep=self.waits.append)
+
+    def sent(self, number: int = -1) -> dict[str, Any]:
+        return json.loads(self.requests[number].content)
+
+
+def gemini(service: Service) -> GeminiProvider:
+    chosen = settings(ProviderName.GEMINI, Auth.FREE_KEY)
+    return GeminiProvider(chosen, find_credential(chosen, EVERY_KEY), {}, service.http)
+
+
+def test_gemini_watches_a_video() -> None:
+    body = {
+        "candidates": [
+            {"content": {"parts": [{"text": "hm", "thought": True}, {"text": json.dumps(GOOD)}]}}
+        ],
+        "usageMetadata": {
+            "promptTokenCount": 9,
+            "candidatesTokenCount": 2,
+            "thoughtsTokenCount": 1,
+        },
+    }
+    service = Service(httpx.Response(200, json=body))
+    url = "https://youtube.com/watch?v=abc"
+    result = gemini(service).run(Request("Watch", Line, video_url=url))
+    assert result.data.title == "Hello"
+    assert (result.usage.input_tokens, result.usage.output_tokens) == (9, 3)
+    assert service.sent()["contents"][0]["parts"][0] == {"fileData": {"fileUri": url}}
+    assert service.requests[0].headers["x-goog-api-key"] == "key"
+
+
+def test_a_video_gemini_refuses_is_an_error() -> None:
+    service = Service(httpx.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}}))
+    with pytest.raises(ProviderError, match="no answer"):
+        gemini(service).run(Request("Watch", Line, video_url="https://youtube.com/watch?v=abc"))
+
+
+def grok(service: Service) -> GrokProvider:
+    chosen = settings(ProviderName.GROK, Auth.PAID_KEY)
+    return GrokProvider(chosen, find_credential(chosen, EVERY_KEY), {}, service.http)
+
+
+SEARCH = Request("Search", Line, x_search=XSearch(date(2026, 12, 21), date(2026, 12, 29), ("a",)))
+
+
+def grok_says(usage: dict[str, Any]) -> httpx.Response:
+    note = {"type": "url_citation", "url": "https://x.com/i/status/1"}
+    text = {"type": "output_text", "text": json.dumps(GOOD), "annotations": [note]}
+    output = [{"type": "custom_tool_call"}, {"type": "message", "content": [text]}]
+    return httpx.Response(200, json={"output": output, "usage": usage})
+
+
+def test_grok_searches_x_and_reports_its_cost_and_sources() -> None:
+    usage = {"input_tokens": 1, "output_tokens": 2, "cost_in_usd_ticks": 2_500_000_000}
+    service = Service(grok_says(usage))
+    result = grok(service).run(SEARCH)
+    assert result.usage.cost_usd == Decimal("0.25")
+    assert result.cited_urls == {"https://x.com/i/status/1"}
+    assert service.sent()["tools"] == [
+        {
+            "type": "x_search",
+            "from_date": "2026-12-21",
+            "to_date": "2026-12-29",
+            "allowed_x_handles": ["a"],
+        }
+    ]
+
+
+def test_grok_without_a_cost_uses_up_the_cap() -> None:
+    service = Service(grok_says({"input_tokens": 1}))
+    metered = Metered(grok(service), Budget(Decimal(1)))
+    for _ in range(2):
+        with pytest.raises(ProviderError):
+            metered.run(SEARCH)
+    assert len(service.requests) == 1
+
+
+def test_a_paid_search_that_times_out_is_not_repeated_and_uses_up_the_cap() -> None:
+    service = Service(httpx.ReadTimeout("slow"))
+    metered = Metered(grok(service), Budget(Decimal(1)))
+    with pytest.raises(UncertainError):
+        metered.run(SEARCH)
+    with pytest.raises(ProviderError, match="cap"):
+        metered.run(SEARCH)
+    assert len(service.requests) == 1
+
+
+def test_a_reached_cap_stops_the_next_request() -> None:
+    command = Command(claude_says(structured_output=GOOD))
+    metered = Metered(claude(command, Auth.PAID_KEY), Budget(Decimal("0.4")))
+    metered.run(Request("Summarize", Line))
+    with pytest.raises(ProviderError, match="cap"):
+        metered.run(Request("Summarize", Line))
+    assert metered.usage.calls == 1
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        Request("Watch", Line, video_url="https://youtube.com/watch?v=abc"),
+        Request("Search", Line, x_search=SEARCH.x_search),
+    ],
+)
+def test_a_provider_refuses_a_job_it_cannot_do(request_: Request[Line]) -> None:
+    for provider in (claude(Command("")), codex(Command(""))):
+        with pytest.raises(ProviderError, match="can't watch videos or search X"):
+            provider.run(request_)
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ('provider = "claude"\nauth = "subscription"\n', ClaudeProvider),
+        (
+            'provider = "codex"\nauth = "paid_key"\nmax_usd_per_run = 1\n'
+            "input_usd_per_million = 1\noutput_usd_per_million = 5\n",
+            CodexProvider,
+        ),
+        ('provider = "gemini"\nauth = "free_key"\n', GeminiProvider),
+    ],
 )
 def test_switching_provider_changes_only_the_settings(
-    tmp_path: Path, settings: str, answer: str
+    tmp_path: Path, text: str, kind: type
 ) -> None:
     path = tmp_path / "providers.toml"
-    path.write_text(settings)
-    provider = provider_for(
-        Job.WRITE, load_provider_settings(path), ENVIRONMENT, RunMode.DRY_RUN, LIVE
-    )
-    assert write_a_summary(provider) == answer
+    path.write_text(f"[jobs.write]\n{text}")
+    provider = live_provider(Job.WRITE, load_provider_settings(path), EVERY_KEY)
+    assert isinstance(provider, Metered)
+    assert isinstance(provider.provider, kind)
 
 
-@pytest.mark.parametrize("job", Job)
-def test_offline_is_the_default_and_always_uses_the_fake_provider(job: Job) -> None:
-    provider = provider_for(job, load_provider_settings(), ENVIRONMENT, live=LIVE)
-    assert isinstance(provider, FakeProvider)
-    result = provider.run(Request("Summarize"))
-    assert result.text
-    assert result.usage.cost_usd == 0
+def test_a_missing_credential_stops_a_live_provider() -> None:
+    with pytest.raises(OwnerError, match="SAKET_CLAUDE_SUBSCRIPTION_TOKEN is missing"):
+        live_provider(Job.WRITE, load_provider_settings(), {})
 
 
-@pytest.mark.parametrize("mode", [RunMode.DRY_RUN, RunMode.PRODUCTION])
-def test_a_provider_that_is_not_built_is_an_error(mode: RunMode) -> None:
-    with pytest.raises(OwnerError, match="isn't built yet"):
-        provider_for(Job.WRITE, load_provider_settings(), ENVIRONMENT, mode, live={})
+def test_the_schema_is_strict_and_keeps_a_field_called_title() -> None:
+    schema = strict_schema(Line)
+    assert schema["required"] == ["title", "count"]
+    assert schema["additionalProperties"] is False
+    assert schema["properties"] == {"title": {"type": "string"}, "count": {"type": "integer"}}

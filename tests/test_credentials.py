@@ -6,12 +6,13 @@ from dotenv import dotenv_values
 
 from saket_os.credentials import (
     SOURCES,
+    Setting,
     child_environment,
     find_credential,
     local_environment,
 )
 from saket_os.errors import OwnerError
-from saket_os.settings import SUPPORTED_AUTH, Auth, JobSettings, ProviderName
+from saket_os.settings import NEEDS_PRICES, SUPPORTED_AUTH, Auth, JobSettings, ProviderName
 
 # Every setting filled in, plus the names the coding agents and provider tools use themselves.
 EVERYTHING = {source.setting: f"value of {source.setting}" for source in SOURCES.values()} | {
@@ -27,8 +28,15 @@ EVERYTHING["SAKET_CODEX_LOGIN_DIR"] = "/a/codex/folder"
 
 
 def job(provider: ProviderName, auth: Auth) -> JobSettings:
-    cap = Decimal(1) if auth is Auth.PAID_KEY else None
-    return JobSettings(provider=provider, auth=auth, max_usd_per_run=cap)
+    one = Decimal(1) if auth is Auth.PAID_KEY else None
+    price = one if provider in NEEDS_PRICES else None
+    return JobSettings(
+        provider=provider,
+        auth=auth,
+        max_usd_per_run=one,
+        input_usd_per_million=price,
+        output_usd_per_million=price,
+    )
 
 
 def test_every_supported_sign_in_has_a_credential() -> None:
@@ -99,5 +107,5 @@ def test_the_env_file_is_optional(tmp_path: Path) -> None:
 
 def test_the_template_lists_every_setting_and_holds_no_value() -> None:
     template = dotenv_values(".env.example")
-    assert set(template) == {source.setting for source in SOURCES.values()}
+    assert set(template) == set(Setting)
     assert not any(template.values())
