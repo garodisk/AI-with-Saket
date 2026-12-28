@@ -199,9 +199,10 @@ video project=wrong-plan version=1 seconds=38.4 cuts=6 pictures=2
 /…/data/dry-run/video/wrong-plan/v1
 ```
 
-In that folder, look at `review.md` first: it lists everything that was cut, and words to check. Then watch `captioned.mp4`.
+In that folder, look at `review.md` first: it lists every word that was cut, longer silences that went, and words to check. A sentence that the speech model missed shows up there as a silence. Then watch `captioned.mp4`.
 
 - A clip you sent from your phone: use its inbox name instead of a file, with `--mode production`.
+- Without `--mode`, only a made-up recording works. That is for trying it out.
 - No model at all: add `--plain`. You get fillers, repeats and pauses cut, and English captions.
 
 ### Ask for changes
@@ -248,7 +249,8 @@ The result is a normal project that you can revise.
 | You see | It means |
 |---|---|
 | `Speech to text isn't installed` | Run `uv sync --extra transcribe` |
-| `Nothing was changed`, with a reason | The request would cut a word that changes the meaning, or names something that isn't there. Say it another way, or name the word |
+| `Nothing was changed`, with a reason | The request would cut a word that changes the meaning, or names something that isn't there. To cut such a word on purpose, quote it: `cut 'usually'` |
+| `FFmpeg couldn't finish` | `ffmpeg-error.txt` in the project's folder has the reason |
 | `… isn't where it was` | A recording moved. `video add` it again from its new place |
 | Wrong words in captions | Try a larger model in `config/speech.toml`, or correct them with a request |
 

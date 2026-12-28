@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from itertools import pairwise
 from pathlib import Path
 
 from pydantic import Field, model_validator
@@ -64,10 +65,25 @@ class Template(StrEnum):
     FLOW = "flow"  # steps with arrows between them
 
 
+LINES = {
+    Template.POINTS: (1, 4),
+    Template.COMPARE: (2, 2),
+    Template.NUMBER: (1, 1),
+    Template.FLOW: (2, 4),
+}
+
+
 class Card(Record):
     template: Template
     title: str
-    lines: list[str] = Field(max_length=4)
+    lines: list[str]
+
+    @model_validator(mode="after")
+    def right_number_of_lines(self) -> "Card":
+        least, most = LINES[self.template]
+        if not least <= len(self.lines) <= most:
+            raise ValueError(f"a {self.template} card needs {least} to {most} lines")
+        return self
 
 
 class Place(StrEnum):
@@ -129,13 +145,22 @@ class Project(Record):
     def fits_together(self) -> "Project":
         if len(self.captions) != len(self.words):
             raise ValueError("there must be one caption for each word")
-        known = {item.name for item in self.media}
+        lengths = {item.name: item.seconds for item in self.media}
+        if len({version.number for version in self.versions}) < len(self.versions):
+            raise ValueError("two versions have the same number")
         for version in self.versions:
             for span in [*version.cuts, *version.inserts]:
                 if self.words and span.last > len(self.words):
                     raise ValueError(f"version {version.number} names a word that doesn't exist")
-            if any(i.media and i.media not in known for i in version.inserts):
-                raise ValueError(f"version {version.number} shows a file that wasn't added")
+            for one, two in pairwise(sorted(version.inserts, key=lambda insert: insert.first)):
+                if two.first <= one.last:
+                    raise ValueError(f"version {version.number} shows two pictures at once")
+            for insert in version.inserts:
+                if insert.media and insert.media not in lengths:
+                    raise ValueError(f"version {version.number} shows a file that wasn't added")
+                length = lengths.get(insert.media or "", 0)
+                if length and insert.media_from >= length:
+                    raise ValueError(f"version {version.number} starts a clip after its end")
         return self
 
     @property

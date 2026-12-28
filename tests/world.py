@@ -119,6 +119,7 @@ class World:
             lambda: self.speech or MadeUpSpeech(),
             lambda: self.avatars or MadeUpAvatars(),
             LocalStore(self.local),
+            LocalStore(self.local),
             self.now,
         )
 

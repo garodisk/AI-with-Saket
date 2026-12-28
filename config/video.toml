@@ -11,14 +11,19 @@ pause_left = 0.35          # to this
 cut_asides = true          # let a model suggest cutting whole sentences such as "let me start again"
 most_cut_share = 0.35      # never cut more than this share of the words automatically
 fillers = ["um", "umm", "uh", "uhh", "uhm", "erm", "hmm", "mmm", "अम्म", "उम्म"]
-# Words that change the meaning. An automatic cut never removes them.
+# Words that change the meaning. An automatic cut never removes them, nor any figure.
 protected = [
   "not", "no", "never", "unless", "except", "only", "usually", "sometimes", "often", "maybe",
   "might", "may", "could", "probably", "about", "almost", "most", "some", "few", "but", "however",
   "if", "until", "without", "against", "don't", "doesn't", "didn't", "can't", "cannot", "won't",
-  "isn't", "aren't", "wasn't", "shouldn't",
+  "isn't", "aren't", "wasn't", "weren't", "shouldn't", "wouldn't", "couldn't", "haven't",
+  "hasn't", "hadn't", "nothing", "none", "nobody", "neither", "nor", "rarely", "hardly", "least",
+  "although", "though", "half", "twice", "two", "three", "four", "five", "six", "seven", "eight",
+  "nine", "ten", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+  "hundred", "thousand", "million", "billion", "lakh", "crore", "percent",
   "nahi", "nahin", "mat", "lekin", "par", "agar", "sirf", "shayad", "aksar", "kabhi", "bina",
   "नहीं", "नही", "मत", "लेकिन", "पर", "अगर", "सिर्फ", "शायद", "अक्सर", "कभी", "बिना",
+  "दो", "तीन", "चार", "पांच", "पाँच", "दस", "बीस", "पचास", "सौ", "हजार", "हज़ार", "लाख", "करोड़",
 ]
 
 [captions]

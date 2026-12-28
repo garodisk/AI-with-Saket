@@ -20,6 +20,7 @@ from saket_os.video.answers import (
     Visuals,
 )
 from saket_os.video.project import (
+    LINES,
     Card,
     Cut,
     CutReason,
@@ -35,19 +36,14 @@ from saket_os.video.timing import Timeline, clock, sentences, timeline
 
 TITLE_CHARACTERS, LINE_CHARACTERS = 48, 60
 WORDS_AT_ONCE = 80
-LINES = {
-    Template.POINTS: (1, 4),
-    Template.COMPARE: (2, 2),
-    Template.NUMBER: (1, 1),
-    Template.FLOW: (2, 4),
-}
 LANGUAGES = {"en": "English", "hi": "Hindi or Hinglish"}
 
 
 def bare(text: str) -> str:
     """A word without case or punctuation, for comparing."""
     plain = text.replace("\u2019", "'").casefold()
-    return re.sub(r"^[^\w]+|[^\w\u0900-\u097f]+$", "", plain)
+    # Vowel signs aren't \w, and the full stop of Hindi sits between them.
+    return re.sub(r"^[^\w]+|[^\w\u0900-\u0963\u0966-\u097f]+$", "", plain)
 
 
 def in_latin(text: str) -> bool:
@@ -58,7 +54,30 @@ def in_latin(text: str) -> bool:
 def protected_in(words: Sequence[Word], numbers: Iterable[int], rules: CutRules) -> list[str]:
     """Words among these that change the meaning, and figures."""
     chosen = (bare(words[number - 1].text) for number in numbers)
-    return [word for word in chosen if word in rules.protected or re.search(r"\d", word)]
+    return [word for word in chosen if matters(word, rules)]
+
+
+def matters(word: str, rules: CutRules) -> bool:
+    return bare(word) in rules.protected or bool(re.search(r"\d", word))
+
+
+QUOTED = re.compile(r"""(?<!\w)['"\u201c\u2018](.+?)['"\u201d\u2019](?!\w)""")
+VERB = re.compile(
+    r"\b(?:(?P<keep>keep\w*|leave|restore|bring|(?:don't|do not|not|never|without) \w+)"
+    r"|(?P<cut>cut\w*|remove|delete|drop|take out))\b",
+    re.IGNORECASE,
+)
+
+
+def named_to_cut(request: str) -> set[str]:
+    """Words the owner quotes after asking to cut them: cut 'usually'. Not keep 'usually'."""
+    plain = request.replace("\u2019t", "'t")
+    named: set[str] = set()
+    for quote in QUOTED.finditer(plain):
+        verbs = list(VERB.finditer(QUOTED.sub(" ", plain[: quote.start()])))
+        if verbs and verbs[-1]["cut"]:
+            named |= {bare(word) for word in quote[1].split()}
+    return named
 
 
 # Cuts that code can decide
@@ -388,6 +407,9 @@ def _apply(
             new.captions = change.action is Action.CAPTIONS_ON
             return f"captions {'on' if new.captions else 'off'}"
         case Action.COVER_TITLE:
+            said = [*spoken(project, new), request]
+            if why := card_problem(change.text, [""], Template.NUMBER, said):
+                raise ChangeError(f"The cover title: {why}")
             new.cover_title = change.text
             return f'cover title: "{change.text}"'
         case Action.REMOVE_PICTURE:
@@ -398,19 +420,28 @@ def _apply(
             return _show(project, new, change, request, settings)
         case Action.SPELL:
             _span(change.first, change.first, words)
-            if not change.text or not in_latin(change.text):
-                raise ChangeError("A caption needs Latin letters")
+            if not re.fullmatch(r"\S+", change.text) or not in_latin(change.text):
+                raise ChangeError("A caption needs one word in Latin letters")
+            old = project.caption(change.first, new)
+            said = words[change.first - 1].text
+            asked = {bare(word) for word in request.split()}
+            risky = any(matters(word, settings.cut) for word in (said, old, change.text))
+            if risky and bare(change.text) not in asked:
+                raise ChangeError(
+                    f'"{old}" would become "{change.text}", which can change the meaning. '
+                    "Write the new spelling in the request if that is what you want"
+                )
             new.spelling = new.spelling | {change.first: change.text}
-            return f'word {change.first} is written "{change.text}"'
+            return f'"{old}" is written "{change.text}"'
         case Action.CUT:
             span = _span(change.first, change.last, words)
             fresh = [n for n in span.numbers if n not in new.cut_words]
-            named = {bare(word) for word in request.split()}
+            named = named_to_cut(request)
             held = [w for w in protected_in(words, fresh, settings.cut) if w not in named]
             if held:
                 raise ChangeError(
                     f"That would cut {held}, which can change the meaning. "
-                    "Name the word in the request if that is what you want"
+                    f"If that is what you want, quote it: cut '{held[0]}'"
                 )
             new.cuts = [*new.cuts, Cut(first=span.first, last=span.last, reason=CutReason.ASKED)]
             return f'cut "{_quote(words, span)}"'
@@ -488,7 +519,10 @@ def _show(
         card=card,
     )
     new.inserts = sorted([*others, insert], key=lambda insert: insert.first)
-    return f"show {shows} from {clock(start / line.fps)} to {clock(end / line.fps)}"
+    where = "the whole frame" if change.place is Place.FULL else "the upper part"
+    begins = f", starting at {clock(insert.media_from)} in it" if insert.media_from else ""
+    times = f"from {clock(start / line.fps)} to {clock(end / line.fps)}"
+    return f"show {shows} {times} in {where}{begins}"
 
 
 def first_version(
@@ -498,8 +532,14 @@ def first_version(
     words, rules = project.words, settings.cut
     cuts = filler_cuts(words, rules)
     gone = {number for cut in cuts for number in cut.numbers}
-    cuts += repeat_cuts(words, gone)
-    version = Version(number=1, made=now, cuts=cuts, captions=settings.captions.on)
+    changes, most = [], rules.most_cut_share * len(words) - len(gone)
+    for cut in repeat_cuts(words, gone):
+        if len(cut.numbers) > most:
+            changes.append(f'left the repeat "{_quote(words, cut)}" in: too much would be cut')
+            continue
+        cuts.append(cut)
+        most -= len(cut.numbers)
+    version = Version(number=1, made=now, changes=changes, cuts=cuts, captions=settings.captions.on)
     if provider and words:
         if rules.cut_asides:
             version.cuts += aside_cuts(provider, words, version.cut_words, rules)

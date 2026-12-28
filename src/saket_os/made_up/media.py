@@ -24,7 +24,7 @@ TALK = (
 class MadeUpSpeech:
     def transcribe(self, media: Path) -> Transcript:
         media.stat()  # an offline run should notice a missing file too
-        return evenly_timed(TALK if media.suffix in CLIPS else MEMO)
+        return evenly_timed(TALK if media.suffix in (*CLIPS, ".wav") else MEMO)
 
 
 def made_up_recording(path: Path, seconds: float = 13, size: str = "540x960") -> Path:

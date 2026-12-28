@@ -105,6 +105,18 @@ def test_a_lost_answer_is_asked_again_with_the_same_key_and_not_after_a_day(worl
     assert len(set(studio.ordered)) == 1  # HeyGen sees the same request
 
 
+def test_a_refusal_after_a_lost_answer_does_not_open_a_second_order(world: World) -> None:
+    studio = Studio(problem=UncertainError("HeyGen", "didn't answer"))
+    with pytest.raises(UncertainError):
+        orders(world, studio).make(SCRIPT, 1)
+    studio.problem = ServiceError("HeyGen", "wants us to slow down", 429)
+    with pytest.raises(ServiceError):
+        orders(world, studio).make(SCRIPT, 1)
+    studio.problem = None
+    orders(world, studio).make(SCRIPT, 1)
+    assert len(set(studio.ordered)) == 1
+
+
 def test_a_refused_order_needs_a_new_approval(world: World) -> None:
     studio = Studio(problem=ServiceError("HeyGen", "refused the request", 402))
     with pytest.raises(ServiceError):
@@ -134,6 +146,7 @@ def test_only_the_spoken_part_of_a_finished_script_is_used() -> None:
             spoken_script(wrong)
 
 
+@pytest.mark.slow
 def test_a_script_becomes_a_labelled_video(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -155,6 +168,10 @@ def test_a_script_becomes_a_labelled_video(
     made = load_project(LocalStore(world.local), name)
     assert made.media[0].made_with_ai
     assert main(["video", "avatar", "x-1"]) == 1
+    other = small.model_copy(update={"avatar": CHOSEN.model_copy(update={"voice_id": "w"})})
+    monkeypatch.setattr(commands, "load_video_settings", lambda: other)
+    assert main(["video", "avatar", "script-1", "--approve-usd", "3"]) == 0
+    assert "already_made" not in capsys.readouterr().out  # another voice is another video
 
 
 # Our side of HeyGen's documented contract

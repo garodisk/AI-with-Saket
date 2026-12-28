@@ -14,7 +14,7 @@ from saket_os.errors import OwnerError
 from saket_os.inbox.folder import file_checksum
 from saket_os.store import checksum
 from saket_os.video.draw import Drawing
-from saket_os.video.ffmpeg import TO_NORMAL_COLOURS, look_at, run
+from saket_os.video.ffmpeg import ERRORS, TO_NORMAL_COLOURS, look_at, run
 from saket_os.video.plan import shown_frames, version_timeline
 from saket_os.video.project import (
     Insert,
@@ -32,6 +32,7 @@ SOUND_RATE = 48_000
 UNSURE = 0.5
 ENCODE = ["-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 SHEET_COLUMNS = 6
+SILENCE_TO_MENTION = 1.0  # seconds
 
 
 @dataclass
@@ -55,6 +56,11 @@ class Render:
         if self.line.frames < 1:
             raise OwnerError("Nothing would be left of this video")
         self.home.mkdir(parents=True, exist_ok=True)
+        (self.home / ERRORS).unlink(missing_ok=True)
+        # A master can be used again without reading these, so they are checked here.
+        shown = [insert.media for insert in self.version.inserts if insert.media]
+        for name in {self.project.source, *shown}:
+            checked_path(self.project.original(name))
         with tempfile.TemporaryDirectory(dir=self.home, prefix=".making-") as making:
             work = Path(making)
             done = work / "done"
@@ -147,6 +153,7 @@ class Render:
                 str(result.resolve()),
             ],
             work,
+            self.home,
         )
 
     def _cut_graph(self, source: Media) -> list[str]:
@@ -253,6 +260,7 @@ class Render:
                 str((done / "captioned.mp4").resolve()),
             ],
             work,
+            self.home,
         )
 
     def _caption_pictures(self) -> Iterator[tuple[int, Image.Image]]:
@@ -287,6 +295,7 @@ class Render:
                 *("-vf", self._whole_frame(source), "-frames:v", "1", "cover.png"),
             ],
             work,
+            self.home,
         )
         with Image.open(work / "cover.png") as picture:
             cover = self.drawing.cover(picture, self.version.cover_title)
@@ -304,6 +313,7 @@ class Render:
                 *("-frames:v", "1", str((done / "sheet.jpg").resolve())),
             ],
             work,
+            self.home,
         )
 
     def _check(self, file: Path) -> None:
@@ -333,6 +343,20 @@ def edits_file(line: Timeline) -> str:
     return text.getvalue()
 
 
+def silent_cuts(project: Project, version: Version, line: Timeline) -> list[str]:
+    """What was removed without a word in it. It may be a sentence that wasn't heard."""
+    total = int(project.original(project.source).seconds * line.fps)
+    edges = [0, *(e for p in line.pieces for e in (p.first_frame, p.last_frame)), total]
+    cut = [project.words[number - 1] for number in sorted(version.cut_words)]
+    found = []
+    for first, last in zip(edges[::2], edges[1::2], strict=True):
+        start, end = first / line.fps, last / line.fps
+        spoken = sum(max(0.0, min(end, w.end) - max(start, w.start)) for w in cut)
+        if end - start - spoken > SILENCE_TO_MENTION:
+            found.append(f"{clock(start)} to {clock(end)} of the recording: no words were heard")
+    return found
+
+
 def review_file(project: Project, version: Version, line: Timeline, settings: VideoSettings) -> str:
     words = project.words
 
@@ -353,6 +377,7 @@ def review_file(project: Project, version: Version, line: Timeline, settings: Vi
         for number, word in enumerate(words, start=1)
         if word.sure < UNSURE and number not in version.cut_words
     ]
+    silences = silent_cuts(project, version, line)
     was = project.original(project.source).seconds
     parts = [
         f"# {project.name}, version {version.number}",
@@ -361,6 +386,7 @@ def review_file(project: Project, version: Version, line: Timeline, settings: Vi
     for heading, lines in (
         ("Changed in this version", version.changes),
         ("Cut out", [f'"{said(c.first, c.last)}" ({c.reason.value})' for c in version.cuts]),
+        ("Cut out without words. Check that nothing is missing", silences),
         ("On screen", pictures),
         ("Check the spelling. The program wasn't sure of these words", unsure),
     ):

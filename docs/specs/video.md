@@ -4,7 +4,7 @@ A recording, or an AI avatar made from a script, becomes an editable vertical vi
 
 ## A project
 
-`saket video new talk.mov` makes a project in `data/<kind of run>/video/<name>/`:
+`saket video new talk.mov --mode dry-run` makes a project in `data/<kind of run>/video/<name>/`:
 
 - `project.json` holds the words with their times, and every version: what is cut, how captions are spelled, what is shown and when. Pictures and cards are attached to words, so they stay in place when something else is cut.
 - Recordings and pictures are **originals**. The project keeps their place and checksum. The program only reads them, and refuses to render if one is missing or has changed.
@@ -18,7 +18,7 @@ A recording, or an AI avatar made from a script, becomes an editable vertical vi
 | `cover.jpg` | The cover, with its title |
 | `sheet.jpg` | One picture every two seconds, for a quick look |
 | `edits.csv` | Every kept piece: its time in the recording and in the result |
-| `review.md` | Everything that was cut, what is shown, and words the program wasn't sure of |
+| `review.md` | Every word that was cut, every second or more that went because no words were heard, what is shown, and words the program wasn't sure of |
 
 ## The first cut
 
@@ -29,9 +29,9 @@ A recording, or an AI avatar made from a script, becomes an editable vertical vi
 
 **What an automatic cut can't do:**
 
-- Remove a word that changes the meaning, such as "unless", "usually" or "नहीं", or a number. The list is in `config/video.toml`. An exact repeat may go, because its copy stays.
+- Remove a word that changes the meaning, such as "unless", "usually" or "नहीं", or a number, in figures or in words. The list is in `config/video.toml`. "One" isn't on it, because "one second" is a common aside. An exact repeat may go, because its copy stays.
 - Remove part of a sentence, apart from fillers and exact repeats.
-- Remove more than the share in the settings.
+- Remove more than the share in the settings. Fillers are cut first, then repeats, then asides. `review.md` names a repeat that stayed for this reason.
 
 `--plain` uses no model: only fillers, repeats, pauses and captions.
 
@@ -50,7 +50,9 @@ A recording, or an AI avatar made from a script, becomes an editable vertical vi
 
 `saket video revise <project> "keep 'usually' and replace the picture at 0:12 with demo"` makes a new version. A model turns the request into a list of exact changes, and code applies them to a copy of the last version. Everything not on the list stays as it was, and the list is printed.
 
-- A change that would remove a protected word is refused, unless the request itself has that word.
+- A change that would remove a protected word is refused, unless the request quotes that word after asking to cut it: `cut 'usually'`. An ordinary "could you cut the end" doesn't count, and neither does `keep 'usually'`.
+- A caption can be respelled, one word at a time. If the old or new spelling is a protected word or has a figure, the new one must be in the request.
+- A figure in a cover title or on a card must have been said in the video, or be in the request.
 - `--from 2` starts from version 2. Editing `project.json` by hand and running `saket video render <project>` works too.
 
 ## AI avatars
@@ -59,7 +61,7 @@ Only HeyGen for now, and always paid.
 
 - `saket video avatar script-1` shows the words to be spoken and the estimated price, and stops. The price per minute is a setting, because HeyGen's documentation gives none.
 - `--approve-usd 2` allows that one video, if the estimate is no more than that and no more than `max_usd_per_video`.
-- The request is recorded before it is sent. Running the command again carries on with the same video and never orders a second one. If it can't tell whether an order went through and HeyGen no longer remembers the request, it stops and says so.
+- The request is recorded before it is sent, in `data/avatars/` for every kind of run together, so that a script tried in a dry run isn't bought again in production. Another avatar or voice is another video. Running the command again carries on with the same video and never orders a second one. If it can't tell whether an order went through and HeyGen no longer remembers the request, it stops and says so.
 - A script with an open `[Your take: …]` or an outdated fact is refused.
 - The finished video becomes a normal project, marked as made with AI, so that publishing can label it.
 

@@ -13,12 +13,12 @@ from saket_os.errors import OwnerError, ServiceError
 from saket_os.evidence import Record
 from saket_os.http import Http
 from saket_os.store import LocalStore, load, save
-from saket_os.video.project import FOLDER
 from saket_os.video.settings import AvatarSettings
 
 API = "https://api.heygen.com"
 MOST_CHARACTERS = 5000
 # HeyGen remembers a request's key for 24 hours. Within that time, repeating it is safe.
+FOLDER = "avatars"  # orders and films, for every kind of run together
 KEY_REMEMBERED = timedelta(hours=23)
 SECONDS_BETWEEN_LOOKS = 15
 MOST_LOOKS = 120
@@ -140,10 +140,10 @@ class Orders:
         return hashlib.sha256(chosen.encode()).hexdigest()[:12]
 
     def _path(self, name: str) -> str:
-        return f"{FOLDER}/avatars/{name}.json"
+        return f"{FOLDER}/{name}.json"
 
     def file(self, name: str) -> Path:
-        return self.store.root / FOLDER / "avatars" / f"{name}.mp4"
+        return self.store.root / FOLDER / f"{name}.mp4"
 
     def find(self, script: str) -> Order | None:
         return load(self.store, self._path(self.name_of(script)), Order)
@@ -152,6 +152,7 @@ class Orders:
         """Orders the video if that was approved, waits for it and brings it here."""
         name = self.name_of(script)
         order = self.find(script)
+        new = order is None or order.state is OrderState.REFUSED
         if order is None or order.state is OrderState.REFUSED:
             self._check(script, approved_usd)
             attempt = order.attempt + 1 if order else 1
@@ -164,7 +165,7 @@ class Orders:
             )
             save(self.store, self._path(name), order)
         if order.state is OrderState.SENDING:
-            order = self._send(name, order, script)
+            order = self._send(name, order, script, new)
         if order.state is OrderState.ORDERED:
             order = self._wait(name, order)
         return self.file(name)
@@ -188,7 +189,7 @@ class Orders:
         if price > settings.max_usd_per_video:
             raise OwnerError(f"The estimate is {price} dollars, more than max_usd_per_video allows")
 
-    def _send(self, name: str, order: Order, script: str) -> Order:
+    def _send(self, name: str, order: Order, script: str, new: bool) -> Order:
         if self.now() - order.at > KEY_REMEMBERED:
             raise OwnerError(
                 "It isn't known whether HeyGen got this order, and it's too late to ask again "
@@ -197,7 +198,9 @@ class Orders:
         try:
             video = self.avatars.order(script, self.settings, order.key)
         except ServiceError as error:
-            if type(error) is ServiceError and error.status and 400 <= error.status < 500:
+            # A refusal now says nothing about an earlier send whose answer was lost.
+            refused = type(error) is ServiceError and 400 <= (error.status or 0) < 500
+            if new and refused:
                 order = order.model_copy(update={"state": OrderState.REFUSED})
                 save(self.store, self._path(name), order)
             raise

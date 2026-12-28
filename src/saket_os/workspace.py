@@ -39,6 +39,7 @@ class Workspace:
     speech: Callable[[], Speech]
     avatars: Callable[[], Avatars]
     local: LocalStore  # for videos, which stay on this computer in every kind of run
+    paid: LocalStore  # orders that cost money, so that no kind of run buys one twice
     now: Callable[[], datetime] = utc_now
     _providers: dict[Job, Provider] = field(default_factory=dict)
 
@@ -76,6 +77,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             local_speech,
             lambda: heygen(environment),
             LocalStore(DATA / mode),
+            LocalStore(DATA),
         )
     return Workspace(
         mode,
@@ -87,6 +89,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         local_speech,
         lambda: heygen(environment),
         LocalStore(DATA / mode),
+        LocalStore(DATA),
     )
 
 
@@ -103,6 +106,7 @@ def offline_workspace(
     store: Store, now: Callable[[], datetime] = utc_now, local: LocalStore | None = None
 ) -> Workspace:
     """Made-up pages and answers. No credential is read and nothing leaves the computer."""
+    local = local or LocalStore(DATA / RunMode.OFFLINE)
     return Workspace(
         RunMode.OFFLINE,
         store,
@@ -112,6 +116,7 @@ def offline_workspace(
         lambda: MadeUpInbox(now),
         MadeUpSpeech,
         MadeUpAvatars,
-        local or LocalStore(DATA / RunMode.OFFLINE),
+        local,
+        local,
         now,
     )

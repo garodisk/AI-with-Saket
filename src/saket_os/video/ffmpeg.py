@@ -12,11 +12,13 @@ from saket_os.errors import OwnerError
 
 PICTURES = {".png", ".jpg", ".jpeg", ".webp"}
 HDR_CURVES = ("arib-std-b67", "smpte2084")  # what an iPhone and most HDR cameras record
+# Mobius leaves everything but the brightest parts as it is. Hable makes the whole picture darker.
 TO_NORMAL_COLOURS = (
-    "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,"
+    "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:param=0.8:desat=0,"
     "zscale=t=bt709:m=bt709:r=tv,"
 )
 LONGEST_RUN_SECONDS = 3600
+ERRORS = "ffmpeg-error.txt"
 
 
 @dataclass(frozen=True)
@@ -41,19 +43,27 @@ def _ffmpeg(arguments: Sequence[str], folder: Path | None = None) -> subprocess.
     )
 
 
-def run(step: str, arguments: Sequence[str], folder: Path) -> None:
-    """Runs one step in a folder. What went wrong is written there, not in the log."""
+def run(step: str, arguments: Sequence[str], folder: Path, errors: Path | None = None) -> None:
+    """Runs one step in a folder. What went wrong is written to a file, not to the log."""
     try:
         done = _ffmpeg(["-y", "-loglevel", "error", *arguments], folder)
     except subprocess.TimeoutExpired:
         raise OwnerError(f"FFmpeg took too long: {step}") from None
     if done.returncode != 0:
-        (folder / "ffmpeg-error.txt").write_text(done.stderr)
-        raise OwnerError(f"FFmpeg couldn't finish: {step}. The project's folder says why")
+        (errors or folder).joinpath(ERRORS).write_text(done.stderr)
+        raise OwnerError(f"FFmpeg couldn't finish: {step}. {ERRORS} in its folder says why")
+
+
+def sound_of(path: Path, to: Path) -> None:
+    """The sound as the video plays it. If it starts late, there is silence first."""
+    lined_up = ["-af", "aresample=16000:async=1:first_pts=0", "-ac", "1"]
+    run("reading the sound", ["-i", str(path), "-vn", *lined_up, str(to.resolve())], to.parent)
 
 
 def look_at(path: Path) -> About:
     """What FFmpeg says about a file, as it will be shown: a turned phone's video is turned back."""
+    if path.suffix.lower() in (".heic", ".heif"):
+        raise OwnerError("Save this photo as a JPEG first. HEIC photos don't work here")
     text = _ffmpeg(["-i", str(path)]).stderr
     video = re.search(r"Stream #.*?Video: (.*)", text)
     size = re.search(r"\b(\d{2,5})x(\d{2,5})\b", video[1]) if video else None

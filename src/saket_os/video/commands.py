@@ -1,7 +1,7 @@
 """`saket video …`"""
 
 import argparse
-import hashlib
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -20,7 +20,7 @@ from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode
 from saket_os.store import LocalStore, save
 from saket_os.video.avatar import Orders, estimate
-from saket_os.video.ffmpeg import look_at
+from saket_os.video.ffmpeg import look_at, sound_of
 from saket_os.video.plan import ChangeError, ask_for_changes, caption_words, first_version
 from saket_os.video.project import (
     FOLDER,
@@ -123,7 +123,12 @@ def new_project(
     if source.seconds <= 0:
         raise OwnerError("This isn't a video")
     provider = None if plain else workspace.provider(Job.WRITE)
-    heard = workspace.speech().transcribe(Path(source.path)) if source.sound else None
+    heard = None
+    if source.sound:
+        with tempfile.TemporaryDirectory() as folder:
+            sound = Path(folder) / "recording.wav"
+            sound_of(Path(source.path), sound)
+            heard = workspace.speech().transcribe(sound)
     words = [w for w in heard.words if w.start < source.seconds] if heard else []
     project = Project(
         name=name,
@@ -145,6 +150,8 @@ def _recording(workspace: Workspace, options: argparse.Namespace, settings: Vide
             raise OwnerError("Say which recording")
         folder.mkdir(parents=True, exist_ok=True)
         return made_up_recording(folder / "made-up.mp4")
+    if workspace.mode is RunMode.OFFLINE:
+        raise OwnerError("An offline run only makes up words. For a real recording, add --mode")
     if not options.recording.startswith(f"{INBOX}-"):
         return Path(options.recording)
     handled = find(workspace.store, options.recording)
@@ -271,14 +278,14 @@ def run_avatar(options: argparse.Namespace) -> int:
     if state_of(workspace.store, book, draft, claims) is State.OUTDATED:
         raise OwnerError("A fact in this script was corrected. Make the script again first")
     script = spoken_script(read_text(workspace.store, book, draft))
-    orders = Orders(workspace.local, avatars, settings.avatar, workspace.now)
+    orders = Orders(workspace.paid, avatars, settings.avatar, workspace.now)
     if orders.find(script) is None:
         seconds, price = estimate(script, settings.avatar)
         show_private(script)
         log(Event.VIDEO, estimated_seconds=round(seconds), estimated_usd=price)
     file = orders.make(script, options.approve_usd)
     source = media_from(file, "avatar", made_with_ai=True)
-    name = f"avatar-{hashlib.sha256(script.encode()).hexdigest()[:8]}"
+    name = f"avatar-{orders.name_of(script)[:8]}"
     if workspace.local.read(project_path(name)) is None:
         project = new_project(workspace, source, name, settings)
         render(workspace, project, project.latest, settings)

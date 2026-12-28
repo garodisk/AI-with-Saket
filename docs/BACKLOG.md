@@ -31,6 +31,8 @@ Nothing yet.
 | 12 | 2026-12-28 | Video projects stay in `data/` on one Mac. Copy that folder to move them |
 | 13 | 2026-12-28 | Captions follow the times the speech model gives, which can be a tenth of a second off |
 | 14 | 2026-12-28 | A landscape recording is cropped to its middle. It doesn't follow the speaker |
+| 15 | 2026-12-28 | More than about a second without words is always shortened, also when something is being shown silently. `review.md` lists it, and `longest_pause` in `config/video.toml` changes it for every video |
+| 16 | 2026-12-28 | HEIC photos can't be shown in a video. Save them as JPEG |
 | 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |

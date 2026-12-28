@@ -60,7 +60,7 @@ max-complexity = 15
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers -q"
-markers = ["slow: runs the real checks or hooks in a throwaway copy of the project"]
+markers = ["slow: makes real videos, or runs the real checks in a throwaway copy of the project"]
 
 [tool.coverage.run]
 source = ["saket_os"]
