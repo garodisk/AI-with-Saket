@@ -210,6 +210,14 @@ def test_gemini_watches_a_video() -> None:
     assert service.requests[0].headers["x-goog-api-key"] == "key"
 
 
+def test_gemini_is_asked_for_only_the_beginning_of_a_long_video() -> None:
+    service = Service(httpx.Response(200, json={"promptFeedback": {}}))
+    request = Request("Watch", Line, video_url="https://youtube.com/watch?v=abc", video_minutes=45)
+    with pytest.raises(ProviderError):
+        gemini(service).run(request)
+    assert service.sent()["contents"][0]["parts"][0]["videoMetadata"] == {"endOffset": "2700s"}
+
+
 def test_a_video_gemini_refuses_is_an_error() -> None:
     service = Service(httpx.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}}))
     with pytest.raises(ProviderError, match="no answer"):

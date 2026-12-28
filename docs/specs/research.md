@@ -8,6 +8,7 @@ One private edition a week, built from public sources. Code decides what is coll
 |---|---|---|
 | `headlines` | Code reads the feeds. A model with web search adds what they miss | Dates, duplicates, https only |
 | `x` | Code searches X and ranks the posts. Then a model with X search adds what people discuss | Real post addresses, dates, duplicates, places kept for unlisted accounts |
+| `videos` | Code asks YouTube how long the new videos are and which are watched most | Length, live streams, a limit for each channel |
 | `events` | Model groups headlines and posts, and picks the week's events | Every ID exists and is used once |
 | `sources` | Code opens the pages. A model watches the videos | Public addresses only, size limits |
 | `posts` | Model searches X for posts about the chosen events, once | Real post addresses only |
@@ -20,6 +21,21 @@ One private edition a week, built from public sources. Code decides what is coll
 - Links are added by code from the evidence. Any address a model writes is removed.
 - A claim that rests on a model's video notes, on a headline alone, or on a post the search tool didn't list as a source has low confidence and says why.
 - Everything outside is passed as material, apart from the instructions. The writing step has no tools. The web search step can only search.
+
+## Which headlines are shown
+
+A model can't read everything, so code first makes a list of at most `candidates`.
+
+- Every source's five newest come before any source's sixth, by `priority` and then by kind of evidence. A busy source can't push out the others.
+- A source with `only_ai` keeps only what mentions AI.
+- Each headline is shown with what the source list says about it: who it is, its audience and its language.
+
+## Videos
+
+- Channels are read through their public feeds. With `SAKET_YOUTUBE_API_KEY`, code also learns each video's length and views. It leaves out clips under `shortest_minutes` and unfinished live streams, and offers the most watched each day first. Without the key every video is offered, and that is a gap.
+- An edition watches at most `watched` videos and `minutes_total` minutes. Of a longer video, only the first `minutes_each` minutes are watched, and the notes say so.
+- The notes are a model's own words, never a transcript, so claims from them have low confidence.
+- View counts are used once and not saved, because YouTube limits how long they may be kept.
 
 ## Posts on X
 

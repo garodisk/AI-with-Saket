@@ -44,7 +44,10 @@ class GeminiProvider:
             raise ProviderError("gemini is only set up to read text and videos")
         parts: list[dict[str, Any]] = [{"text": prompt(request)}]
         if request.video_url:
-            parts.insert(0, {"fileData": {"fileUri": request.video_url}})
+            video: dict[str, Any] = {"fileData": {"fileUri": request.video_url}}
+            if request.video_minutes:
+                video["videoMetadata"] = {"endOffset": f"{request.video_minutes * 60}s"}
+            parts.insert(0, video)
         body = {
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {

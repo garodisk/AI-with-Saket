@@ -1,189 +1,691 @@
 # Where research looks. Add, remove or edit entries freely. docs/USER_GUIDE.md has examples.
 #
-#   kind = "official"    the company or project itself. Preferred as evidence
-#   kind = "repository"  GitHub releases (add /releases.atom to a repository's address)
-#   kind = "research"    papers and research labs
-#   kind = "news"        journalists
-#   kind = "community"   independent writers and discussion
-#   kind = "video"       a YouTube channel: use its channel ID in the address
+#   kind      how good it is as evidence
+#             official    the company or project itself. Preferred
+#             repository  GitHub releases (add /releases.atom to a repository's address)
+#             research    papers and research labs
+#             news        journalists
+#             community   independent writers and discussion
+#             video       a YouTube channel: use its channel ID in the address
+#   who       company, project, research, founder, engineer, educator, podcast, investor or news
+#   audience  who it speaks to: general, professionals or engineers
+#   language  english unless it says hindi or hinglish
+#   priority  1, 2 or 3. When there are too many headlines, 3 is left out first. 2 unless it says
+#   only_ai   true for a source that also covers other things: keeps what mentions AI
 #
 # This file is public. Don't add a private or paid feed address.
+# Every feed and channel here answered on 2026-12-28.
+
+# Companies and labs
 
 [[feeds]]
 name = "OpenAI"
 url = "https://openai.com/news/rss.xml"
 kind = "official"
+who = "company"
+audience = "general"
+priority = 1
 
 [[feeds]]
 name = "Google DeepMind"
 url = "https://deepmind.google/blog/rss.xml"
 kind = "official"
+who = "company"
+audience = "general"
+priority = 1
 
 [[feeds]]
 name = "Google AI"
 url = "https://blog.google/technology/ai/rss/"
 kind = "official"
+who = "company"
+audience = "general"
+priority = 1
+
+[[feeds]]
+name = "Mistral"
+url = "https://mistral.ai/rss.xml"
+kind = "official"
+who = "company"
+audience = "engineers"
+priority = 1
+
+[[feeds]]
+name = "Microsoft"
+url = "https://blogs.microsoft.com/feed/"
+kind = "official"
+who = "company"
+audience = "professionals"
+only_ai = true
+
+[[feeds]]
+name = "Meta"
+url = "https://about.fb.com/news/feed/"
+kind = "official"
+who = "company"
+audience = "general"
+only_ai = true
 
 [[feeds]]
 name = "Hugging Face"
 url = "https://huggingface.co/blog/feed.xml"
 kind = "official"
+who = "company"
+audience = "engineers"
 
 [[feeds]]
 name = "NVIDIA"
 url = "https://blogs.nvidia.com/feed/"
 kind = "official"
+who = "company"
+audience = "engineers"
 
 [[feeds]]
 name = "AWS Machine Learning"
 url = "https://aws.amazon.com/blogs/machine-learning/feed/"
 kind = "official"
+who = "company"
+audience = "engineers"
+priority = 3
 
 [[feeds]]
 name = "Engineering at Meta"
 url = "https://engineering.fb.com/feed/"
 kind = "official"
+who = "company"
+audience = "engineers"
+only_ai = true
 
 [[feeds]]
 name = "GitHub AI"
 url = "https://github.blog/ai-and-ml/feed/"
 kind = "official"
+who = "company"
+audience = "engineers"
+
+[[feeds]]
+name = "Cursor"
+url = "https://cursor.com/changelog/rss.xml"
+kind = "official"
+who = "company"
+audience = "engineers"
 
 [[feeds]]
 name = "Google Research"
 url = "https://research.google/blog/rss/"
 kind = "research"
+who = "research"
+audience = "engineers"
 
 [[feeds]]
 name = "Microsoft Research"
 url = "https://www.microsoft.com/en-us/research/feed/"
 kind = "research"
+who = "research"
+audience = "engineers"
+
+
+# Open source
 
 [[feeds]]
 name = "Claude Code releases"
 url = "https://github.com/anthropics/claude-code/releases.atom"
 kind = "repository"
+who = "project"
+audience = "engineers"
 
 [[feeds]]
 name = "Codex releases"
 url = "https://github.com/openai/codex/releases.atom"
 kind = "repository"
+who = "project"
+audience = "engineers"
+
+[[feeds]]
+name = "Gemini CLI releases"
+url = "https://github.com/google-gemini/gemini-cli/releases.atom"
+kind = "repository"
+who = "project"
+audience = "engineers"
+
+[[feeds]]
+name = "OpenAI Agents SDK releases"
+url = "https://github.com/openai/openai-agents-python/releases.atom"
+kind = "repository"
+who = "project"
+audience = "engineers"
 
 [[feeds]]
 name = "Model Context Protocol releases"
 url = "https://github.com/modelcontextprotocol/modelcontextprotocol/releases.atom"
 kind = "repository"
+who = "project"
+audience = "engineers"
+
+[[feeds]]
+name = "Model Context Protocol"
+url = "https://blog.modelcontextprotocol.io/index.xml"
+kind = "official"
+who = "project"
+audience = "engineers"
 
 [[feeds]]
 name = "Transformers releases"
 url = "https://github.com/huggingface/transformers/releases.atom"
 kind = "repository"
+who = "project"
+audience = "engineers"
 
 [[feeds]]
 name = "vLLM releases"
 url = "https://github.com/vllm-project/vllm/releases.atom"
 kind = "repository"
+who = "project"
+audience = "engineers"
+priority = 3
+
+[[feeds]]
+name = "llama.cpp releases"
+url = "https://github.com/ggml-org/llama.cpp/releases.atom"
+kind = "repository"
+who = "project"
+audience = "engineers"
+priority = 3
 
 [[feeds]]
 name = "Ollama releases"
 url = "https://github.com/ollama/ollama/releases.atom"
 kind = "repository"
+who = "project"
+audience = "engineers"
+
+[[feeds]]
+name = "ComfyUI releases"
+url = "https://github.com/comfyanonymous/ComfyUI/releases.atom"
+kind = "repository"
+who = "project"
+audience = "engineers"
+priority = 3
 
 [[feeds]]
 name = "LangGraph releases"
 url = "https://github.com/langchain-ai/langgraph/releases.atom"
 kind = "repository"
+who = "project"
+audience = "engineers"
+priority = 3
+
+
+# News
 
 [[feeds]]
 name = "TechCrunch AI"
 url = "https://techcrunch.com/category/artificial-intelligence/feed/"
 kind = "news"
+who = "news"
+audience = "general"
 
 [[feeds]]
 name = "The Verge AI"
 url = "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
 kind = "news"
+who = "news"
+audience = "general"
 
 [[feeds]]
 name = "Ars Technica AI"
 url = "https://arstechnica.com/ai/feed/"
 kind = "news"
+who = "news"
+audience = "general"
 
 [[feeds]]
 name = "MIT Technology Review AI"
 url = "https://www.technologyreview.com/topic/artificial-intelligence/feed"
 kind = "news"
+who = "news"
+audience = "general"
+
+[[feeds]]
+name = "The Rundown"
+url = "https://www.therundown.ai/feed"
+kind = "news"
+who = "news"
+audience = "professionals"
+
+[[feeds]]
+name = "Ben's Bites"
+url = "https://www.bensbites.com/feed"
+kind = "news"
+who = "news"
+audience = "professionals"
+
+[[feeds]]
+name = "Rest of World"
+url = "https://restofworld.org/feed/latest/"
+kind = "news"
+who = "news"
+audience = "general"
+only_ai = true
+
+
+# India
 
 [[feeds]]
 name = "Analytics India Magazine"
 url = "https://analyticsindiamag.com/feed/"
 kind = "news"
+who = "news"
+audience = "professionals"
+priority = 1
+
+[[feeds]]
+name = "Indian Express AI"
+url = "https://indianexpress.com/section/technology/artificial-intelligence/feed/"
+kind = "news"
+who = "news"
+audience = "general"
+
+[[feeds]]
+name = "MediaNama"
+url = "https://www.medianama.com/feed/"
+kind = "news"
+who = "news"
+audience = "professionals"
+only_ai = true
+
+[[feeds]]
+name = "Inc42"
+url = "https://inc42.com/feed/"
+kind = "news"
+who = "news"
+audience = "professionals"
+only_ai = true
+
+[[feeds]]
+name = "YourStory"
+url = "https://yourstory.com/feed"
+kind = "news"
+who = "news"
+audience = "professionals"
+only_ai = true
+
+
+# Writers, engineers and investors
 
 [[feeds]]
 name = "Simon Willison"
 url = "https://simonwillison.net/atom/everything/"
 kind = "community"
+who = "engineer"
+audience = "engineers"
+priority = 1
 
 [[feeds]]
 name = "Latent Space"
 url = "https://www.latent.space/feed"
 kind = "community"
+who = "engineer"
+audience = "engineers"
+priority = 1
 
 [[feeds]]
 name = "Import AI"
 url = "https://importai.substack.com/feed"
 kind = "community"
+who = "research"
+audience = "engineers"
 
 [[feeds]]
 name = "Interconnects"
 url = "https://www.interconnects.ai/feed"
 kind = "community"
+who = "research"
+audience = "engineers"
+
+[[feeds]]
+name = "Ahead of AI"
+url = "https://magazine.sebastianraschka.com/feed"
+kind = "community"
+who = "research"
+audience = "engineers"
+
+[[feeds]]
+name = "One Useful Thing"
+url = "https://www.oneusefulthing.org/feed"
+kind = "community"
+who = "educator"
+audience = "professionals"
+priority = 1
+
+[[feeds]]
+name = "AI as Normal Technology"
+url = "https://www.normaltech.ai/feed"
+kind = "community"
+who = "research"
+audience = "professionals"
+
+[[feeds]]
+name = "SemiAnalysis"
+url = "https://newsletter.semianalysis.com/feed"
+kind = "community"
+who = "engineer"
+audience = "professionals"
+
+[[feeds]]
+name = "Stratechery"
+url = "https://stratechery.com/feed/"
+kind = "community"
+who = "engineer"
+audience = "professionals"
+only_ai = true
+
+[[feeds]]
+name = "The Pragmatic Engineer"
+url = "https://newsletter.pragmaticengineer.com/feed"
+kind = "community"
+who = "engineer"
+audience = "engineers"
+only_ai = true
+
+[[feeds]]
+name = "Hamel Husain"
+url = "https://hamel.dev/index.xml"
+kind = "community"
+who = "engineer"
+audience = "engineers"
+
+[[feeds]]
+name = "Eugene Yan"
+url = "https://eugeneyan.com/rss/"
+kind = "community"
+who = "engineer"
+audience = "engineers"
+
+[[feeds]]
+name = "Lenny's Newsletter"
+url = "https://www.lennysnewsletter.com/feed"
+kind = "community"
+who = "educator"
+audience = "professionals"
+only_ai = true
+
+[[feeds]]
+name = "Dwarkesh Patel"
+url = "https://www.dwarkesh.com/feed"
+kind = "community"
+who = "podcast"
+audience = "professionals"
+
+[[feeds]]
+name = "a16z"
+url = "https://www.a16z.news/feed"
+kind = "community"
+who = "investor"
+audience = "professionals"
+only_ai = true
+
+[[feeds]]
+name = "Not Boring"
+url = "https://www.notboring.co/feed"
+kind = "community"
+who = "investor"
+audience = "professionals"
+only_ai = true
+
+
+# What people share
 
 [[feeds]]
 name = "Hacker News AI"
 url = "https://hnrss.org/newest?q=AI+OR+LLM&points=150"
 kind = "community"
+who = "project"
+audience = "engineers"
+priority = 1
 links_elsewhere = true  # credit the page it links to, not the list
+
+[[feeds]]
+name = "Product Hunt AI"
+url = "https://www.producthunt.com/feed?category=artificial-intelligence"
+kind = "community"
+who = "project"
+audience = "general"
+priority = 3
+
+
+# YouTube: companies
 
 [[feeds]]
 name = "OpenAI on YouTube"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCXZCJLdBC09xxGZ6gcdrc6A"
 kind = "video"
+who = "company"
+audience = "general"
 
 [[feeds]]
 name = "Anthropic on YouTube"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCrDwWp7EBBv4NwvScIpBDOA"
 kind = "video"
+who = "company"
+audience = "general"
+
+[[feeds]]
+name = "Claude on YouTube"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCV03SRZXJEz-hchIAogeJOg"
+kind = "video"
+who = "company"
+audience = "general"
 
 [[feeds]]
 name = "Google DeepMind on YouTube"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCP7jMXSY2xbc3KCAE0MHQ-A"
 kind = "video"
+who = "company"
+audience = "general"
 
 [[feeds]]
-name = "Andrej Karpathy"
-url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCXUPKJO5MZQN11PqgIvyuvQ"
+name = "IBM Technology"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCKWaEZ-_VweaEx1j62do_vQ"
 kind = "video"
+who = "company"
+audience = "professionals"
+priority = 3
 
-[[feeds]]
-name = "Two Minute Papers"
-url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCbfYPyITQ-7l4upoX8nvctg"
-kind = "video"
+
+# YouTube: news and explanations
 
 [[feeds]]
 name = "AI Explained"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCNJ1Ymd5yFuUPtn21xtRbbw"
 kind = "video"
+who = "educator"
+audience = "professionals"
+priority = 1
+
+[[feeds]]
+name = "The AI Daily Brief"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCKelCK4ZaO6HeEI1KQjqzWA"
+kind = "video"
+who = "educator"
+audience = "professionals"
+priority = 1
+
+[[feeds]]
+name = "Matthew Berman"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCawZsQWqfGSbCI5yjkdVkTA"
+kind = "video"
+who = "educator"
+audience = "general"
+
+[[feeds]]
+name = "Matt Wolfe"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UChpleBmo18P08aKCIgti38g"
+kind = "video"
+who = "educator"
+audience = "general"
+
+[[feeds]]
+name = "Two Minute Papers"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCbfYPyITQ-7l4upoX8nvctg"
+kind = "video"
+who = "educator"
+audience = "general"
+
+[[feeds]]
+name = "Nate B Jones"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC0C-17n9iuUQPylguM1d-lQ"
+kind = "video"
+who = "educator"
+audience = "professionals"
+
+[[feeds]]
+name = "Fireship"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCsBjURrPoezykLs9EqgamOA"
+kind = "video"
+who = "educator"
+audience = "engineers"
+only_ai = true
+
+[[feeds]]
+name = "Yannic Kilcher"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCZHmQk67mSJgfCCTn7xBfew"
+kind = "video"
+who = "research"
+audience = "engineers"
+
+
+# YouTube: building with AI
+
+[[feeds]]
+name = "Andrej Karpathy"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCXUPKJO5MZQN11PqgIvyuvQ"
+kind = "video"
+who = "engineer"
+audience = "engineers"
+priority = 1
+
+[[feeds]]
+name = "AI Engineer"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCLKPca3kwwd-B59HNr-_lvA"
+kind = "video"
+who = "engineer"
+audience = "engineers"
+priority = 1
+
+[[feeds]]
+name = "Nate Herk"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC2ojq-nuP8ceeHqiroeKhBA"
+kind = "video"
+who = "educator"
+audience = "professionals"
+
+[[feeds]]
+name = "Greg Isenberg"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCPjNBjflYl0-HQtUvOx0Ibw"
+kind = "video"
+who = "founder"
+audience = "professionals"
+
+[[feeds]]
+name = "How I AI"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCRYY7IEbkHLH_ScJCu9eWDQ"
+kind = "video"
+who = "educator"
+audience = "professionals"
+
+[[feeds]]
+name = "Sam Witteveen"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC55ODQSvARtgSyc8ThfiepQ"
+kind = "video"
+who = "engineer"
+audience = "engineers"
+
+[[feeds]]
+name = "IndyDevDan"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC_x36zCEGilGpB1m-V4gmjg"
+kind = "video"
+who = "engineer"
+audience = "engineers"
+
+
+# YouTube: conversations
+
+[[feeds]]
+name = "Latent Space on YouTube"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCxBcwypKK-W3GHd_RZ9FZrQ"
+kind = "video"
+who = "podcast"
+audience = "engineers"
+
+[[feeds]]
+name = "No Priors"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCSI7h9hydQ40K5MJHnCrQvw"
+kind = "video"
+who = "investor"
+audience = "professionals"
+
+[[feeds]]
+name = "The Cognitive Revolution"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCjNRVMBVI30Sak_p6HRWhIA"
+kind = "video"
+who = "podcast"
+audience = "professionals"
+
+[[feeds]]
+name = "Dwarkesh Patel on YouTube"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCXl4i9dYBrFOabk0xGmbkRA"
+kind = "video"
+who = "podcast"
+audience = "professionals"
+
+[[feeds]]
+name = "Lenny's Podcast"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC6t1O76G0jYXOAoYCm153dA"
+kind = "video"
+who = "podcast"
+audience = "professionals"
+only_ai = true
+
+[[feeds]]
+name = "Y Combinator"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCcefcZRL2oaA_uBNeo5UOWg"
+kind = "video"
+who = "investor"
+audience = "professionals"
+only_ai = true
+
+
+# YouTube: India
 
 [[feeds]]
 name = "Krish Naik"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCNU_lfiiWBdtULKOw6X0Dig"
 kind = "video"
+who = "educator"
+audience = "engineers"
 
 [[feeds]]
 name = "CampusX"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCCWi3hpnq_Pe03nGxuS7isg"
 kind = "video"
+who = "educator"
+audience = "engineers"
+language = "hindi"
+
+[[feeds]]
+name = "Varun Mayya"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCsQoiOrh7jzKmE8NBofhTnQ"
+kind = "video"
+who = "founder"
+audience = "general"
+
+[[feeds]]
+name = "Vaibhav Sisinty"
+url = "https://www.youtube.com/feeds/videos.xml?channel_id=UClXAalunTPaX1YV185DWUeg"
+kind = "video"
+who = "educator"
+audience = "professionals"
 
 # Searches of X. Every post read costs money, so each search runs once in `every_days` days and
 # reads at most `posts` posts (10 to 100). config/spending.toml has the prices and the limit.

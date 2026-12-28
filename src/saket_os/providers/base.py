@@ -32,6 +32,7 @@ class Request[Output: BaseModel]:
     evidence: str = ""
     web_search: bool = False
     video_url: str | None = None
+    video_minutes: int | None = None  # watch only this much, from the start
     x_search: XSearch | None = None
     max_usd: Decimal | None = None  # what is left of the run's cap, set by Metered
 

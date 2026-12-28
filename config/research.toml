@@ -16,12 +16,19 @@ x = true
 
 [limits]
 candidates = 330        # headlines shown to the model that picks the week's events
-events = 12             # events that are read in depth
+events = 15             # events that are read in depth
 sources_per_event = 4
 characters_per_source = 12000
-videos = 4              # videos watched, each up to about an hour
 x_posts = 25            # posts about the chosen events, found by Grok
 discussions = 12        # posts about anything else people discuss, found by Grok
+
+[videos]
+shown = 60              # videos the model may choose from, the most watched each day first
+most_per_channel = 3
+shortest_minutes = 2    # leaves out clips that are too short to explain anything
+watched = 10            # videos watched for one edition
+minutes_each = 45       # of a longer one, only the beginning is watched
+minutes_total = 300     # Gemini's free tier allows about eight hours a day
 
 [writing]
 report_words = [1500, 8000]
@@ -37,7 +44,8 @@ most = 30                       # the best posts, shown when the week's stories 
 least_from_open_search = 12     # places kept for accounts that config/sources.toml doesn't list
 most_per_author = 2
 confirm = 8                     # posts that Grok reports, looked up at X to check them. Each costs
-# A post must mention one of these to count at all.
+# A post must mention one of these to count at all, and so must a headline from a feed with
+# only_ai in config/sources.toml.
 ai_words = [
     "ai", "llm", "llms", "agent", "agents", "agentic", "gpt", "chatgpt", "openai", "claude",
     "anthropic", "gemini", "grok", "codex", "copilot", "cursor", "deepseek", "qwen", "llama",

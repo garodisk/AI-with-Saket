@@ -58,14 +58,18 @@ You can edit any delivered file. A later run never overwrites your version.
 
 ### Change what it reads
 
-Edit `config/sources.toml`. For a YouTube channel, open its page, view the page source and search for `channel_id`:
+Edit `config/sources.toml`. Its first lines explain every word. For a YouTube channel, open its page, view the page source and search for `channel_id`:
 
 ```toml
 [[feeds]]
 name = "A channel you like"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC…"
 kind = "video"
+who = "educator"
+audience = "engineers"
 ```
+
+Add `priority = 1` for a source you never want to miss, `only_ai = true` for one that covers other things too, and `language = "hindi"` or `"hinglish"` if it isn't in English.
 
 Try it with `uv run saket research collect --mode dry-run`, which needs no credentials. Amounts are in `config/research.toml`, prompts in `config/prompts/`, and the voice in `config/voice.md`.
 

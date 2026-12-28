@@ -3,7 +3,7 @@
 import hashlib
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -107,6 +107,12 @@ _SAME = str.maketrans(
 
 def normalized(text: str) -> str:
     return re.sub(r"\s+", " ", text.translate(_SAME)).strip().casefold()
+
+
+def mentions(text: str, words: Collection[str]) -> int:
+    """How many of the words are in the text, as whole words."""
+    plain = normalized(text)
+    return sum(bool(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", plain)) for word in words)
 
 
 def is_quoted(quote: str, text: str) -> bool:

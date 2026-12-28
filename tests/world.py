@@ -14,6 +14,7 @@ from saket_os.made_up.models import ANSWERS, FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.made_up.x import MadeUpX
+from saket_os.made_up.youtube import MadeUpYouTube
 from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
 from saket_os.settings import Job, RunMode
 from saket_os.spending import Account, load_spending_settings
@@ -97,6 +98,7 @@ class World:
     avatars: Any = None
     publisher: Any = None
     x: Any = None
+    youtube: Any = None
     local: Path = Path("absent")  # a test that makes videos gives a folder
 
     def now(self) -> datetime:
@@ -125,6 +127,7 @@ class World:
             lambda: self.avatars or MadeUpAvatars(),
             lambda: self.publisher or MadeUpPublisher(self.now),
             lambda: self.x or MadeUpX(self.now),
+            lambda: self.youtube or MadeUpYouTube(),
             LocalStore(self.local),
             LocalStore(self.local),
             lambda service: Account(service, load_spending_settings(), self.store, self.now),

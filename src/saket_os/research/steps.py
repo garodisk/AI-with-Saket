@@ -107,10 +107,12 @@ def _day(text: str) -> datetime | None:
 
 
 def select(
-    provider: Provider, candidates: Sequence[Candidate], settings: ResearchSettings
+    provider: Provider,
+    shown: Sequence[Candidate],
+    about: Mapping[str, Mapping[str, str]],
+    settings: ResearchSettings,
 ) -> Selection:
     limits = settings.limits
-    shown = list(candidates[: limits.candidates])
     known = {item.id for item in shown}
 
     def problems(answer: Selection) -> list[str]:
@@ -122,7 +124,10 @@ def select(
         provider,
         Request(
             instructions=instructions(
-                "select", events=limits.events, sources=limits.sources_per_event
+                "select",
+                events=limits.events,
+                sources=limits.sources_per_event,
+                videos=settings.videos.watched,
             ),
             evidence=as_material(
                 headlines=[
@@ -130,6 +135,7 @@ def select(
                         mode="json",
                         include={"id", "title", "publisher", "kind", "published", "snippet"},
                     )
+                    | about.get(item.id, {})
                     for item in shown
                 ]
             ),
@@ -157,8 +163,10 @@ class Reader:
     video: Provider | None
     now: datetime
     ready: Mapping[str, Source] = field(default_factory=dict)  # posts, whose text we have
+    minutes: Mapping[str, float] = field(default_factory=dict)  # of videos, where known
     gaps: list[Gap] = field(default_factory=list)
     videos_watched: int = 0
+    minutes_watched: float = 0
 
     def read(self, item: Candidate) -> Source:
         if item.id in self.ready:
@@ -191,18 +199,34 @@ class Reader:
         )
 
     def _watch(self, item: Candidate) -> tuple[str, Access]:
-        if self.video is None or self.videos_watched >= self.settings.limits.videos:
+        limits, length = self.settings.videos, self.minutes.get(item.id)
+        # Without a known length, the whole video is asked for and the longest is counted.
+        to_watch = min(length or limits.minutes_each, limits.minutes_each)
+        if (
+            self.video is None
+            or self.videos_watched >= limits.watched
+            or self.minutes_watched + to_watch > limits.minutes_total
+        ):
             return "", Access.FEED_SUMMARY
         self.videos_watched += 1
+        self.minutes_watched += to_watch
+        cut = limits.minutes_each if length and length > limits.minutes_each else None
         try:
             answer = ask(
                 self.video,
-                Request(instructions("watch_video"), VideoNotes, video_url=item.url),
+                Request(
+                    instructions("watch_video"),
+                    VideoNotes,
+                    video_url=item.url,
+                    video_minutes=cut,
+                ),
             )
         except OwnerError:
             self.gaps.append(Gap(source=item.publisher, reason=GapReason.PROVIDER_FAILED))
             return "", Access.FEED_SUMMARY
         notes = "\n".join(f"[{note.at}] {note.text}" for note in answer.data.notes)
+        if cut and length:
+            notes += f"\nOnly the first {cut} of {length:.0f} minutes were watched."
         return notes, Access.MODEL_NOTES
 
 

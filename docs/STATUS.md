@@ -28,11 +28,12 @@
 
 | Service | State | Evidence, or what is missing |
 |---|---|---|
-| Reading public feeds and pages | **Live-verified** 2026-12-28 | All 35 feeds, and 16 of 16 sampled articles, from a Mac |
+| Reading public feeds and pages | **Live-verified** 2026-12-28 | 85 of 86 feeds, from a Mac. The one that was empty, Inc42, had answered earlier the same day. Before that, 16 of 16 sampled articles |
 | Claude Code command, `subscription` and `paid_key` | Offline-tested | The real tool accepted our options and reported a made-up credential as we expect. No answer from a model yet |
 | Codex command, `subscription` and `paid_key` | Offline-tested | The same |
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
 | Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
+| YouTube Data API, lengths and views | Offline-tested | Needs a free key |
 | X API, searching posts | Offline-tested | Needs a token and credit. Still to be measured: what one search really costs, and whether authors are charged |
 | OpenRouter, writing and Grok's X search | Offline-tested | Needs a key. Its real cost for one search is still to be measured |
 | Grok directly, X search | Offline-tested | Needs a key. Not needed while OpenRouter is used |

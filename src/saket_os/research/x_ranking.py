@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Collection, Sequence
 from datetime import datetime
 
-from saket_os.evidence import Record, normalized
+from saket_os.evidence import Record, mentions, normalized
 from saket_os.research.settings import XRanking, XWeights
 from saket_os.research.x_api import Numbers, Post
 
@@ -44,7 +44,7 @@ def reactions(numbers: Numbers) -> int | None:
 
 def parts_of(post: Post, now: datetime, ai_words: Collection[str]) -> dict[str, float]:
     parts = {
-        "about_ai": min(1.0, _mentions(post.text, ai_words) / 3),
+        "about_ai": min(1.0, mentions(post.text, ai_words) / 3),
         "substance": _substance(post),
     }
     if post.followers is not None:
@@ -75,7 +75,7 @@ def rank(posts: Sequence[tuple[Post, bool]], now: datetime, settings: XRanking) 
     ranked = []
     for post, from_open_search in posts:
         parts = parts_of(post, now, settings.ai_words)
-        if parts["about_ai"] and not _mentions(post.text, settings.skip_words):
+        if parts["about_ai"] and not mentions(post.text, settings.skip_words):
             total = score(parts, settings.weights)
             ranked.append(
                 Ranked(post=post, from_open_search=from_open_search, score=total, parts=parts)
@@ -106,11 +106,6 @@ def _add(chosen: list[Ranked], items: Sequence[Ranked], up_to: int, per_author: 
 
 def _log_share(value: float, full: float) -> float:
     return min(1.0, math.log1p(value) / math.log1p(full))
-
-
-def _mentions(text: str, words: Collection[str]) -> int:
-    plain = normalized(text)
-    return sum(bool(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", plain)) for word in words)
 
 
 def _substance(post: Post) -> float:

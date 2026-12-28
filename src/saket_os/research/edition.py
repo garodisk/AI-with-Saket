@@ -34,6 +34,7 @@ from saket_os.research.collect import (
     collected_between,
 )
 from saket_os.research.settings import ResearchSettings, SourceSettings
+from saket_os.research.shortlist import about, shortlist
 from saket_os.research.steps import (
     Claims,
     Posts,
@@ -57,6 +58,7 @@ from saket_os.research.writing import (
 )
 from saket_os.research.x_discovery import as_candidate, as_source, best_posts, checked, discover
 from saket_os.research.x_ranking import Ranked
+from saket_os.research.youtube import ChosenVideos, choose_videos
 from saket_os.settings import Job
 from saket_os.store import Delivered, checksum, deliver, load, save
 from saket_os.workspace import Workspace
@@ -276,6 +278,13 @@ class Run:
         found.gaps += gaps
         return found
 
+    def videos(self, items: list[Candidate]) -> ChosenVideos:
+        if not self.settings.use.videos:
+            return ChosenVideos(ids=[])
+        return choose_videos(
+            self.workspace.youtube, items, self.settings.videos, self.workspace.now()
+        )
+
     def said_by_x(self, posts: list[Source]) -> dict[str, Source | None]:
         workspace = self.workspace
         return checked(workspace.x, workspace.store, posts, self.settings.x.confirm)
@@ -285,13 +294,14 @@ class Run:
         chosen: Selection,
         items: list[Candidate],
         ready: list[Source],
+        lengths: ChosenVideos,
     ) -> Read:
         video, video_gaps = self.optional_provider(
             Job.WATCH_VIDEO, self.settings.use.videos, "YouTube videos"
         )
         now = self.workspace.now()
         posts = {source.id: source for source in ready}
-        reader = Reader(self.workspace.web, self.settings, video, now, posts)
+        reader = Reader(self.workspace.web, self.settings, video, now, posts, lengths.minutes)
         by_id = {item.id: item for item in items}
         events = [[reader.read(by_id[name]) for name in e.headline_ids] for e in chosen.events]
         sources = {source.id: source for event in events for source in event}
@@ -324,13 +334,19 @@ class Run:
         headlines = self.step("headlines", Collected, lambda: self.headlines(since, until))
         self.manifest.headlines = max(self.manifest.headlines, len(headlines.items))
         x = self.step("x", XFound, lambda: self.on_x(since, until))
-        # Posts first: when there are too many headlines, the last ones aren't shown.
-        items = [*(as_candidate(source) for source in x.sources), *headlines.items]
+        videos = self.step("videos", ChosenVideos, lambda: self.videos(headlines.items))
+        posts_found = [as_candidate(source) for source in x.sources]
+        feeds, room = self.sources.feeds, self.settings.limits.candidates - len(posts_found)
+        items = [
+            *posts_found,
+            *shortlist(headlines.items, feeds, videos, self.settings, room),
+        ]
         if not items:
-            return Material({}, {}), [*headlines.gaps, *x.gaps], 0
+            return Material({}, {}), [*headlines.gaps, *x.gaps, *videos.gaps], 0
         writer = self.workspace.provider(Job.WRITE)
-        chosen = self.step("events", Selection, lambda: select(writer, items, self.settings))
-        read = self.step("sources", Read, lambda: self.read(chosen, items, x.sources))
+        known = about(items, feeds, videos)
+        chosen = self.step("events", Selection, lambda: select(writer, items, known, self.settings))
+        read = self.step("sources", Read, lambda: self.read(chosen, items, x.sources, videos))
         posts = self.step("posts", Posts, lambda: self.posts(chosen, since, until))
         sources = {source.id: source for source in read.sources}
         sources |= {post.id: post for found in posts.posts.values() for post in found}
@@ -349,7 +365,7 @@ class Run:
             self.earlier_themes(),
             [decision.text for decision in accepted_decisions(self.workspace.store)],
         )
-        return material, [*headlines.gaps, *x.gaps, *read.gaps, *posts.gaps], dropped
+        return material, [*headlines.gaps, *x.gaps, *videos.gaps, *read.gaps, *posts.gaps], dropped
 
     def earlier_themes(self) -> list[str]:
         names = [n for n in edition_names(self.workspace) if n[:10] < self.manifest.edition[:10]]

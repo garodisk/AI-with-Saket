@@ -1,10 +1,12 @@
 from datetime import time
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Self
 
 from pydantic import AfterValidator, Field, model_validator
 
 from saket_os.evidence import SourceKind
+from saket_os.research.answers import Audience, Language
 from saket_os.settings import CONFIG, SettingsModel, load_settings
 
 RESEARCH_FILE = CONFIG / "research.toml"
@@ -38,7 +40,6 @@ class Limits(SettingsModel):
     events: Count
     sources_per_event: Count
     characters_per_source: Count
-    videos: Count
     x_posts: Count
     discussions: Count
 
@@ -52,10 +53,36 @@ class Writing(SettingsModel):
     idea_shortlist: Count
 
 
+class Videos(SettingsModel):
+    shown: Count
+    most_per_channel: Count
+    shortest_minutes: float = Field(ge=0)
+    watched: Count
+    minutes_each: Count
+    minutes_total: Count
+
+
+class Who(StrEnum):
+    COMPANY = "company"
+    PROJECT = "project"
+    RESEARCH = "research"
+    FOUNDER = "founder"
+    ENGINEER = "engineer"
+    EDUCATOR = "educator"
+    PODCAST = "podcast"
+    INVESTOR = "investor"
+    NEWS = "news"
+
+
 class Feed(SettingsModel):
     name: str
     url: str = Field(pattern=r"^https://")
     kind: SourceKind
+    who: Who
+    audience: Audience
+    language: Language = Language.ENGLISH
+    priority: int = Field(default=2, ge=1, le=3)
+    only_ai: bool = False  # it covers other things too, so keep what mentions AI
     links_elsewhere: bool = False  # a list of other sites' pages, so credit those sites
 
 
@@ -143,6 +170,7 @@ class ResearchSettings(SettingsModel):
     use: Use
     limits: Limits
     writing: Writing
+    videos: Videos
     x: XRanking
 
 

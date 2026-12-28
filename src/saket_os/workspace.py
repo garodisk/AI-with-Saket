@@ -16,9 +16,11 @@ from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.made_up.x import MadeUpX
+from saket_os.made_up.youtube import MadeUpYouTube
 from saket_os.providers import Budget, Metered, Provider, Usage, live_provider
 from saket_os.publishing.buffer import Buffer, Publisher
 from saket_os.research.x_api import LiveX, XApi
+from saket_os.research.youtube import LiveYouTube, YouTube
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.speech import Speech, local_speech
 from saket_os.spending import Account, load_spending_settings
@@ -45,6 +47,7 @@ class Workspace:
     avatars: Callable[[], Avatars]
     publisher: Callable[[], Publisher]
     x: Callable[[], XApi]
+    youtube: Callable[[], YouTube]
     local: LocalStore  # for videos, which stay on this computer in every kind of run
     paid: LocalStore  # orders that cost money, so that no kind of run buys one twice
     account: Callable[[str], Account]  # a paid service's money this month
@@ -95,6 +98,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             lambda: heygen(environment),
             lambda: buffer(environment),
             x,
+            lambda: youtube(environment),
             LocalStore(DATA / mode),
             LocalStore(DATA),
             account,
@@ -110,6 +114,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         lambda: heygen(environment),
         lambda: buffer(environment),
         x,
+        lambda: youtube(environment),
         LocalStore(DATA / mode),
         LocalStore(DATA),
         account,
@@ -118,6 +123,10 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
 
 def heygen(environment: Mapping[str, str]) -> HeyGen:
     return HeyGen(need(Setting.HEYGEN_API_KEY, environment, "AI avatars need it"))
+
+
+def youtube(environment: Mapping[str, str]) -> LiveYouTube:
+    return LiveYouTube(need(Setting.YOUTUBE_API_KEY, environment, "Video lengths need it"))
 
 
 def buffer(environment: Mapping[str, str]) -> Buffer:
@@ -145,6 +154,7 @@ def offline_workspace(
         MadeUpAvatars,
         lambda: MadeUpPublisher(now),
         lambda: MadeUpX(now),
+        MadeUpYouTube,
         local,
         local,
         lambda service: Account(service, load_spending_settings(), store, now),

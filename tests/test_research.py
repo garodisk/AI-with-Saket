@@ -74,11 +74,12 @@ from saket_os.web import Page, PageError
 from tests.world import MemoryStore, PowerCutError, Scripted, World, made_up
 
 SETTINGS = load_research_settings()
+WHO: Any = {"who": "company", "audience": "general"}
 SOURCES = SourceSettings(
     feeds=(
-        Feed(name="Lab", url="https://lab.test/feed", kind=SourceKind.OFFICIAL),
-        Feed(name="Paper", url="https://paper.test/feed", kind=SourceKind.NEWS),
-        Feed(name="Channel", url="https://channel.test/feed", kind=SourceKind.VIDEO),
+        Feed(name="Lab", url="https://lab.test/feed", kind=SourceKind.OFFICIAL, **WHO),
+        Feed(name="Paper", url="https://paper.test/feed", kind=SourceKind.NEWS, **WHO),
+        Feed(name="Channel", url="https://channel.test/feed", kind=SourceKind.VIDEO, **WHO),
     ),
     x=XSources(open=(XOpen(name="Talk", every_days=7, posts=10, query="(AI)"),)),
 )
