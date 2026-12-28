@@ -35,6 +35,7 @@ class Access(StrEnum):
     FULL_TEXT = "full_text"
     FEED_SUMMARY = "feed_summary"
     MODEL_NOTES = "model_notes"  # a model watched the video. Not a transcript
+    API_POST = "api_post"  # X itself sent the post and its numbers
     CITED_POST = "cited_post"  # the search tool listed this post as its source
     OWN_WORDS = "own_words"  # the owner wrote or said it
     REPORTED_POST = "reported_post"  # a model reported it and nothing confirms it

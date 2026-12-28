@@ -7,9 +7,10 @@ One private edition a week, built from public sources. Code decides what is coll
 | Step | Done by | What code checks |
 |---|---|---|
 | `headlines` | Code reads the feeds. A model with web search adds what they miss | Dates, duplicates, https only |
-| `events` | Model groups headlines and picks the week's events | Every ID exists and is used once |
+| `x` | Code searches X and ranks the posts. Then a model with X search adds what people discuss | Real post addresses, dates, duplicates, places kept for unlisted accounts |
+| `events` | Model groups headlines and posts, and picks the week's events | Every ID exists and is used once |
 | `sources` | Code opens the pages. A model watches the videos | Public addresses only, size limits |
-| `posts` | Model searches X, once | Real post addresses only |
+| `posts` | Model searches X for posts about the chosen events, once | Real post addresses only |
 | `claims-1`, `claims-2`, … | Model lists the facts of one event, each with quoted words | The words are in the source, and so is every figure |
 | `report`, `summary`, `trends`, `learning`, `experiments`, `ideas`, `newsletter` | Model writes from the claims | Every cited claim exists, and every figure is in one |
 | Files | Code | Every ID and link in the files is in `sources.jsonl` |
@@ -19,6 +20,24 @@ One private edition a week, built from public sources. Code decides what is coll
 - Links are added by code from the evidence. Any address a model writes is removed.
 - A claim that rests on a model's video notes, on a headline alone, or on a post the search tool didn't list as a source has low confidence and says why.
 - Everything outside is passed as material, apart from the instructions. The writing step has no tools. The web search step can only search.
+
+## Posts on X
+
+Three ways in, all optional. The first two run before the week's events are chosen, so that a post can become an event.
+
+| | How | What it finds |
+|---|---|---|
+| Listed accounts | X API, `[[x.watch]]` in `config/sources.toml` | What people we follow said |
+| All of X | X API, `[[x.open]]`, by words and a least number of likes | People nobody listed |
+| Discussions, and posts about the chosen events | Grok's own search, by meaning | Subjects that no list of words would catch |
+
+- **When:** each search runs once in `every_days`, from where it stopped. The daily collection runs a few of those that are due, and an edition runs the rest. A search that fails is a gap and stays due.
+- **Order:** code gives each post a score from 0 to 100 out of its reactions, their speed, reactions for each view and each follower, the author's followers, words about AI and signs of substance. Weights are in `config/research.toml`. `saket research x` shows each part.
+- **Places:** `least_from_open_search` posts come from accounts that aren't listed, if there are that many. One author gets at most `most_per_author`, and near copies are left out.
+- **Numbers:** likes, reposts, replies, quotes, bookmarks and views come only from X, with the day they were read. A number X didn't send is unknown: it is left out of the score and never shown as 0. A score is ours and is never written as a fact about a post.
+- **Posts a model reports** have no numbers. The first `confirm` of them are looked up at X, which replaces the model's words with the real ones. A post X doesn't have is dropped. The others keep low confidence.
+- **Cost:** X charges for each post and doesn't say what a request cost, so it is worked out from the prices in `config/spending.toml`. A search that this month's money doesn't cover isn't sent.
+- **Keeping:** copies are private, in `x/posts.json`, and are deleted after 15 days. An edition keeps the words it quotes.
 
 ## The edition
 
@@ -42,7 +61,7 @@ A source that is down, empty, switched off, without a credential, out of credit 
 
 ## Collection
 
-`saket research collect` saves headlines without any model. Each feed remembers when it was last read, with twelve hours of overlap, so a missed day is covered by the next. A feed that fails keeps its old time.
+`saket research collect` saves headlines without any model, and runs a few searches of X if it has a credential. Each feed remembers when it was last read, with twelve hours of overlap, so a missed day is covered by the next. A feed that fails keeps its old time.
 
 ## Schedule
 

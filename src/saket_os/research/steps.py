@@ -1,7 +1,7 @@
 """The writing steps. A model proposes, and code checks every answer before it is used."""
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
 
@@ -22,9 +22,18 @@ from saket_os.evidence import (
     without_links,
 )
 from saket_os.providers import Provider, Request, XSearch
-from saket_os.research.answers import ClaimList, FoundPages, FoundPosts, Selection, VideoNotes
+from saket_os.research.answers import (
+    ClaimList,
+    Discussed,
+    Discussions,
+    FoundPages,
+    FoundPost,
+    FoundPosts,
+    Selection,
+    VideoNotes,
+)
 from saket_os.research.collect import Candidate, Gap, GapReason
-from saket_os.research.settings import ResearchSettings, SourceSettings
+from saket_os.research.settings import ResearchSettings
 from saket_os.web import PageError, Web, canonical_url, readable_text
 
 POST = re.compile(r"^https://x\.com/([A-Za-z0-9_]{1,15})/status/(\d+)$")
@@ -147,10 +156,13 @@ class Reader:
     settings: ResearchSettings
     video: Provider | None
     now: datetime
+    ready: Mapping[str, Source] = field(default_factory=dict)  # posts, whose text we have
     gaps: list[Gap] = field(default_factory=list)
     videos_watched: int = 0
 
     def read(self, item: Candidate) -> Source:
+        if item.id in self.ready:
+            return self.ready[item.id]
         text, access = "", Access.FEED_SUMMARY
         if item.kind is SourceKind.VIDEO:
             text, access = self._watch(item)
@@ -197,7 +209,6 @@ class Reader:
 def search_x(
     provider: Provider,
     events: Sequence[str],
-    sources: SourceSettings,
     settings: ResearchSettings,
     since: datetime,
     until: datetime,
@@ -210,32 +221,62 @@ def search_x(
             instructions=instructions("search_x", limit=limit),
             evidence=as_material(events=dict(enumerate(events, start=1))),
             output=FoundPosts,
-            x_search=XSearch(since.date(), until.date() + timedelta(days=1), sources.x.handles),
+            x_search=_days(since, until),
         ),
     )
-    cited = {url.rstrip("/").rsplit("/", 1)[-1] for url in answer.cited_urls}
     found: dict[int, list[Source]] = {}
     for post in answer.data.posts[:limit]:
-        address = canonical_url(post.url)
-        match = POST.match(address)
-        if not match or not 1 <= post.event <= len(events) or not post.text.strip():
-            continue
-        access = Access.CITED_POST if match[2] in cited else Access.REPORTED_POST
-        found.setdefault(post.event - 1, []).append(
-            Source(
-                id=source_id(address),
-                url=address,
-                title=f"Post by @{match[1]}",
-                publisher="X",
-                author=f"@{match[1]}",
-                published=_day(post.published),
-                observed=until,
-                kind=SourceKind.X_POST,
-                access=access,
-                text=post.text,
-            )
-        )
+        source = _reported(post, answer.cited_urls, until)
+        if source and 1 <= post.event <= len(events):
+            found.setdefault(post.event - 1, []).append(source)
     return found
+
+
+def find_discussions(
+    provider: Provider, known: Sequence[Source], limit: int, since: datetime, until: datetime
+) -> list[Source]:
+    """Posts about what people talk about, whatever the news and our own searches found."""
+    answer = ask(
+        provider,
+        Request(
+            instructions=instructions(
+                "discussions", since=since.date(), until=until.date(), limit=limit
+            ),
+            evidence=as_material(known_posts=[source.text[:200] for source in known]),
+            output=Discussions,
+            x_search=_days(since, until),
+        ),
+    )
+    have = {source.id for source in known}
+    found = [_reported(post, answer.cited_urls, until) for post in answer.data.posts[:limit]]
+    return list({s.id: s for s in found if s and s.id not in have}.values())
+
+
+def _days(since: datetime, until: datetime) -> XSearch:
+    return XSearch(since.date(), until.date() + timedelta(days=1))
+
+
+def _reported(
+    post: FoundPost | Discussed, cited_urls: Collection[str], now: datetime
+) -> Source | None:
+    """A post in a model's words. Nothing if its address can't be one."""
+    address = canonical_url(post.url)
+    match = POST.match(address)
+    if not match or not post.text.strip():
+        return None
+    cited = {url.rstrip("/").rsplit("/", 1)[-1] for url in cited_urls}
+    return Source(
+        id=source_id(address),
+        url=address,
+        title=f"Post by @{match[1]}",
+        publisher="X",
+        author=f"@{match[1]}",
+        published=_day(post.published),
+        observed=now,
+        kind=SourceKind.X_POST,
+        access=Access.CITED_POST if match[2] in cited else Access.REPORTED_POST,
+        text=post.text,
+    )
 
 
 def extract_claims(provider: Provider, event: str, sources: Sequence[Source]) -> Claims:

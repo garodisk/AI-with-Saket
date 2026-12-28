@@ -19,6 +19,8 @@ from saket_os.research.answers import (
     ClaimList,
     Concept,
     Development,
+    Discussed,
+    Discussions,
     Effort,
     Event,
     Experiment,
@@ -125,6 +127,17 @@ def _posts(_material: Material, _request: Request[Any]) -> FoundPosts:
     text = "I tried the made-up model on 40 invoices and it misread 3 of them"
     url = "https://x.com/made_up_user/status/1000000000000000001"
     return FoundPosts(posts=[FoundPost(url=url, published="", text=text, event=1)])
+
+
+@answers(Discussions)
+def _discussions(_material: Material, _request: Request[Any]) -> Discussions:
+    post = Discussed(
+        url="https://x.com/made_up_talker/status/1000000000000000002",
+        published="",
+        text="Half of my made-up team uses AI for notes and the other half does not trust it",
+        about="Whether people trust made-up notes",
+    )
+    return Discussions(posts=[post])
 
 
 @answers(ClaimList)

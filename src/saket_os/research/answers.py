@@ -46,6 +46,17 @@ class FoundPosts(Record):
     posts: list[FoundPost]
 
 
+class Discussed(Record):
+    url: str
+    published: str
+    text: str
+    about: str
+
+
+class Discussions(Record):
+    posts: list[Discussed]
+
+
 class ClaimFound(Record):
     text: str
     source_id: str

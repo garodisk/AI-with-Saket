@@ -185,6 +185,65 @@ name = "CampusX"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCCWi3hpnq_Pe03nGxuS7isg"
 kind = "video"
 
-# Accounts to search on X. Leave empty to search all of X. At most 20.
-[x]
-handles = []
+# Searches of X. Every post read costs money, so each search runs once in `every_days` days and
+# reads at most `posts` posts (10 to 100). config/spending.toml has the prices and the limit.
+#
+#   [[x.watch]]  accounts to follow closely. About 20 fit in one search
+#   [[x.open]]   words to look for in all of X, so that people nobody listed can surface
+
+[[x.watch]]
+name = "Labs and leaders"
+every_days = 7
+posts = 10
+handles = [
+    "OpenAI", "AnthropicAI", "claudeai", "GoogleDeepMind", "GoogleAI", "xai", "MistralAI",
+    "deepseek_ai", "Alibaba_Qwen", "huggingface", "nvidia", "sama", "DarioAmodei",
+    "demishassabis", "satyanadella",
+]
+
+[[x.watch]]
+name = "Builders and researchers"
+every_days = 7
+posts = 10
+handles = [
+    "karpathy", "simonw", "ylecun", "AndrewYNg", "swyx", "hwchase17", "OfficialLoganK",
+    "amasad", "levelsio", "bcherny", "alexalbert__", "emollick", "natolambert", "rasbt",
+    "jeremyphoward", "goodside", "DrJimFan", "GergelyOrosz",
+]
+
+[[x.watch]]
+name = "Founders, investors and creators"
+every_days = 7
+posts = 10
+handles = [
+    "levie", "nikesharora", "pmarca", "garrytan", "eladgil", "saranormous", "dwarkesh_sp",
+    "lennysan", "nathanbenaich", "gregisenberg", "MatthewBerman", "mreflow", "rowancheung",
+    "VarunMayya", "vaibhavsisinty", "Krishnaik06", "ArtificialAnlys", "_akhaliq",
+]
+
+[[x.open]]
+name = "New tools and launches"
+every_days = 7
+posts = 10
+query = """("AI agent" OR "AI tool" OR LLM OR Claude OR ChatGPT OR Gemini) \
+(launched OR released OR introducing OR "open source") min_likes:300 lang:en"""
+
+[[x.open]]
+name = "People showing what worked"
+every_days = 7
+posts = 10
+query = """(Claude OR ChatGPT OR Gemini OR Codex OR "AI agent") \
+("I built" OR "I tested" OR "I automated" OR "my workflow" OR "saved me") min_likes:150 lang:en"""
+
+[[x.open]]
+name = "Engineering lessons"
+every_days = 7
+posts = 10
+query = """(LLM OR RAG OR "context engineering" OR evals OR "coding agent" OR MCP) \
+(benchmark OR lessons OR production OR github OR paper) min_likes:150 lang:en"""
+
+[[x.open]]
+name = "AI in India"
+every_days = 7
+posts = 10
+query = """(AI OR ChatGPT OR Gemini) (India OR Indian OR Hindi OR Bharat) min_likes:150"""

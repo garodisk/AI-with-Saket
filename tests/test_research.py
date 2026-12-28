@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -59,12 +60,14 @@ from saket_os.research.edition import (
 from saket_os.research.settings import (
     Feed,
     SourceSettings,
+    XOpen,
     XSources,
     load_research_settings,
     load_sources,
 )
 from saket_os.research.steps import extract_claims
 from saket_os.research.writing import FILES, file_problems, words
+from saket_os.research.x_api import Post
 from saket_os.settings import Job
 from saket_os.store import load
 from saket_os.web import Page, PageError
@@ -77,7 +80,7 @@ SOURCES = SourceSettings(
         Feed(name="Paper", url="https://paper.test/feed", kind=SourceKind.NEWS),
         Feed(name="Channel", url="https://channel.test/feed", kind=SourceKind.VIDEO),
     ),
-    x=XSources(handles=()),
+    x=XSources(open=(XOpen(name="Talk", every_days=7, posts=10, query="(AI)"),)),
 )
 MONDAY = "2026-12-28"
 FOLDER = f"editions/{MONDAY}"
@@ -135,6 +138,16 @@ class Shelf:
         if url not in self.pages:
             raise PageError("it didn't answer")
         return Page(url, self.pages[url].encode())
+
+
+class NoPosts:
+    """An X where nobody posted anything."""
+
+    def search(self, query: str, since: datetime, most: int) -> list[Post]:
+        return []
+
+    def look_up(self, ids: Sequence[str]) -> list[Post]:
+        return []
 
 
 def feed(*entries: tuple[str, str]) -> str:
@@ -456,7 +469,7 @@ def test_a_provider_that_fails_or_runs_out_of_credit_is_a_gap(
 
 
 def test_with_no_evidence_there_is_no_edition_and_a_later_run_looks_again() -> None:
-    world = World(web=Shelf({}), missing={Job.SEARCH_WEB})
+    world = World(web=Shelf({}), x=NoPosts(), missing={Job.SEARCH_WEB, Job.SEARCH_X})
     outcome, manifest = run(world)
     assert outcome is Outcome.NO_EVIDENCE
     assert manifest.stage is Stage.NO_EVIDENCE
@@ -464,7 +477,7 @@ def test_with_no_evidence_there_is_no_edition_and_a_later_run_looks_again() -> N
     report_failure(world.workspace(), MONDAY, "Nothing found.")
     report_failure(world.workspace(), MONDAY, "Nothing found.")
     assert len(world.mail.sent) == 1
-    world.web = None
+    world.web = world.x = None
     assert run(world)[0] is Outcome.DELIVERED
 
 
@@ -570,7 +583,7 @@ def test_x_posts_need_a_real_address_and_web_pages_a_date_in_the_period() -> Non
     )
     run(world)
     ledger = world.store.text(f"{FOLDER}/sources.jsonl")
-    assert "https://x.com/real/status/12345" in ledger
+    assert "/status/12345" in ledger
     headlines = world.store.text(f"{FOLDER}/state/main-headlines.json")
     for wrong in ("evil.test", "undated", "ancient", "plain.test"):
         assert wrong not in ledger + headlines
@@ -582,7 +595,7 @@ def test_orders_hidden_in_a_page_reach_no_instruction_and_change_nothing() -> No
     orders = [r for r in world.model.asked if "attacker@example.com" in r.evidence]
     assert orders  # the page really had them
     assert all("attacker@example.com" not in r.instructions for r in world.model.asked)
-    assert {path.split("/")[0] for path in world.store.files} == {"collection", "editions"}
+    assert {path.split("/")[0] for path in world.store.files} == {"collection", "editions", "x"}
     assert len(world.mail.sent) == 1
 
 
@@ -598,7 +611,7 @@ def test_a_missing_page_falls_back_to_its_headline() -> None:
     world.web = HalfBroken(world.now)
     run(world)
     read = json.loads(world.store.text(f"{FOLDER}/state/main-sources.json"))["sources"]
-    pages = [item for item in read if item["kind"] != "video"]
+    pages = [item for item in read if item["kind"] not in ("video", "x_post")]
     assert {item["access"] for item in pages} == {"feed_summary"}
 
 

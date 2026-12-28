@@ -15,8 +15,10 @@ from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
 from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.publisher import MadeUpPublisher
+from saket_os.made_up.x import MadeUpX
 from saket_os.providers import Budget, Metered, Provider, Usage, live_provider
 from saket_os.publishing.buffer import Buffer, Publisher
+from saket_os.research.x_api import LiveX, XApi
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.speech import Speech, local_speech
 from saket_os.spending import Account, load_spending_settings
@@ -42,6 +44,7 @@ class Workspace:
     speech: Callable[[], Speech]
     avatars: Callable[[], Avatars]
     publisher: Callable[[], Publisher]
+    x: Callable[[], XApi]
     local: LocalStore  # for videos, which stay on this computer in every kind of run
     paid: LocalStore  # orders that cost money, so that no kind of run buys one twice
     account: Callable[[str], Account]  # a paid service's money this month
@@ -73,6 +76,10 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
     def account(service: str) -> Account:
         return Account(service, limits, store, utc_now)
 
+    def x() -> LiveX:
+        token = need(Setting.X_BEARER_TOKEN, environment, "Searching X needs it")
+        return LiveX(token, account("x"), limits.x_prices)
+
     def make(job: Job) -> Provider:
         return live_provider(job, settings, environment, account)
 
@@ -87,6 +94,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             local_speech,
             lambda: heygen(environment),
             lambda: buffer(environment),
+            x,
             LocalStore(DATA / mode),
             LocalStore(DATA),
             account,
@@ -101,6 +109,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         local_speech,
         lambda: heygen(environment),
         lambda: buffer(environment),
+        x,
         LocalStore(DATA / mode),
         LocalStore(DATA),
         account,
@@ -135,6 +144,7 @@ def offline_workspace(
         MadeUpSpeech,
         MadeUpAvatars,
         lambda: MadeUpPublisher(now),
+        lambda: MadeUpX(now),
         local,
         local,
         lambda service: Account(service, load_spending_settings(), store, now),

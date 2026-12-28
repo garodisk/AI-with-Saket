@@ -78,6 +78,16 @@ Try it with `uv run saket research collect --mode dry-run`, which needs no crede
 | Many `claims_dropped` | The model quoted loosely. A few are normal. If most are dropped, try another model |
 | A gap for a feed that "no longer listed the start of the period" | It publishes a lot. Daily collection covers it |
 
+### Look at X
+
+```
+uv run saket research x --mode dry-run --searches 1
+```
+
+It pays for at most one search, then shows the best posts so far, with X's own numbers and how each score was made. Without `--searches` it buys nothing and only shows what is there.
+
+To follow someone, add their name to a `[[x.watch]]` list in `config/sources.toml`. To find new people, change the words in an `[[x.open]]` search. If the order feels wrong, change the weights in `config/research.toml`. Then run the command again.
+
 ### See what it costs
 
 ```

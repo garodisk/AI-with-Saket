@@ -13,7 +13,7 @@ from saket_os.alerts import AlertRecord, send_once
 from saket_os.decisions import accepted_decisions
 from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
-from saket_os.evidence import Record
+from saket_os.evidence import Record, Source
 from saket_os.providers import Provider, Usage
 from saket_os.research.answers import (
     Experiments,
@@ -40,6 +40,7 @@ from saket_os.research.steps import (
     Read,
     Reader,
     extract_claims,
+    find_discussions,
     search_web,
     search_x,
     select,
@@ -54,6 +55,8 @@ from saket_os.research.writing import (
     ledger_file,
     summary_file,
 )
+from saket_os.research.x_discovery import as_candidate, as_source, best_posts, checked, discover
+from saket_os.research.x_ranking import Ranked
 from saket_os.settings import Job
 from saket_os.store import Delivered, checksum, deliver, load, save
 from saket_os.workspace import Workspace
@@ -61,6 +64,7 @@ from saket_os.workspace import Workspace
 FOLDER = "editions"
 EDITION_NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-r\d+)?")
 THEMES_FROM_EDITIONS = 4
+LATE = "late"  # the steps of what is added on Monday evening to an early edition
 
 
 class Stage(StrEnum):
@@ -74,6 +78,20 @@ class Outcome(StrEnum):
     ALREADY_DELIVERED = "already_delivered"
     LATE_ADDITIONS = "late_additions"
     NO_EVIDENCE = "no_evidence"
+
+
+class XFound(Record):
+    """The best posts of the period, from the X API and from Grok, before any story is chosen."""
+
+    ranked: list[Ranked]
+    discussions: list[Source]
+    searches: int
+    posts_read: int
+    gaps: list[Gap]
+
+    @property
+    def sources(self) -> list[Source]:
+        return [*(as_source(item.post) for item in self.ranked), *self.discussions]
 
 
 class UsageLine(Record):
@@ -229,13 +247,51 @@ class Run:
                 gaps = [Gap(source="Web search", reason=GapReason.PROVIDER_FAILED)]
         return Collected(items=items, gaps=[*fresh.gaps, *gaps], feeds_read=fresh.feeds_read)
 
+    def on_x(self, since: datetime, until: datetime) -> XFound:
+        workspace, settings = self.workspace, self.settings
+        if not settings.use.x:
+            off = Gap(source="X", reason=GapReason.SWITCHED_OFF)
+            return XFound(ranked=[], discussions=[], searches=0, posts_read=0, gaps=[off])
+        now, store = workspace.now(), workspace.store
+        run = discover(workspace.x, store, self.sources.x, now)
+        ranked = best_posts(store, self.sources.x, settings.x, since, until, now)
+        found = XFound(
+            ranked=ranked,
+            discussions=[],
+            searches=run.searches,
+            posts_read=run.posts_read,
+            gaps=run.gaps,
+        )
+        if self.prefix == LATE:  # a second paid look at the same week isn't worth it
+            return found
+        grok, gaps = self.optional_provider(Job.SEARCH_X, True, "Discussions on X")
+        if grok:
+            limit = settings.limits.discussions
+            try:
+                posts = find_discussions(grok, found.sources, limit, since, until)
+                said = self.said_by_x(posts)
+                found.discussions = [real for p in posts if (real := said.get(p.id, p))]
+            except OwnerError:
+                gaps = [Gap(source="Discussions on X", reason=GapReason.PROVIDER_FAILED)]
+        found.gaps += gaps
+        return found
+
+    def said_by_x(self, posts: list[Source]) -> dict[str, Source | None]:
+        workspace = self.workspace
+        return checked(workspace.x, workspace.store, posts, self.settings.x.confirm)
+
     def read(
-        self, chosen: Selection, items: list[Candidate], since: datetime, until: datetime
+        self,
+        chosen: Selection,
+        items: list[Candidate],
+        ready: list[Source],
     ) -> Read:
         video, video_gaps = self.optional_provider(
             Job.WATCH_VIDEO, self.settings.use.videos, "YouTube videos"
         )
-        reader = Reader(self.workspace.web, self.settings, video, self.workspace.now())
+        now = self.workspace.now()
+        posts = {source.id: source for source in ready}
+        reader = Reader(self.workspace.web, self.settings, video, now, posts)
         by_id = {item.id: item for item in items}
         events = [[reader.read(by_id[name]) for name in e.headline_ids] for e in chosen.events]
         sources = {source.id: source for event in events for source in event}
@@ -247,28 +303,34 @@ class Run:
 
     def posts(self, chosen: Selection, since: datetime, until: datetime) -> Posts:
         """A step of its own, so that an interrupted run doesn't pay for the search again."""
-        x, gaps = self.optional_provider(Job.SEARCH_X, self.settings.use.x, "X")
+        x, gaps = self.optional_provider(
+            Job.SEARCH_X, self.settings.use.x, "Posts about the events"
+        )
         if x is None:
             return Posts(posts={}, gaps=gaps)
         titles = [event.title for event in chosen.events]
         try:
-            found = search_x(x, titles, self.sources, self.settings, since, until)
+            found = search_x(x, titles, self.settings, since, until)
         except OwnerError:
-            return Posts(posts={}, gaps=[Gap(source="X", reason=GapReason.PROVIDER_FAILED)])
-        nothing = Gap(source="X", reason=GapReason.NOTHING_FOUND)
+            failed = Gap(source="Posts about the events", reason=GapReason.PROVIDER_FAILED)
+            return Posts(posts={}, gaps=[failed])
+        said = self.said_by_x([post for some in found.values() for post in some])
+        found = {n: [r for p in some if (r := said.get(p.id, p))] for n, some in found.items()}
+        nothing = Gap(source="Posts about the events", reason=GapReason.NOTHING_FOUND)
         return Posts(posts=found, gaps=[] if found else [nothing])
 
     def gather(self, since: datetime, until: datetime) -> tuple[Material, list[Gap], int]:
         """Everything up to checked claims."""
         headlines = self.step("headlines", Collected, lambda: self.headlines(since, until))
         self.manifest.headlines = max(self.manifest.headlines, len(headlines.items))
-        if not headlines.items:
-            return Material({}, {}), headlines.gaps, 0
+        x = self.step("x", XFound, lambda: self.on_x(since, until))
+        # Posts first: when there are too many headlines, the last ones aren't shown.
+        items = [*(as_candidate(source) for source in x.sources), *headlines.items]
+        if not items:
+            return Material({}, {}), [*headlines.gaps, *x.gaps], 0
         writer = self.workspace.provider(Job.WRITE)
-        chosen = self.step(
-            "events", Selection, lambda: select(writer, headlines.items, self.settings)
-        )
-        read = self.step("sources", Read, lambda: self.read(chosen, headlines.items, since, until))
+        chosen = self.step("events", Selection, lambda: select(writer, items, self.settings))
+        read = self.step("sources", Read, lambda: self.read(chosen, items, x.sources))
         posts = self.step("posts", Posts, lambda: self.posts(chosen, since, until))
         sources = {source.id: source for source in read.sources}
         sources |= {post.id: post for found in posts.posts.values() for post in found}
@@ -287,7 +349,7 @@ class Run:
             self.earlier_themes(),
             [decision.text for decision in accepted_decisions(self.workspace.store)],
         )
-        return material, [*headlines.gaps, *read.gaps, *posts.gaps], dropped
+        return material, [*headlines.gaps, *x.gaps, *read.gaps, *posts.gaps], dropped
 
     def earlier_themes(self) -> list[str]:
         names = [n for n in edition_names(self.workspace) if n[:10] < self.manifest.edition[:10]]
@@ -375,7 +437,7 @@ class Run:
 
         The delivered files stay as they are, and there is no second alert.
         """
-        self.prefix = "late"
+        self.prefix = LATE
         material, gaps, _ = self.gather(self.manifest.until, late.until)
         if material.claims:
             writer = Writer(self.workspace.provider(Job.WRITE), material, self.settings.writing)

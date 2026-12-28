@@ -13,10 +13,11 @@ from saket_os.research.edition import (
     run_edition,
     window,
 )
-from saket_os.research.settings import load_research_settings, load_sources
-from saket_os.safe_log import Event, log
+from saket_os.research.settings import SourceSettings, load_research_settings, load_sources
+from saket_os.research.x_discovery import best_posts, discover, numbers_line
+from saket_os.safe_log import Event, log, show_private
 from saket_os.settings import RunMode
-from saket_os.workspace import open_workspace
+from saket_os.workspace import Workspace, open_workspace
 
 
 def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -33,6 +34,11 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     daily = actions.add_parser("collect", help="save new headlines, without any model")
     add_mode(daily)
     daily.set_defaults(run=run_collection)
+
+    x = actions.add_parser("x", help="search X now, and show the best posts at this computer")
+    add_mode(x)
+    x.add_argument("--searches", type=int, default=0, help="the most searches to pay for")
+    x.set_defaults(run=run_x)
 
 
 def add_mode(command: argparse.ArgumentParser) -> None:
@@ -106,4 +112,30 @@ def run_collection(options: argparse.Namespace) -> int:
         feeds_read=found.feeds_read,
         gaps=len(found.gaps),
     )
+    if settings.use.x:
+        search_x(workspace, sources, settings.x.searches_per_collection)
     return 0 if found.feeds_read else 1
+
+
+def search_x(workspace: Workspace, sources: SourceSettings, most: int) -> None:
+    done = discover(workspace.x, workspace.store, sources.x, workspace.now(), most)
+    log(Event.X, searches=done.searches, posts_read=done.posts_read, gaps=len(done.gaps))
+
+
+def run_x(options: argparse.Namespace) -> int:
+    """With no searches, it only shows what was already found, which costs nothing."""
+    workspace = open_workspace(options.mode)
+    settings, sources = load_research_settings(), load_sources()
+    if options.searches > 0:
+        search_x(workspace, sources, options.searches)
+    since, until = window(workspace, edition_for(workspace.now()), settings, scheduled=False)
+    best = best_posts(workspace.store, sources.x, settings.x, since, until, workspace.now())
+    for item in best:
+        post = item.post
+        where = "all of X" if item.from_open_search else "listed account"
+        parts = ", ".join(f"{name} {value:.2f}" for name, value in item.parts.items())
+        show_private(
+            f"\n{item.score}  {post.url}  ({where})\n{post.text[:280]}\n"
+            f"{numbers_line(post.numbers, post.observed)}\nOur score: {parts}"
+        )
+    return 0

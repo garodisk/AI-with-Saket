@@ -1,8 +1,8 @@
 from datetime import time
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, Field, model_validator
 
 from saket_os.evidence import SourceKind
 from saket_os.settings import CONFIG, SettingsModel, load_settings
@@ -40,6 +40,7 @@ class Limits(SettingsModel):
     characters_per_source: Count
     videos: Count
     x_posts: Count
+    discussions: Count
 
 
 class Writing(SettingsModel):
@@ -58,8 +59,78 @@ class Feed(SettingsModel):
     links_elsewhere: bool = False  # a list of other sites' pages, so credit those sites
 
 
+LONGEST_X_QUERY = 512
+NOT_COPIES = "-is:retweet -is:reply"
+Handle = Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{1,15}$")]
+
+
+class XSearchPlan(SettingsModel):
+    name: str
+    every_days: Annotated[int, Field(gt=0, le=7)]  # X's search only reaches back seven days
+    posts: Annotated[int, Field(ge=10, le=100)]  # the fewest and most X returns for one search
+
+    @property
+    def full_query(self) -> str:
+        raise NotImplementedError
+
+    @model_validator(mode="after")
+    def fits(self) -> Self:
+        if len(self.full_query) > LONGEST_X_QUERY:
+            raise ValueError(f"X allows {LONGEST_X_QUERY} characters in a search. Split this one")
+        return self
+
+
+class XWatch(XSearchPlan):
+    """Accounts we follow closely."""
+
+    handles: tuple[Handle, ...] = Field(min_length=1)
+
+    @property
+    def full_query(self) -> str:
+        return f"({' OR '.join(f'from:{handle}' for handle in self.handles)}) {NOT_COPIES}"
+
+
+class XOpen(XSearchPlan):
+    """A search of all of X, to find people nobody listed."""
+
+    query: str
+
+    @property
+    def full_query(self) -> str:
+        return f"{self.query} {NOT_COPIES}"
+
+
 class XSources(SettingsModel):
-    handles: tuple[str, ...] = Field(max_length=20)
+    watch: tuple[XWatch, ...] = ()
+    open: tuple[XOpen, ...] = ()
+
+    @property
+    def plans(self) -> tuple[XSearchPlan, ...]:
+        return (*self.watch, *self.open)
+
+
+Weight = Annotated[float, Field(ge=0)]
+
+
+class XWeights(SettingsModel):
+    reactions: Weight
+    speed: Weight
+    response: Weight
+    beyond_followers: Weight
+    author: Weight
+    about_ai: Weight
+    substance: Weight
+
+
+class XRanking(SettingsModel):
+    searches_per_collection: Count
+    most: Count
+    least_from_open_search: int = Field(ge=0)
+    most_per_author: Count
+    confirm: int = Field(ge=0)
+    ai_words: tuple[str, ...]
+    skip_words: tuple[str, ...]
+    weights: XWeights
 
 
 class SourceSettings(SettingsModel):
@@ -72,6 +143,7 @@ class ResearchSettings(SettingsModel):
     use: Use
     limits: Limits
     writing: Writing
+    x: XRanking
 
 
 def load_research_settings(path: Path = RESEARCH_FILE) -> ResearchSettings:

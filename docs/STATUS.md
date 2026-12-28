@@ -33,6 +33,7 @@
 | Codex command, `subscription` and `paid_key` | Offline-tested | The same |
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
 | Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
+| X API, searching posts | Offline-tested | Needs a token and credit. Still to be measured: what one search really costs, and whether authors are charged |
 | OpenRouter, writing and Grok's X search | Offline-tested | Needs a key. Its real cost for one search is still to be measured |
 | Grok directly, X search | Offline-tested | Needs a key. Not needed while OpenRouter is used |
 | Google sign-in, Drive and Gmail | Offline-tested | Needs a sign-in, and a second run more than a week later |

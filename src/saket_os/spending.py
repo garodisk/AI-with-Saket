@@ -20,12 +20,17 @@ from saket_os.settings import CONFIG, SettingsModel, load_settings
 from saket_os.store import Store, load, save
 
 SPENDING_FILE = CONFIG / "spending.toml"
-X = "x"  # the X API. Model providers go by their own names
+
+
+class XPrices(SettingsModel):
+    usd_per_post: Annotated[Decimal, Field(ge=0)]
+    usd_per_author: Annotated[Decimal, Field(ge=0)]
 
 
 class SpendingSettings(SettingsModel):
     warn_from: Annotated[Decimal, Field(gt=0, le=1)]
     monthly_usd: dict[str, Annotated[Decimal, Field(ge=0)]]
+    x_prices: XPrices
 
 
 class Month(Record):

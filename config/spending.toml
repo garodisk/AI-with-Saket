@@ -8,3 +8,10 @@ warn_from = 0.8   # say so once this share of a limit is used
 [monthly_usd]
 x = 5             # the X API
 openrouter = 5
+
+[x_prices]
+# From https://docs.x.com/x-api/getting-started/pricing. X doesn't report what a request cost,
+# so it is worked out from these. We don't know yet whether an author that comes with a post is
+# charged, so we count one for each until the console shows otherwise.
+usd_per_post = 0.005
+usd_per_author = 0.010

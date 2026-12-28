@@ -25,7 +25,7 @@ from saket_os.providers.gemini import GeminiProvider
 from saket_os.providers.grok import GrokProvider
 from saket_os.providers.openrouter import OpenRouterProvider
 from saket_os.settings import Auth, Job, JobSettings, ProviderName, load_provider_settings
-from saket_os.spending import Account, SpendingSettings
+from saket_os.spending import Account, load_spending_settings
 from tests.world import World
 
 
@@ -296,7 +296,9 @@ def test_openrouter_needs_a_model() -> None:
 
 
 def month(world: World, limit: str) -> Account:
-    limits = SpendingSettings(warn_from=Decimal("0.8"), monthly_usd={"openrouter": Decimal(limit)})
+    limits = load_spending_settings().model_copy(
+        update={"monthly_usd": {"openrouter": Decimal(limit)}}
+    )
     return Account("openrouter", limits, world.store, world.now)
 
 
