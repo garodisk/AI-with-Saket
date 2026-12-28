@@ -95,7 +95,7 @@ To follow someone, add their name to a `[[x.watch]]` list in `config/sources.tom
 ### Add what is happening on Instagram
 
 1. Run `uv run saket research instagram-prompt` and paste what it shows into Muse, or another tool that may search Instagram. The accounts are under `[instagram]` in `config/sources.toml`, and the words in `config/prompts/instagram_export.md`.
-2. Save the answer as a file whose name starts with `instagram-research`, such as `instagram-research-2026-12-28.md`. Share it to your Drive inbox, or put it in `data/inbox/` on your Mac.
+2. Save the answer as a file whose name starts with `instagram-research`, such as `instagram-research-2026-12-28.md`. Put it in `Saket OS/drop-here` in Drive, or in `data/inbox/` on your Mac.
 3. Before the edition, run `uv run saket inbox run`, with the same `--mode` as the edition. In the cloud this happens by itself.
 
 The edition then has a part about how creators present AI. It is for inspiration and stays apart from the news. The numbers in it are what the tool said, so open a Reel before you rely on one.
@@ -170,7 +170,7 @@ Send something from your phone, and find drafts for it a little later.
 
 ### Send something
 
-Share it to your inbox folder in the Google Drive app:
+Share it to `Saket OS/drop-here` in the Google Drive app. `uv run saket inbox folder --mode production` shows its address:
 
 | You have | Send |
 |---|---|

@@ -245,6 +245,7 @@ def test_the_commands_work_and_an_item_can_be_tried_again(
         monkeypatch.setattr(module, "open_workspace", lambda _mode: world.workspace())
     assert main(["inbox", "look"]) == 0
     assert "files=6 clip=1 note=3" in capsys.readouterr().out
+    assert main(["inbox", "folder"]) == 1  # only a production run has a folder in Drive
     assert main(["inbox", "run"]) == 0
     item = names(world)["idea.txt"]
     assert main(["inbox", "show", item]) == 0

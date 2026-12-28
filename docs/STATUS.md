@@ -34,17 +34,17 @@
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
 | Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
 | Instagram, from another tool's file | Offline-tested | One real answer from Muse. We don't know yet how it writes one |
-| YouTube Data API, lengths and views | Offline-tested | Needs a free key |
+| YouTube Data API, lengths and views | **Live-verified** 2026-12-28 | From a Mac: 137 videos of the week from the followed channels, 50 of them chosen, with their lengths and no gaps |
 | X API, searching posts | Offline-tested | Needs a token and credit. Still to be measured: what one search really costs, and whether authors are charged |
 | OpenRouter, writing and Grok's X search | Offline-tested | Needs a key. Its real cost for one search is still to be measured |
 | Grok directly, X search | Offline-tested | Needs a key. Not needed while OpenRouter is used |
-| Google sign-in, Drive and Gmail | Offline-tested | Needs a sign-in, and a second run more than a week later |
+| Google sign-in, Drive and Gmail | Offline-tested | The sign-in works, and a folder was made in the real Drive on 2026-12-28. Still needed: a delivered file, an email, and a run more than a week later |
 | GitHub Actions: checks | **In use** | [CI runs](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |
 | Speech to text on a Mac | **Live-verified** 2026-12-28 | Real model, with sentences spoken by the computer in English and Hindi. A real voice memo is still to be tried |
 | FFmpeg cutting, captions and cards | **Live-verified** 2026-12-28 | Real files on a Mac: sound and picture stayed within 0.05 seconds across nine cuts. HDR and turned recordings were made for the test, not taken with a phone. HDR keeps its brightness when converted |
 | HeyGen | Offline-tested | Needs a key and money |
 | Buffer: channels, uploads, posts and results | Offline-tested | Needs a key. Its guide and its reference disagree in places: see `BACKLOG.md` |
-| Drive inbox folder | Offline-tested | The permission is an open question: see `BACKLOG.md` |
+| Drive inbox folder | Offline-tested | The app can see its own folder in the real Drive. Whether it sees a file that a phone or Muse adds is still open: see `BACKLOG.md` |
 | GitHub Actions: research, inbox and analytics | Offline-tested | Can only be tried from `main` |
 
 ## Proof by criterion

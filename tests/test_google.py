@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
+from saket_os import workspace
 from saket_os.errors import OwnerError, UncertainError
 from saket_os.google.commands import run_sign_in, save_refresh_token
 from saket_os.google.drive import FOLDER_TYPE, DriveStore
@@ -117,6 +118,23 @@ def test_a_create_whose_answer_is_lost_makes_one_file() -> None:
     drive.lose_the_next_answer = True
     one.write("a/second.md", b"2")
     assert [f["name"] for f in drive.files.values()].count("second.md") == 1
+
+
+def test_the_inbox_uses_our_own_folder_unless_the_owner_names_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stand_in = DriveStandIn()
+    monkeypatch.setattr(workspace, "drive_store", lambda _: store(stand_in))
+    signed_in = {
+        "SAKET_GOOGLE_CLIENT_ID": "client",
+        "SAKET_GOOGLE_CLIENT_SECRET": "client-secret",
+        "SAKET_GOOGLE_REFRESH_TOKEN": "long-lived",
+    }
+    ours = workspace.drive_inbox(signed_in).folder
+    assert stand_in.files[ours]["name"] == workspace.DROP_FOLDER
+    assert workspace.drive_inbox(signed_in).folder == ours  # found again, not made twice
+    named = workspace.drive_inbox(signed_in | {"SAKET_DRIVE_INBOX_FOLDER": "theirs"})
+    assert named.folder == "theirs"
 
 
 def test_the_token_is_renewed_before_it_ends() -> None:

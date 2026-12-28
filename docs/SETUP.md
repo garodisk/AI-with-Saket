@@ -40,7 +40,7 @@ To run live research from this computer you also need [Claude Code](https://code
 | `SAKET_YOUTUBE_API_KEY` | Research: how long new videos are and how many people watch them | Free |
 | `SAKET_GOOGLE_CLIENT_ID`, `SAKET_GOOGLE_CLIENT_SECRET`, `SAKET_GOOGLE_REFRESH_TOKEN` | Every `--mode production` run, video included: Drive and Gmail | Free |
 | `SAKET_ALERT_EMAIL` | Every production run: where alerts go | Free |
-| `SAKET_DRIVE_INBOX_FOLDER` | Inbox | Free |
+| `SAKET_DRIVE_INBOX_FOLDER` | Optional: another inbox folder instead of our own | Free |
 | `SAKET_BUFFER_API_KEY` | Publishing and analytics | Free plan |
 | `SAKET_HEYGEN_API_KEY` | Video, only for AI avatars | Paid per use |
 
@@ -100,8 +100,8 @@ You make a small private Google app that only you use. Google changes these page
 
 ### The phone inbox
 
-1. In Drive, make a folder for the inbox, such as "Saket inbox". Open it in a browser. Its ID is the last part of the address, after `folders/`. Put it in `SAKET_DRIVE_INBOX_FOLDER`.
-2. Share a small text file to it from your phone, and run `uv run saket inbox look --mode production`.
+1. Run `uv run saket inbox folder --mode production`. It makes the folder `drop-here` under "Saket OS" in Drive and shows its address. To use another folder, put its ID, the part of its address after `folders/`, in `SAKET_DRIVE_INBOX_FOLDER`.
+2. Share a small text file to it from your phone, wait a moment, and run `uv run saket inbox look --mode production`.
 3. If the folder or the file can't be seen, the narrow permission isn't enough. Set `drive_access = "read_drive"` in `config/google.toml`, run `uv run saket google sign-in` again, tick the new permission, and update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. The program can then read all of your Drive, though it only opens this folder. You can also stay with the narrow one and use `data/inbox/` on your Mac.
 
 ### Buffer

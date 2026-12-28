@@ -60,7 +60,7 @@ NEEDS = {
     Workflow.DRAFTS: Needs({Job.WRITE: Need.ALWAYS}, GOOGLE),
     Workflow.INBOX: Needs(
         {Job.WRITE: Need.ALWAYS, Job.WATCH_VIDEO: Need.OPTIONAL},
-        GOOGLE | {Setting.DRIVE_INBOX_FOLDER: Need.ALWAYS},
+        GOOGLE | {Setting.DRIVE_INBOX_FOLDER: Need.OPTIONAL},
     ),
     Workflow.VIDEO: Needs({Job.WRITE: Need.ALWAYS}, {Setting.HEYGEN_API_KEY: Need.OPTIONAL}),
     Workflow.PUBLISHING: Needs(

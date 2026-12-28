@@ -60,6 +60,10 @@ class DriveStore:
         found = self._find(path_parts(folder))
         return f"https://drive.google.com/drive/folders/{found}" if found else ""
 
+    def folder(self, path: str) -> str:
+        """A folder's own ID. Makes the folder if it isn't there."""
+        return self._folder(path_parts(path))
+
     # Finding and making things
 
     def _find(self, parts: list[str]) -> str | None:

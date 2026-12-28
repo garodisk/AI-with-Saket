@@ -3,14 +3,16 @@
 import argparse
 
 from saket_os.errors import OwnerError
+from saket_os.google.drive import DriveStore
 from saket_os.inbox.settings import load_inbox_settings
 from saket_os.inbox.work import PROBLEM, RECORD, Handler, State, find, load_log
 from saket_os.research.commands import add_mode
 from saket_os.research.ledger import home
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import Event, PublicId, log, show_private
+from saket_os.settings import RunMode
 from saket_os.store import save
-from saket_os.workspace import open_workspace
+from saket_os.workspace import DROP_FOLDER, open_workspace
 
 
 def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -26,6 +28,7 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     action("run", "handle what is new", run_inbox)
     action("list", "show what was handled, and how it ended", run_list)
     action("look", "count what is in the folder, without opening anything", run_look)
+    action("folder", "make the Drive folder to share things to, and show its address", run_folder)
     show = action("show", "print what one item said, and what to check", run_show)
     show.add_argument("item")
     retry = action("retry", "handle one item again in the next run", run_retry)
@@ -62,6 +65,15 @@ def run_look(options: argparse.Namespace) -> int:
     items = open_workspace(options.mode).open_inbox().items()
     kinds = [item.kind.value for item in items]
     log(Event.INBOX, files=len(items), **{kind: kinds.count(kind) for kind in sorted(set(kinds))})
+    return 0
+
+
+def run_folder(options: argparse.Namespace) -> int:
+    if options.mode is not RunMode.PRODUCTION:
+        raise OwnerError("Only --mode production uses Drive. Dry runs read data/inbox/")
+    store = open_workspace(options.mode).store
+    if isinstance(store, DriveStore):
+        show_private(f"https://drive.google.com/drive/folders/{store.folder(DROP_FOLDER)}")
     return 0
 
 

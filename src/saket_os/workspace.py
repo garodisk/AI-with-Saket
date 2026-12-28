@@ -29,6 +29,7 @@ from saket_os.video.avatar import Avatars, HeyGen
 from saket_os.web import Web, public_web
 
 DATA = Path("data")
+DROP_FOLDER = "drop-here"  # inside "Saket OS" in Drive
 
 
 def utc_now() -> datetime:
@@ -134,7 +135,9 @@ def buffer(environment: Mapping[str, str]) -> Buffer:
 
 
 def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
-    folder = need(Setting.DRIVE_INBOX_FOLDER, environment, "It is the folder your phone shares to")
+    # Another folder only if the owner names one. Ours needs no setting, and we can always see it.
+    folder = environment.get(Setting.DRIVE_INBOX_FOLDER, "").strip()
+    folder = folder or drive_store(environment).folder(DROP_FOLDER)
     return DriveInbox(google_access(environment), Http("Google Drive"), folder)
 
 

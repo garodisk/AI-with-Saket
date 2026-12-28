@@ -46,7 +46,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
 | 20 | 2026-12-28 | A post made directly in Buffer has no audience, format or language, so it is counted but not compared. Make posts with `saket publish` to have labels |
 | 21 | 2026-12-28 | A piece published on Sunday evening isn't in that Sunday's count of pieces |
-| 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
+| 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. `saket inbox look` settles it. If it can't, look for something narrower before asking to read all of Drive, such as a service account that only this folder is shared with |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
 | 8 | 2026-12-28 | If GitHub stops a run at its time limit of 150 minutes, no failure alert is sent. The next run still continues from the saved steps |

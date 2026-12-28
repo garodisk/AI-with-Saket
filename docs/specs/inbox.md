@@ -8,7 +8,7 @@ Anything the owner sends from a phone becomes a draft, with no research edition 
 |---|---|
 | `offline` | Made-up items |
 | `dry-run` | The folder `data/inbox/` on this computer |
-| `production` | The Drive folder whose ID is in `SAKET_DRIVE_INBOX_FOLDER` |
+| `production` | The Drive folder `drop-here` under "Saket OS", which the program makes. `SAKET_DRIVE_INBOX_FOLDER` can name another |
 
 The program only reads the inbox. It never changes, moves or deletes what is in it.
 
