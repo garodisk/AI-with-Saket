@@ -180,3 +180,20 @@ def test_the_commit_hook_refuses_a_secret_and_a_private_file(project: Path) -> N
     assert refused.returncode != 0
     assert "Private file in Git" in refused.stdout + refused.stderr
     assert git(project, "log", "--format=%s").stdout.split("\n")[0] == "Fine"
+
+
+@pytest.mark.parametrize(
+    ("rule", "without", "said"),
+    [
+        ("local_day.weekday()", "0", "caught"),
+        ('"""`at` is monday_start in config/research.toml."""', '"""At."""', "MISSED"),
+        ("absent", "", "not once"),
+    ],
+)
+def test_a_broken_rule_is_caught_or_reported(rule: str, without: str, said: str) -> None:
+    tool = [sys.executable, "tools/break_rule.py", "src/saket_os/editions.py", rule, without]
+    run = subprocess.run(
+        [*tool, "tests/test_editions.py"], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    assert said in run.stdout
+    assert (run.returncode == 0) == (said == "caught")

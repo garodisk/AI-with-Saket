@@ -296,6 +296,14 @@ def test_the_report_says_what_is_missing_and_how_small_the_samples_are() -> None
     assert "have never been read" in report(collected=False)
 
 
+def test_numbers_refreshed_after_a_report_are_in_the_next_one() -> None:
+    monday = datetime(2026, 12, 28, 22, 17, tzinfo=UTC)
+    late = track(1, 300, days=8.5)
+    sunday_evening = Snapshot(at=monday - timedelta(hours=20), read=monday, numbers={"views": 9})
+    late.seen = {Age.WEEK: sunday_evening}
+    assert "views 9" in report(late, now=monday)
+
+
 def test_old_numbers_are_called_old() -> None:
     now = datetime(2026, 12, 27, 22, tzinfo=UTC)
     old = Report(edition_for(now), now, [], SETTINGS, now - timedelta(days=3)).facts()
