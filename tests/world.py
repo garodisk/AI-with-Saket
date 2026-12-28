@@ -94,6 +94,7 @@ class World:
     missing: set[Job] = field(default_factory=set)
     web: Any = None
     inbox: Any = None
+    reports: Any = None
     speech: Any = None
     avatars: Any = None
     publisher: Any = None
@@ -123,6 +124,7 @@ class World:
             self.mail,
             make,
             lambda: self.inbox or MadeUpInbox(self.now),
+            lambda: self.reports,
             lambda: self.speech or MadeUpSpeech(),
             lambda: self.avatars or MadeUpAvatars(),
             lambda: self.publisher or MadeUpPublisher(self.now),

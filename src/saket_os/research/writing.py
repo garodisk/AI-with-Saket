@@ -60,7 +60,7 @@ class Material:
         cited = {claim.source_id for claim in self.claims.values()}
         return [source for name, source in self.sources.items() if name in cited]
 
-    def shown(self) -> str:
+    def shown(self, **more: object) -> str:
         return as_material(
             claims=list(self.claims.values()),
             sources=[
@@ -68,6 +68,7 @@ class Material:
                 for s in self.used
             ],
             earlier_themes=list(self.earlier_themes),
+            **more,
         )
 
 
@@ -140,9 +141,13 @@ class Writer:
         output: type[Output],
         problems: Callable[[Output], list[str]],
         news: bool = True,
+        more: Mapping[str, object] | None = None,
         **values: object,
     ) -> Output:
-        """`news=False` is for general knowledge and proposals, whose figures aren't reports."""
+        """`news=False` is for general knowledge and proposals, whose figures aren't reports.
+
+        `more` is extra material that no claim may rest on.
+        """
         claims = self.material.claims
 
         def all_problems(answer: Output) -> list[str]:
@@ -151,7 +156,7 @@ class Writer:
                 [f"No claim has these figures: {loose}. Remove them everywhere"] if loose else []
             )
 
-        request = Request(instructions(name, **values), output, self.material.shown())
+        request = Request(instructions(name, **values), output, self.material.shown(**(more or {})))
         answer = without_links(ask(self.provider, request, all_problems).data)
         return without_loose_figures(answer, claims) if news else answer
 
@@ -256,7 +261,8 @@ class Writer:
             experiments=[x for x in answer.experiments if not self._unknown(x.claim_ids)]
         )
 
-    def ideas(self) -> Ideas:
+    def ideas(self, presentation: Sequence[str] = ()) -> Ideas:
+        """`presentation` is what was learned from Instagram: how to tell it, not what is true."""
         (least, most), shortlist = self.limits.ideas, self.limits.idea_shortlist
 
         def problems(ideas: Ideas) -> list[str]:
@@ -277,6 +283,7 @@ class Writer:
             most=most,
             shortlist=shortlist,
             decisions=decisions,
+            more={"presentation": list(presentation)},
         )
         kept = [i for i in answer.ideas if i.claim_ids and not self._unknown(i.claim_ids)][:most]
         titles = {idea.title for idea in kept}
@@ -352,12 +359,7 @@ def report_file(
 ) -> str:
     parts = [f"# {report.title}", *_section_parts(report.sections, material, "##")]
     if creators and creators[0].sections:
-        parts += [
-            "## How creators present AI on Instagram",
-            "This is about presentation, not news. The numbers come from the tool that looked, "
-            "not from Instagram. Use it for ideas, and make your own version.",
-            *_section_parts(creators[0].sections, creators[1], "###"),
-        ]
+        parts += _creators_part(*creators)
     doubts = [
         f"- {claim.text} **{claim.confidence.value}**: {claim.caveat}"
         for claim in material.claims.values()
@@ -366,6 +368,22 @@ def report_file(
     if doubts:
         parts += ["## Limits and doubts about these claims", "\n".join(doubts)]
     return "\n\n".join([*parts, coverage_part(coverage), _coverage(gaps)]) + "\n"
+
+
+def _creators_part(creators: Report, material: Material) -> list[str]:
+    return [
+        "## How creators present AI on Instagram",
+        "This is about presentation, not news. Another tool looked at the posts. Its numbers are "
+        "what it reported, and nobody checked them on Instagram. Use this for ideas, and make "
+        "your own version.",
+        *_section_parts(creators.sections, material, "###"),
+    ]
+
+
+def creators_file(creators: Report, material: Material) -> str:
+    """For a report that came after its edition."""
+    title = "# Added later: the week on Instagram"
+    return "\n\n".join([title, *_creators_part(creators, material)]) + "\n"
 
 
 def coverage_part(coverage: Coverage) -> str:

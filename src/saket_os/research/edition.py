@@ -2,9 +2,9 @@
 
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from itertools import batched
@@ -16,6 +16,7 @@ from saket_os.decisions import accepted_decisions
 from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
 from saket_os.evidence import Access, Record, Source, SourceKind
+from saket_os.inbox.settings import load_inbox_settings
 from saket_os.providers import Provider, Usage
 from saket_os.research.answers import (
     Experiments,
@@ -35,7 +36,8 @@ from saket_os.research.collect import (
     collect,
     collected_between,
 )
-from saket_os.research.instagram import exported_between
+from saket_os.research.instagram import forget_old_reports, reports_up_to, sources_of
+from saket_os.research.reports import LABEL, bring_in
 from saket_os.research.settings import ResearchSettings, SourceSettings
 from saket_os.research.shortlist import about, shortlist
 from saket_os.research.steps import (
@@ -57,6 +59,7 @@ from saket_os.research.writing import (
     Material,
     Writer,
     citations,
+    creators_file,
     edition_files,
     file_problems,
     ledger_file,
@@ -81,6 +84,8 @@ FOLDER = "editions"
 EDITION_NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-r\d+)?")
 THEMES_FROM_EDITIONS = 4
 LATE = "late"  # the steps of what is added on Monday evening to an early edition
+LATE_REPORT = "late-report"  # the steps of an Instagram report that came after the edition
+LEAD_LENGTH = 600
 
 
 class Stage(StrEnum):
@@ -116,7 +121,12 @@ class Spent(Record):
 
 
 class Exported(Record):
+    """What another tool reported about Instagram."""
+
+    files: list[str]
     sources: list[Source]
+    found: int = 0  # posts in the files, before the limit
+    gaps: list[Gap] = Field(default_factory=list)
 
 
 class XFound(Record):
@@ -169,6 +179,7 @@ class Manifest(Record):
     alert: AlertRecord | None = None
     failure_alert: AlertRecord | None = None
     late: Late | None = None
+    instagram_files: list[str] = Field(default_factory=list)  # the reports that it used
 
     @property
     def covered_until(self) -> datetime:
@@ -269,7 +280,7 @@ class Run:
 
     # The steps, in order
 
-    def headlines(self, since: datetime, until: datetime) -> Collected:
+    def headlines(self, since: datetime, until: datetime, leads: Sequence[str] = ()) -> Collected:
         now = self.workspace.now()
         store = self.workspace.store
         fresh = collect(self.workspace.web, store, self.sources.feeds, since, now)
@@ -279,7 +290,7 @@ class Run:
         )
         if provider:
             try:
-                found = search_web(provider, items, since, until, limit=25)
+                found = search_web(provider, items, since, until, limit=25, leads=leads)
                 items = [*found, *items]
                 gaps = [] if found else [Gap(source="Web search", reason=GapReason.NOTHING_FOUND)]
             except OwnerError:
@@ -366,9 +377,11 @@ class Run:
         nothing = Gap(source="Posts about the events", reason=GapReason.NOTHING_FOUND)
         return Posts(posts=found, gaps=[] if found else [nothing])
 
-    def gather(self, since: datetime, until: datetime) -> tuple[Material, list[Gap], int]:
+    def gather(
+        self, since: datetime, until: datetime, leads: Sequence[str] = ()
+    ) -> tuple[Material, list[Gap], int]:
         """Everything up to checked claims."""
-        headlines = self.step("headlines", Collected, lambda: self.headlines(since, until))
+        headlines = self.step("headlines", Collected, lambda: self.headlines(since, until, leads))
         self.manifest.headlines = max(self.manifest.headlines, len(headlines.items))
         x = self.step("x", XFound, lambda: self.on_x(since, until))
         videos = self.step("videos", ChosenVideos, lambda: self.videos(headlines.items))
@@ -446,14 +459,38 @@ class Run:
         ]
         return Coverage(looked=looked, notes=notes)
 
-    def instagram(self, since: datetime, until: datetime) -> Material:
-        """Claims from files the owner sent. Kept apart from the news from start to end."""
-        most = self.settings.limits.instagram_posts
-        found = self.step(
-            "instagram",
-            Exported,
-            lambda: Exported(sources=exported_between(self.workspace.store, since, until, most)),
+    def reports(self) -> Exported:
+        """The reports of this week. Nothing is saved while there are none, so a later run looks."""
+        path = f"{self.folder}/state/{self.prefix}-instagram.json"
+        store, now = self.workspace.store, self.workspace.now()
+        done = load(store, path, Exported)
+        if done is not None:
+            return done
+        brought = bring_in(self.workspace.open_reports, store, load_inbox_settings(), now)
+        monday = date.fromisoformat(self.manifest.edition[:10])
+        last = max(monday, self.manifest.until.astimezone(NEW_YORK).date())
+        files = reports_up_to(store, last, self.used_by_other_weeks())
+        if not files:
+            missing = Gap(source=LABEL, reason=GapReason.NOT_THERE)
+            return Exported(files=[], sources=[], gaps=brought.gaps or [missing])
+        every = sources_of(store, files)
+        found = Exported(
+            files=files,
+            sources=every[: self.settings.limits.instagram_posts],
+            found=len(every),
+            gaps=brought.gaps,
         )
+        save(store, path, found)
+        return found
+
+    def used_by_other_weeks(self) -> set[str]:
+        week = self.manifest.edition[:10]
+        names = [name for name in edition_names(self.workspace) if name[:10] != week]
+        manifests = [load_manifest(self.workspace, name) for name in names[-THEMES_FROM_EDITIONS:]]
+        return {file for manifest in manifests if manifest for file in manifest.instagram_files}
+
+    def instagram(self, found: Exported) -> Material:
+        """Claims from another tool's reports. Kept apart from the news from start to end."""
         if not found.sources:
             return Material({}, {})
         writer = self.workspace.provider(Job.WRITE)
@@ -495,16 +532,18 @@ class Run:
         provider = self.workspace.provider(Job.WRITE)
         writer = Writer(provider, material, self.settings.writing)
         about_creators = Writer(provider, instagram, self.settings.writing)
+        creators = None
+        if instagram.claims:
+            creators = self.step("creators", Report, about_creators.creators)
+        learned = [p.text for s in creators.sections for p in s.passages] if creators else []
         return Drafted(
-            creators=self.step("creators", Report, about_creators.creators)
-            if instagram.claims
-            else None,
+            creators=creators,
             report=self.step("report", Report, writer.report),
             summary=self.step("summary", Summary, writer.summary),
             trends=self.step("trends", Trends, writer.trends),
             learning=self.step("learning", Learning, writer.learning),
             experiments=self.step("experiments", Experiments, writer.experiments),
-            ideas=self.step("ideas", Ideas, writer.ideas),
+            ideas=self.step("ideas", Ideas, lambda: writer.ideas(learned)),
             newsletter=self.step("newsletter", Newsletter, writer.newsletter),
         )
 
@@ -528,20 +567,29 @@ class Run:
 
     def finish_edition(self) -> Outcome:
         manifest = self.manifest
-        material, manifest.gaps, manifest.claims_dropped = self.gather(
-            manifest.since, manifest.until
-        )
+        reported = self.reports()
+        leads = [source.text[:LEAD_LENGTH] for source in reported.sources]
+        material, gaps, manifest.claims_dropped = self.gather(manifest.since, manifest.until, leads)
+        manifest.gaps = [*gaps, *reported.gaps]
         manifest.claims, manifest.sources_read = len(material.claims), len(material.sources)
         manifest.events = len({claim.event for claim in material.claims.values()})
         if not material.claims:
             manifest.stage = Stage.NO_EVIDENCE
             self.remember()
             return Outcome.NO_EVIDENCE
-        instagram = self.instagram(manifest.since, manifest.until)
+        instagram = self.instagram(reported)
+        manifest.instagram_files = reported.files
         drafted = self.write(material, instagram)
         # A step, so that a run that is started again writes the same file.
         spent = self.step("spent", Spent, self.spent)
         notes = [*manifest.coverage.notes, spent.line]
+        if reported.files:
+            notes.insert(
+                0,
+                f"Instagram: {len(reported.files)} reports by another tool, with {reported.found} "
+                f"posts and notes. {len(reported.sources)} were read. Nothing in them was checked "
+                "on Instagram.",
+            )
         kinds = Counter(material.sources[n].kind for n in citations(drafted, material.claims))
         looked = [
             line.model_copy(update={"cited": kinds[kind]})
@@ -558,8 +606,35 @@ class Run:
         self.forget_posts()
         return Outcome.DELIVERED
 
+    def add_report(self) -> bool:
+        """Adds an Instagram report that came after the edition, in its own files, once."""
+        if self.manifest.instagram_files:
+            return False
+        self.prefix = LATE_REPORT
+        found = self.reports()
+        if not found.files:
+            return False
+        material = self.instagram(found)
+        if material.claims:
+            provider = self.workspace.provider(Job.WRITE)
+            writer = Writer(provider, material, self.settings.writing)
+            creators = self.step("creators", Report, writer.creators)
+            files = {
+                "instagram-sources.jsonl": ledger_file(material),
+                "instagram-additions.md": creators_file(creators, material),
+            }
+            self.deliver(files, tuple(files), "instagram-sources.jsonl")
+        self.manifest.instagram_files = found.files
+        self.remember()
+        return True
+
     def forget_posts(self) -> None:
         """Deletes the edition's copies of posts that didn't become evidence."""
+        for steps in (self.manifest.steps, LATE_REPORT):
+            path = f"{self.folder}/state/{steps}-instagram.json"
+            reported = load(self.workspace.store, path, Exported)
+            if reported and reported.sources:
+                save(self.workspace.store, path, reported.model_copy(update={"sources": []}))
         for steps in (self.manifest.steps, LATE):
             path = f"{self.folder}/state/{steps}-x.json"
             found = load(self.workspace.store, path, XFound)
@@ -646,6 +721,7 @@ def run_edition(
     revision: bool = False,
 ) -> tuple[Outcome, Manifest]:
     now = workspace.now()
+    forget_old_reports(workspace.store, now.astimezone(NEW_YORK).date())
     edition = edition_for(now)
     name = revision_name(workspace, edition) if revision else edition.id
     manifest = load_manifest(workspace, name)
@@ -662,13 +738,16 @@ def run_edition(
     if manifest.stage is not Stage.DELIVERED:
         run.remember()
         return run.finish_edition(), manifest
+    outcome = Outcome.ALREADY_DELIVERED
     start = edition.scheduled_start(settings.schedule.monday_start)
     if not revision and manifest.until < start <= now:
         manifest.late = manifest.late or Late(until=start)
         if not manifest.late.finished:
-            return run.finish_late(manifest.late), manifest
+            outcome = run.finish_late(manifest.late)
+    if run.add_report():
+        outcome = Outcome.LATE_ADDITIONS
     run.forget_posts()
-    return Outcome.ALREADY_DELIVERED, manifest
+    return outcome, manifest
 
 
 def report_failure(workspace: Workspace, name: str, reason: str) -> None:

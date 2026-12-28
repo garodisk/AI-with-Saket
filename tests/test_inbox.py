@@ -18,7 +18,15 @@ from saket_os.google.sign_in import Access
 from saket_os.http import Http
 from saket_os.inbox import commands
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
-from saket_os.inbox.folder import DriveInbox, Item, Kind, LocalInbox, MadeUpInbox, file_checksum
+from saket_os.inbox.folder import (
+    GOOGLE_DOC,
+    DriveInbox,
+    Item,
+    Kind,
+    LocalInbox,
+    MadeUpInbox,
+    file_checksum,
+)
 from saket_os.inbox.settings import load_inbox_settings
 from saket_os.inbox.work import Handler, State, load_log, note_text
 from saket_os.providers import ProviderError
@@ -312,6 +320,29 @@ def test_a_drive_folder(tmp_path: Path) -> None:
         assert (tmp_path / "file").read_bytes() == b"content"
     assert asked[-2].url.params["alt"] == "media"
     assert asked[-1].url.path.endswith("/2/export")
+
+
+def test_what_drive_says_a_file_is_counts_more_than_its_name() -> None:
+    def about(name: str, mime: str) -> dict[str, str]:
+        when = "2026-12-28T10:00:00Z"
+        return {"id": name, "name": name, "mimeType": mime, "modifiedTime": when}
+
+    files = [
+        about("instagram-research-2026-12-28.md", GOOGLE_DOC),
+        about("instagram-research-2026-12-21", "text/markdown"),
+        about("instagram-research-2026-12-14.md", "text/markdown"),
+    ]
+    asked: list[httpx.URL] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url)
+        return httpx.Response(200, json={"files": files, "access_token": "t", "expires_in": 9999})
+
+    inbox = drive(answer)
+    items = inbox.items()
+    assert {item.kind for item in items} == {Kind.CREATORS}
+    assert [item.exported for item in items] == [True, False, False]
+    assert items[0].mime == GOOGLE_DOC
 
 
 def test_a_drive_folder_that_cannot_be_seen_is_an_error_not_an_empty_inbox() -> None:

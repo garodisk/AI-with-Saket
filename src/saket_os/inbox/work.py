@@ -41,7 +41,7 @@ from saket_os.providers import ProviderError, Request
 from saket_os.providers.base import CostlyError
 from saket_os.research.answers import Audience
 from saket_os.research.collect import Candidate
-from saket_os.research.instagram import save_export
+from saket_os.research.instagram import day_in, is_practice, save_export
 from saket_os.research.ledger import INBOX, home
 from saket_os.research.settings import ResearchSettings
 from saket_os.research.steps import SHORTEST_ARTICLE, Reader, extract_claims
@@ -203,12 +203,13 @@ class Handler:
     def handle(self, name: str, item: Item) -> State:
         if item.kind is Kind.CLIP:
             return State.WAITING_FOR_VIDEO
-        if item.kind is Kind.UNSUPPORTED:
+        if item.kind is Kind.UNSUPPORTED or (item.kind is Kind.CREATORS and is_practice(item.name)):
             return State.UNSUPPORTED
         store = self.workspace.store
         if item.kind is Kind.CREATORS:
             text = self._text(item, self.settings.max_export_characters)
-            save_export(store, text, self.workspace.now())
+            now = self.workspace.now()
+            save_export(store, text, day_in(item.name) or now.astimezone(NEW_YORK).date(), now)
             return State.SAVED_FOR_RESEARCH
         if store.read(f"{home(name)}/sources.jsonl") is None:  # else an earlier try got this far
             text = self._text(item, self.settings.max_note_characters)

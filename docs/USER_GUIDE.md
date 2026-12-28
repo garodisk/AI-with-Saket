@@ -94,11 +94,18 @@ To follow someone, add their name to a `[[x.watch]]` list in `config/sources.tom
 
 ### Add what is happening on Instagram
 
-1. Run `uv run saket research instagram-prompt` and paste what it shows into Muse, or another tool that may search Instagram. The accounts are under `[instagram]` in `config/sources.toml`, and the words in `config/prompts/instagram_export.md`.
-2. Save the answer as a file whose name starts with `instagram-research`, such as `instagram-research-2026-12-28.md`. Put it in `Saket OS/drop-here` in Drive, or in `data/inbox/` on your Mac.
-3. Before the edition, run `uv run saket inbox run`, with the same `--mode` as the edition. In the cloud this happens by itself.
+Muse can do this every week by itself and save the report in a Drive folder. Name each file `instagram-research-YYYY-MM-DD`, as Markdown or a Google Doc. Once [the folder is shared](SETUP.md#the-research-folder), an edition reads it without any step from you:
 
-The edition then has a part about how creators present AI. It is for inspiration and stays apart from the news. The numbers in it are what the tool said, so open a Reel before you rely on one.
+- `uv run saket research instagram-look --mode production` shows what is there, which day each report is for and whether an edition would use it. A file with `test` in its name is left alone.
+- If the report is late, the edition is made without it and names the gap. Run `uv run saket research run --mode production` again later: it adds `instagram-additions.md` to the same edition.
+
+By hand:
+
+1. Run `uv run saket research instagram-prompt` and paste what it shows into Muse, or another tool that may search Instagram. The accounts are under `[instagram]` in `config/sources.toml`, and the words in `config/prompts/instagram_export.md`.
+2. Save the answer as a file, such as `instagram-research-2026-12-28.md`.
+3. Run `uv run saket research instagram-import <file>`, with the same `--mode` as the edition. From a phone, put the file in `Saket OS/drop-here` instead.
+
+The edition then has a part about how creators present AI, and its ideas may borrow a way of telling. It stays apart from the news: if a post mentions a release, the edition looks for the company's own page. The numbers in it are what the tool said, so open a Reel before you rely on one.
 
 ### See what it costs
 

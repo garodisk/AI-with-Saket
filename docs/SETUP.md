@@ -41,6 +41,7 @@ To run live research from this computer you also need [Claude Code](https://code
 | `SAKET_GOOGLE_CLIENT_ID`, `SAKET_GOOGLE_CLIENT_SECRET`, `SAKET_GOOGLE_REFRESH_TOKEN` | Every `--mode production` run, video included: Drive and Gmail | Free |
 | `SAKET_ALERT_EMAIL` | Every production run: where alerts go | Free |
 | `SAKET_DRIVE_INBOX_FOLDER` | Optional: another inbox folder instead of our own | Free |
+| `SAKET_RESEARCH_FOLDER`, `SAKET_RESEARCH_READER` | Research: [reports that Muse saves in Drive](#the-research-folder) | Free |
 | `SAKET_BUFFER_API_KEY` | Publishing and analytics | Free plan |
 | `SAKET_HEYGEN_API_KEY` | Video, only for AI avatars | Paid per use |
 
@@ -103,6 +104,22 @@ You make a small private Google app that only you use. Google changes these page
 1. Run `uv run saket inbox folder --mode production`. It makes the folder `drop-here` under "Saket OS" in Drive and shows its address. To use another folder, put its ID, the part of its address after `folders/`, in `SAKET_DRIVE_INBOX_FOLDER`.
 2. Share a small text file to it from your phone, wait a moment, and run `uv run saket inbox look --mode production`.
 3. If the folder or the file can't be seen, the narrow permission isn't enough. Set `drive_access = "read_drive"` in `config/google.toml`, run `uv run saket google sign-in` again, tick the new permission, and update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. The program can then read all of your Drive, though it only opens this folder. You can also stay with the narrow one and use `data/inbox/` on your Mac.
+
+### The research folder
+
+Muse saves its Instagram report in a Drive folder of its own. The normal sign-in can't see that folder, because it only sees files this app made. That was tried on 2026-12-28 and Google answered "not found". So one folder is shared with a **service account**, an address that belongs to a program. It can read that folder and nothing else in your Drive. It has no key: `gcloud` asks for a token that ends after 15 minutes.
+
+Without this, download the report and run `uv run saket research instagram-import <file> --mode production`.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), choose the project you made for Drive and Gmail. Turn on the [IAM Service Account Credentials API](https://console.cloud.google.com/apis/library/iamcredentials.googleapis.com).
+2. Open [Service accounts](https://console.cloud.google.com/iam-admin/serviceaccounts) and choose **Create service account**. Name it `saket-research-reader`, choose **Create and continue**, give it **no role**, and choose **Done**. Don't make a key.
+3. Click its address, then **Permissions** (or **Principals with access**), then **Grant access**. Enter your own Google address and the role **Service Account Token Creator**. This counts for this one account only.
+4. In Drive, open the research folder and choose **Share**. Paste the service account's address, choose **Viewer**, untick **Notify people**, and share. Under **General access** it should say **Restricted**.
+5. Install [gcloud](https://docs.cloud.google.com/sdk/docs/install) and run `gcloud auth login` with the same Google account.
+6. In `.env`, put the last part of the folder's address in `SAKET_RESEARCH_FOLDER`, and the service account's address in `SAKET_RESEARCH_READER`.
+7. Run `uv run saket research instagram-look --mode production`. It lists the files and saves nothing. New permissions can take a few minutes to work.
+
+`gcloud auth login` leaves a sign-in on this computer that can manage your Google Cloud projects, but not read your Drive. `gcloud auth revoke` removes it. To end the reader's access, stop sharing the folder.
 
 ### Buffer
 

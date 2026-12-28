@@ -21,7 +21,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | # | Type | Added | What | Done when |
 |---|---|---|---|---|
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
-| 25 | request | 2026-12-28 | Send LinkedIn posts through Buffer and publish on X by hand, to stay within three free channels | The owner agrees, and one approved LinkedIn post arrives as a draft |
+| 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube gets a direct publisher of its own, after the first live edition, and is uploaded by hand until then. The publishing settings and guides still describe the earlier choice | One approved test post on each channel, and one private test upload on YouTube |
 | 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
 
@@ -46,7 +46,8 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
 | 20 | 2026-12-28 | A post made directly in Buffer has no audience, format or language, so it is counted but not compared. Make posts with `saket publish` to have labels |
 | 21 | 2026-12-28 | A piece published on Sunday evening isn't in that Sunday's count of pieces |
-| 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. `saket inbox look` settles it. If it can't, look for something narrower before asking to read all of Drive, such as a service account that only this folder is shared with |
+| 9 | 2026-12-28 | An app limited to its own files can't see a file that Muse made, in Muse's own folder. That was tried. Whether it sees one that a phone adds to our folder is still open: `saket inbox look` settles it. If not, share that folder with the research reader too |
+| 31 | 2026-12-28 | The cloud can't read the research folder yet. It needs Workload Identity Federation, so that GitHub gets a short token without a key, and `id-token: write` in the workflow. Google's page asks for billing on the project, which has to be tried. Until then a cloud edition names the gap, unless the report was imported from the Mac |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 29 | 2026-12-28 | The inbox and the research edition can run in the cloud at the same moment. If both spend, one of the two amounts can be lost from the month's count. The limit at the service itself still holds |
 | 30 | 2026-12-28 | A video whose length isn't known is asked for up to 45 minutes. We don't know yet what Gemini does if it is shorter |

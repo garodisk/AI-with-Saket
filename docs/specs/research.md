@@ -6,6 +6,7 @@ One private edition a week, built from public sources. Code decides what is coll
 
 | Step | Done by | What code checks |
 |---|---|---|
+| Before the steps | Code brings in the Instagram report, if there is one | Its day, size and whether we have it |
 | `headlines` | Code reads the feeds. A model with web search adds what they miss | Dates, duplicates, https only |
 | `x` | Code searches X and ranks the posts. Then a model with X search adds what people discuss | Real post addresses, dates, duplicates, places kept for unlisted accounts |
 | `videos` | Code asks YouTube how long the new videos are and which are watched most | Length, live streams, a limit for each channel |
@@ -59,12 +60,18 @@ Three ways in, all optional. The first two run before the week's events are chos
 
 ## Instagram
 
-This program never opens Instagram. The owner asks a tool that may search it, such as Muse, and puts the answer in the inbox as a file named `instagram-research…` (Markdown, text or JSON).
+This program never opens Instagram. A tool that may search it, such as Muse, writes a report named `instagram-research-YYYY-MM-DD` (Markdown, text, JSON or a Google Doc). It reaches an edition in one of three ways: from the Drive folder in `SAKET_RESEARCH_FOLDER`, with `saket research instagram-import`, or through the inbox.
+
+- **Access:** the folder is read as a service account that only this folder is shared with, with a read-only token that ends after 15 minutes. There is no key. The normal sign-in stays as narrow as it was.
+- **Which edition:** the day in the file's name decides, or the day it was changed if the name has none. An edition uses reports up to its own last day, at most 14 days old, of days that no other week has used.
+- **Once:** the same words are saved once, whatever the file is called. A file with `test` in its name is never used.
+- **Late or missing:** the edition is made without it, and that is a gap. The next run in the same week adds `instagram-additions.md` and `instagram-sources.jsonl`, once. The eight files stay as they are and there is no second alert. A report that comes even later goes into the next edition.
+- **Kept briefly:** an edition's copy of the posts is deleted when it is delivered, and the report itself after 28 days. What stays is the claims, each with the few words that support it.
 
 - Each post in the file becomes one source, by its address. The same post in two files counts once, with the newest words. Text that isn't about one post is kept without a link.
 - Every number is the tool's word, so these claims have low confidence and say so.
-- They go only into the report's part "How creators present AI on Instagram". The rest of the report, the other files and later drafts never see them. No script, footage or design is copied.
-- A file belongs to the edition whose period it arrived in.
+- They go only into the report's part "How creators present AI on Instagram". No claim in the rest of the report, the other files or later drafts may rest on them. No script, footage or design is copied.
+- They help in two other places, without being evidence. The web search gets them as leads, so that news they mention is found at its primary source. The ideas step gets what was learned about presentation, to choose an opening or a format.
 
 ## Facts, opinions and forecasts
 

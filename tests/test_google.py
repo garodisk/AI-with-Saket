@@ -16,6 +16,7 @@ from saket_os.errors import OwnerError, UncertainError
 from saket_os.google.commands import run_sign_in, save_refresh_token
 from saket_os.google.drive import FOLDER_TYPE, DriveStore
 from saket_os.google.gmail import GmailAlerts
+from saket_os.google.reader import LentAccess, gcloud_token
 from saket_os.google.settings import DRIVE_READ, GoogleSettings, load_google_settings
 from saket_os.google.sign_in import Access, Attempt
 from saket_os.http import Http
@@ -135,6 +136,59 @@ def test_the_inbox_uses_our_own_folder_unless_the_owner_names_one(
     assert workspace.drive_inbox(signed_in).folder == ours  # found again, not made twice
     named = workspace.drive_inbox(signed_in | {"SAKET_DRIVE_INBOX_FOLDER": "theirs"})
     assert named.folder == "theirs"
+
+
+def test_the_research_reader_asks_for_a_short_read_only_token_and_has_no_key() -> None:
+    now = [0.0]
+    requests: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"accessToken": f"lent-{len(requests)}"})
+
+    http = Http("Google", httpx.Client(transport=httpx.MockTransport(answer)))
+    reader = LentAccess("reader@project.test", http, lambda: "own", lambda: now[0])
+    assert reader.headers() == reader.headers() == {"Authorization": "Bearer lent-1"}
+    [asked] = requests
+    assert asked.url.path.endswith("/serviceAccounts/reader@project.test:generateAccessToken")
+    assert asked.headers["Authorization"] == "Bearer own"
+    assert json.loads(asked.content) == {"scope": [DRIVE_READ], "lifetime": "900s"}
+    now[0] = 850
+    assert reader.headers() == {"Authorization": "Bearer lent-2"}
+    assert "lent" not in repr(reader)
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_a_reader_that_may_not_be_used_is_explained(status: int) -> None:
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(status)))
+    reader = LentAccess("reader@project.test", Http("Google", client), lambda: "own")
+    with pytest.raises(OwnerError, match="didn't lend"):
+        reader.headers()
+
+
+def test_gcloud_gives_the_owners_token_or_says_what_to_do(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(OwnerError, match="isn't installed"):
+        gcloud_token()
+    tool = tmp_path / "gcloud"
+    tool.write_text("#!/bin/sh\necho own\n")
+    tool.chmod(0o755)
+    assert gcloud_token() == "own"
+    tool.write_text("#!/bin/sh\nexit 1\n")
+    with pytest.raises(OwnerError, match="gcloud auth login"):
+        gcloud_token()
+
+
+def test_the_research_folder_is_optional_and_needs_its_reader() -> None:
+    assert workspace.shared_reports({}) is None
+    with pytest.raises(OwnerError, match="SAKET_RESEARCH_READER"):
+        workspace.shared_reports({"SAKET_RESEARCH_FOLDER": "folder"})
+    both = {"SAKET_RESEARCH_FOLDER": "folder", "SAKET_RESEARCH_READER": "reader@project.test"}
+    found = workspace.shared_reports(both)
+    assert found
+    assert found.folder == "folder"
 
 
 def test_the_token_is_renewed_before_it_ends() -> None:

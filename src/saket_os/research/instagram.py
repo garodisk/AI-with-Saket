@@ -6,7 +6,8 @@ is the tool's word, and the claims from it stay apart from the news.
 
 import json
 import re
-from datetime import datetime
+from collections.abc import Collection, Sequence
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from saket_os.evidence import Access, Record, Source, SourceKind, source_id
@@ -20,6 +21,10 @@ POST = re.compile(r"https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(reel|reels|p)
 HANDLE = re.compile(r"(?<![\w/@.])@([A-Za-z0-9_](?:[\w.]{0,28}\w)?)")
 STARTS_A_PART = re.compile(r"^(#{1,6} |\d+[.)] |\|)")
 LONGEST_PART = 3000
+KEPT_DAYS = 14  # as far back as an edition may look. Then only the report's name is kept
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+PRACTICE = re.compile(r"(?<![a-z])test(?![a-z])", re.IGNORECASE)
+ESCAPED = re.compile(r"\\([*_{}\[\]()#+\-.!~|>&=`])")  # how Google writes a Doc as Markdown
 
 
 class Export(Record):
@@ -27,20 +32,55 @@ class Export(Record):
     text: str
 
 
-def save_export(store: Store, text: str, now: datetime) -> None:
-    name = f"{FOLDER}/{now:%Y-%m-%d}-{checksum(text.encode())[:8]}.json"
-    save(store, name, Export(received=now, text=text))
+def day_in(name: str) -> date | None:
+    """The day a report is about, from a name such as instagram-research-2026-12-28.md."""
+    for found in DAY.findall(name):
+        try:
+            return date.fromisoformat(found)
+        except ValueError:
+            continue
+    return None
 
 
-def exported_between(store: Store, since: datetime, until: datetime, most: int) -> list[Source]:
-    """Each post once, from the newest file that has it."""
+def is_practice(name: str) -> bool:
+    return bool(PRACTICE.search(name))
+
+
+def save_export(store: Store, text: str, day: date, now: datetime) -> bool:
+    """False if these words are already here, under whatever day."""
+    ending = f"-{checksum(text.encode())[:8]}.json"
+    if any(name.endswith(ending) for name in store.names(FOLDER)):
+        return False
+    save(store, f"{FOLDER}/{day}{ending}", Export(received=now, text=text))
+    return True
+
+
+def reports_up_to(store: Store, last: date, used: Collection[str]) -> list[str]:
+    """The names of the reports an edition may use: recent, and of a day no other edition had."""
+    used_days = {day_in(name) for name in used}
+    days = {name: day for name in store.names(FOLDER) if (day := day_in(name))}
+    earliest = last - timedelta(days=KEPT_DAYS)
+    return [n for n, day in days.items() if earliest < day <= last and day not in used_days]
+
+
+def sources_of(store: Store, names: Sequence[str]) -> list[Source]:
+    """Each post once, from the newest report that has it."""
     found: dict[str, Source] = {}
-    exports = [load(store, f"{FOLDER}/{name}", Export) for name in store.names(FOLDER)]
+    exports = [load(store, f"{FOLDER}/{name}", Export) for name in names]
     for export in sorted(filter(None, exports), key=lambda e: e.received, reverse=True):
-        if since < export.received <= until:
-            for source in sources_in(export):
-                found.setdefault(source.id, source)
-    return list(found.values())[:most]
+        for source in sources_in(export):
+            found.setdefault(source.id, source)
+    return list(found.values())
+
+
+def forget_old_reports(store: Store, today: date) -> None:
+    """Empties old reports: this isn't meant to become a collection of other people's posts."""
+    for name in store.names(FOLDER):
+        day = day_in(name)
+        if day and today - day > timedelta(days=2 * KEPT_DAYS):
+            export = load(store, f"{FOLDER}/{name}", Export)
+            if export and export.text:
+                save(store, f"{FOLDER}/{name}", export.model_copy(update={"text": ""}))
 
 
 def sources_in(export: Export) -> list[Source]:
@@ -61,6 +101,10 @@ def sources_in(export: Export) -> list[Source]:
     return [_source(url, "\n".join(parts), export.received) for url, parts in posts.items()]
 
 
+def posts_in(text: str) -> int:
+    return len({match[2] for match in POST.finditer(ESCAPED.sub(r"\1", text))})
+
+
 def _parts(text: str) -> list[str]:
     """JSON gives one part for each entry. Otherwise a heading, number or table row starts one."""
     try:
@@ -68,7 +112,7 @@ def _parts(text: str) -> list[str]:
     except ValueError:
         pass
     parts: list[list[str]] = [[]]
-    for line in text.splitlines():
+    for line in ESCAPED.sub(r"\1", text).splitlines():
         has_own_link = POST.search(line) and any(POST.search(other) for other in parts[-1])
         if STARTS_A_PART.match(line) or has_own_link:
             parts.append([])

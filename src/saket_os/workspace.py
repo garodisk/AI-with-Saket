@@ -9,6 +9,7 @@ from pathlib import Path
 from saket_os.alerts import Alerts, NoAlerts
 from saket_os.credentials import Setting, local_environment, need
 from saket_os.google import drive_store, gmail_alerts, google_access
+from saket_os.google.reader import LentAccess
 from saket_os.http import Http
 from saket_os.inbox.folder import DriveInbox, Inbox, LocalInbox, MadeUpInbox
 from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
@@ -44,6 +45,7 @@ class Workspace:
     alerts: Alerts
     make_provider: Callable[[Job], Provider]
     open_inbox: Callable[[], Inbox]
+    open_reports: Callable[[], Inbox | None]  # another tool's reports, if a folder is set
     speech: Callable[[], Speech]
     avatars: Callable[[], Avatars]
     publisher: Callable[[], Publisher]
@@ -99,6 +101,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             NoAlerts(),
             make,
             lambda: LocalInbox(DATA / "inbox"),
+            lambda: shared_reports(environment),
             local_speech,
             lambda: heygen(environment),
             lambda: buffer(environment),
@@ -115,6 +118,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         gmail_alerts(environment),
         make,
         lambda: drive_inbox(environment),
+        lambda: shared_reports(environment),
         local_speech,
         lambda: heygen(environment),
         lambda: buffer(environment),
@@ -145,6 +149,14 @@ def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
     return DriveInbox(google_access(environment), Http("Google Drive"), folder)
 
 
+def shared_reports(environment: Mapping[str, str]) -> DriveInbox | None:
+    folder = environment.get(Setting.RESEARCH_FOLDER, "").strip()
+    if not folder:
+        return None
+    reader = need(Setting.RESEARCH_READER, environment, "The research folder is read through it")
+    return DriveInbox(LentAccess(reader, Http("Google sign-in")), Http("Google Drive"), folder)
+
+
 def offline_workspace(
     store: Store, now: Callable[[], datetime] = utc_now, local: LocalStore | None = None
 ) -> Workspace:
@@ -157,6 +169,7 @@ def offline_workspace(
         NoAlerts(),
         lambda _job: Metered(FakeProvider(), Budget(None)),
         lambda: MadeUpInbox(now),
+        lambda: None,
         MadeUpSpeech,
         MadeUpAvatars,
         lambda: MadeUpPublisher(now),

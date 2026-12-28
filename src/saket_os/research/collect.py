@@ -32,6 +32,7 @@ class GapReason(StrEnum):
     NO_CREDENTIAL = "has no credential"
     PROVIDER_FAILED = "couldn't be used"
     NOTHING_FOUND = "found nothing for this period"
+    NOT_THERE = "wasn't there yet. Run the same command later to add it"
 
 
 class Gap(Record):

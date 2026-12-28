@@ -40,6 +40,7 @@ class Event(StrEnum):
     ANALYTICS = "analytics"
     SPENDING = "spending"
     X = "x"
+    REPORTS = "reports"
 
 
 def log(event: Event, **fields: SafeValue) -> None:

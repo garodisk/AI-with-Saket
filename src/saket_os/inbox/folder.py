@@ -13,7 +13,6 @@ from typing import Protocol
 from saket_os.errors import OwnerError, ServiceError
 from saket_os.evidence import Record
 from saket_os.google.drive import FILES, quoted
-from saket_os.google.sign_in import Access
 from saket_os.http import Http
 from saket_os.research.instagram import FILE_NAME
 
@@ -22,6 +21,7 @@ SOUNDS = {".m4a", ".mp3", ".wav", ".aac", ".ogg", ".oga", ".opus", ".flac", ".ca
 CLIPS = {".mov", ".mp4", ".m4v", ".webm", ".mkv", ".3gp"}
 UNFINISHED = re.compile(r"^[.~]|\.(tmp|part|partial|crdownload|download|icloud)$", re.IGNORECASE)
 GOOGLE_DOC = "application/vnd.google-apps.document"
+TEXTS = {"text/plain", "text/markdown", "text/x-markdown"}
 GOOGLE_FOLDER = "application/vnd.google-apps.folder"
 
 
@@ -41,6 +41,11 @@ class Item(Record):
     changed: datetime
     fingerprint: str  # the same for the same content, whatever its name
     exported: bool = False  # a Google Doc, which has to be turned into text
+    mime: str = ""  # what Drive says it is
+
+
+class SignedIn(Protocol):
+    def headers(self) -> dict[str, str]: ...
 
 
 class Inbox(Protocol):
@@ -102,7 +107,7 @@ class LocalInbox:
 
 @dataclass(frozen=True)
 class DriveInbox:
-    access: Access
+    access: SignedIn
     http: Http
     folder: str
 
@@ -131,7 +136,9 @@ class DriveInbox:
 
     def fetch(self, item: Item, to: Path) -> None:
         if item.exported:
-            url, params = f"{FILES}/{item.place}/export", {"mimeType": "text/plain"}
+            # A report's links may be behind other words, and plain text would lose them.
+            shape = "text/markdown" if item.kind is Kind.CREATORS else "text/plain"
+            url, params = f"{FILES}/{item.place}/export", {"mimeType": shape}
         else:
             url, params = f"{FILES}/{item.place}", {"alt": "media"}
         self.http.download(url, to, headers=self.access.headers(), params=params)
@@ -147,8 +154,8 @@ class DriveInbox:
             if error.status != 404:
                 raise
             raise OwnerError(
-                "The inbox folder can't be seen. Check its ID, and see "
-                "'The phone inbox' in docs/SETUP.md about the permission it needs"
+                "The folder in Drive can't be seen. Check its ID, and see docs/SETUP.md about "
+                "the permission it needs"
             ) from None
 
     @staticmethod
@@ -156,15 +163,20 @@ class DriveInbox:
         if file["mimeType"] == GOOGLE_FOLDER:
             return None
         document = file["mimeType"] == GOOGLE_DOC
+        name = file["name"]
+        # What Drive says counts, not only the name: a tool may leave out the ending.
+        if document or (file["mimeType"] in TEXTS and kind_of(name) is Kind.UNSUPPORTED):
+            name += ".txt"
         return Item(
             place=file["id"],
             name=file["name"],
-            kind=kind_of(f"{file['name']}.txt" if document else file["name"]),
+            kind=kind_of(name),
             size=int(file.get("size", 0)),
             changed=datetime.fromisoformat(file["modifiedTime"]),
             # A Google Doc has no checksum. This names one state of it, until its text is read.
             fingerprint=file.get("md5Checksum") or f"{file['id']} {file['modifiedTime']}",
             exported=document,
+            mime=file["mimeType"],
         )
 
 

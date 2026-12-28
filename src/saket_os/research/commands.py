@@ -1,10 +1,13 @@
 """`saket research …`"""
 
 import argparse
+from pathlib import Path
 
 from saket_os.asking import instructions
-from saket_os.editions import edition_for
+from saket_os.editions import NEW_YORK, edition_for
 from saket_os.errors import OwnerError
+from saket_os.inbox.folder import Kind
+from saket_os.inbox.settings import load_inbox_settings
 from saket_os.research.collect import collect
 from saket_os.research.edition import (
     Manifest,
@@ -14,7 +17,8 @@ from saket_os.research.edition import (
     run_edition,
     window,
 )
-from saket_os.research.instagram import names
+from saket_os.research.instagram import day_in, names, posts_in, save_export
+from saket_os.research.reports import day_of, wanted, words_in, words_of
 from saket_os.research.settings import SourceSettings, load_research_settings, load_sources
 from saket_os.research.x_discovery import best_posts, discover, forget_old, numbers_line
 from saket_os.safe_log import Event, log, show_private
@@ -42,6 +46,19 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
         "instagram-prompt", help="show a request to paste into a tool that can search Instagram"
     )
     prompt.set_defaults(run=show_instagram_prompt)
+
+    look = actions.add_parser(
+        "instagram-look", help="show what is in the folder that Muse saves its reports to"
+    )
+    add_mode(look)
+    look.set_defaults(run=look_at_reports)
+
+    bring = actions.add_parser(
+        "instagram-import", help="give an edition a report that is on this computer"
+    )
+    add_mode(bring)
+    bring.add_argument("file", type=Path)
+    bring.set_defaults(run=import_report)
 
     x = actions.add_parser("x", help="search X now, and show the best posts at this computer")
     add_mode(x)
@@ -130,6 +147,36 @@ def run_collection(options: argparse.Namespace) -> int:
 
 def show_instagram_prompt(_options: argparse.Namespace) -> int:
     show_private(instructions("instagram_export", **names(load_sources().instagram)))
+    return 0
+
+
+def look_at_reports(options: argparse.Namespace) -> int:
+    """Opens the reports to count what is in them. Saves nothing and asks no model."""
+    workspace, settings = open_workspace(options.mode), load_inbox_settings()
+    folder = workspace.open_reports()
+    if folder is None:
+        raise OwnerError("There is no folder to look in. See SAKET_RESEARCH_FOLDER in .env.example")
+    items = folder.items()
+    chosen = {item.place for item in wanted(items, workspace.now(), settings)}
+    for item in items:
+        posts = 0
+        if item.kind is Kind.CREATORS:
+            posts = posts_in(words_of(folder, item, settings))
+        use = "for an edition" if item.place in chosen else "left alone"
+        show_private(f"{item.name}  ({item.mime})  day {day_of(item)}  {posts} posts  {use}")
+    log(Event.REPORTS, files=len(items), for_an_edition=len(chosen))
+    return 0
+
+
+def import_report(options: argparse.Namespace) -> int:
+    workspace, file = open_workspace(options.mode), options.file.expanduser()
+    if not file.is_file():
+        raise OwnerError("That file isn't on this computer")
+    text = words_in(file, load_inbox_settings())
+    now = workspace.now()
+    day = day_in(file.name) or now.astimezone(NEW_YORK).date()
+    new = save_export(workspace.store, text, day, now)
+    log(Event.REPORTS, files=1, new=int(new), posts=posts_in(text))
     return 0
 
 

@@ -20,7 +20,7 @@ The program only reads the inbox. It never changes, moves or deletes what is in 
 | A note, with or without links | The note is split into opinions, experiences and facts. Drafts keep the owner's view |
 | A voice memo | Turned into text on the machine that runs the program, then treated as a note |
 | A video clip | Waits for the video workflow. It isn't downloaded |
-| A file named `instagram-research…`, as Markdown, text or JSON | Saved for the next research edition. No draft is written and no model is asked |
+| A file named `instagram-research…`, as Markdown, text or JSON | Saved for the [research edition](research.md#instagram) of its week. No draft is written and no model is asked |
 | Anything else | Listed as unsupported |
 
 - **Opinion and fact stay apart.** Each part of a note is saved with the owner's exact words, which code looks for in the note. Opinions and experiences can be used as they are, marked as the owner's own. A fact with no link is never shown to the step that writes drafts. It is listed under "Check these first".

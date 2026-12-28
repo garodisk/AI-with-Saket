@@ -59,15 +59,21 @@ class Claims(Record):
 
 
 def search_web(
-    provider: Provider, known: Sequence[Candidate], since: datetime, until: datetime, limit: int
+    provider: Provider,
+    known: Sequence[Candidate],
+    since: datetime,
+    until: datetime,
+    limit: int,
+    leads: Sequence[str] = (),
 ) -> list[Candidate]:
+    """`leads` say what to look for. They are never evidence, and only real pages come back."""
     answer = ask(
         provider,
         Request(
             instructions=instructions(
                 "search_web", since=since.date(), until=until.date(), limit=limit
             ),
-            evidence=as_material(known_headlines=[item.title for item in known]),
+            evidence=as_material(known_headlines=[item.title for item in known], leads=list(leads)),
             output=FoundPages,
             web_search=True,
         ),
