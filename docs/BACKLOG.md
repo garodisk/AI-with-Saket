@@ -48,7 +48,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 15 | 2026-12-28 | More than about a second without words is always shortened, also when something is being shown silently. `review.md` lists it, and `longest_pause` in `config/video.toml` changes it for every video |
 | 17 | 2026-12-28 | Buffer's guide and reference disagree: whether a new post must say `needsApproval` and `assets`, and whether posts are sorted by one rule or a list. We send the first two and don't sort. The first test draft settles it |
 | 18 | 2026-12-28 | A video over 100 MB can't be sent, because it goes to Buffer in one piece. That is about ten minutes at our quality |
-| 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
+| 19 | 2026-12-28 | Until the cloud engine is live, posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
 | 20 | 2026-12-28 | A post made directly in Buffer has no audience, format or language, so it is counted but not compared. Make posts with `saket publish` to have labels |
 | 21 | 2026-12-28 | A piece published on Sunday evening isn't in that Sunday's count of pieces |
 | 9 | 2026-12-28 | An app limited to its own files can't see a file that Muse made, in Muse's own folder. That was tried. Whether it sees one that a phone adds to our folder is still open: `saket inbox look` settles it. If not, share that folder with the research reader too |

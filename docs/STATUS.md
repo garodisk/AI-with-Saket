@@ -13,7 +13,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
 6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can only be tried after the merge, with the secrets on GitHub.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
-8. **The later stages in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
+8. **The merge to `main`,** once the findings of the review are fixed, and after it the weekly schedule and the cloud's research folder (backlog 31). Both are the owner's to decide. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
 
 Update this list in the same commit as the work.
 
@@ -36,7 +36,7 @@ Update this list in the same commit as the work.
 | 1. The weekly PDF | **Live-verified** 2026-12-29, on a Mac | 50 pages from the real edition in 20 seconds, with the reading list by Claude on the plan, no charge. Still needed: the email with it attached, and the owner's opinion |
 | 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
 | 2. The newsletter | **Live-verified** 2026-12-29, up to a finished package | One issue from the real edition in 1:49 minutes with a cover and three pictures, by Claude and Codex on the plans, no charge. Tried on a copy: rough words became a perspective that adds nothing, an exact sentence stayed exact, and changing one story in 10 seconds left the others the same. Both versions and every picture were copied to Drive, and all files there have the same checksums. Still needed: the owner's opinion, and one issue published by hand |
-| 2. Posts and scripts | Offline-tested | A real edition, and the owner's opinion of the drafts |
+| 2. Posts and scripts | **Live-verified** 2026-12-29 in a dry run | Claude wrote four LinkedIn posts and six X posts from the real edition in 44 seconds, no charge and no paragraph dropped. A post with a place left for the owner's view was refused, changed on request, and then stopped at the request for approval. Still needed: the owner's opinion of them |
 | Visuals: carousels, diagrams, charts | **Live-verified** 2026-12-29 | Two carousels, a diagram, a chart and a table from the real edition, with Codex on the ChatGPT plan: 14 to 33 seconds each, no charge. Changing one page of six left the other five the same. In English, Hindi and Hinglish. Still needed: the owner's opinion, and a photo on a real cover |
 | Visuals: storytelling carousels | **Live-verified** 2026-12-29, as files | A story of eight slides from the real edition with Codex on the ChatGPT plan: eight minutes, no charge. Every slide was looked at. What it showed was fixed: a line that a layout dropped, headings that all began with "OpenAI says", one slide more than asked, and doubts left after one correction |
 | Ideas for carousels | **Live-verified** 2026-12-29 | Ten from the real edition's claims in under two minutes on the Claude plan, each with its sources, three in Hinglish and two in Hindi. A weekly edition that makes them itself is offline-tested |
