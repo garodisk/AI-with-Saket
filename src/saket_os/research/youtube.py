@@ -17,9 +17,11 @@ from saket_os.evidence import Record, SourceKind
 from saket_os.http import Http
 from saket_os.research.collect import Candidate, Gap, GapReason
 from saket_os.research.settings import Videos
+from saket_os.usage import Line, Meter, Paid
 
 ADDRESS = "https://www.googleapis.com/youtube/v3/videos"
 AT_ONCE = 50
+UNITS = 1  # for one videos.list request, out of 10,000 free units a day
 VIDEO_ID = re.compile(r"(?:[?&]v=|/shorts/)([\w-]{11})")
 LENGTH = re.compile(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?")
 
@@ -39,20 +41,24 @@ class YouTube(Protocol):
 class LiveYouTube:
     key: str
     http: Http = field(default_factory=lambda: Http("YouTube"))
+    meter: Meter | None = None
 
     def facts(self, ids: Sequence[str]) -> dict[str, VideoFacts]:
         found = {}
         for start in range(0, len(ids), AT_ONCE):
-            answer = self.http.json(
-                "GET",
-                ADDRESS,
-                headers={"x-goog-api-key": self.key},
-                params={
-                    "part": "contentDetails,statistics,snippet",
-                    "id": ",".join(ids[start : start + AT_ONCE]),
-                    "maxResults": str(AT_ONCE),
-                },
-            )
+            line = Line(service="youtube", sign_in="free_key", paid=Paid.FREE)
+            line.units["quota units"] = UNITS
+            with (self.meter or Meter()).timed(line, lambda: self.http.repeats):
+                answer = self.http.json(
+                    "GET",
+                    ADDRESS,
+                    headers={"x-goog-api-key": self.key},
+                    params={
+                        "part": "contentDetails,statistics,snippet",
+                        "id": ",".join(ids[start : start + AT_ONCE]),
+                        "maxResults": str(AT_ONCE),
+                    },
+                )
             for item in answer.get("items") or []:
                 views = (item.get("statistics") or {}).get("viewCount")
                 live = (item.get("snippet") or {}).get("liveBroadcastContent", "none")

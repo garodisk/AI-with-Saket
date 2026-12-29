@@ -8,8 +8,10 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ValidationError
 
 from saket_os.errors import OwnerError, UncertainError
+from saket_os.http import Http
 from saket_os.settings import JobSettings
 from saket_os.spending import Account, SetAside
+from saket_os.usage import Line, Meter
 
 
 class ProviderError(OwnerError):
@@ -34,6 +36,7 @@ class Request[Output: BaseModel]:
     video_url: str | None = None
     video_minutes: int | None = None  # watch only this much, from the start
     x_search: XSearch | None = None
+    video_length: float | None = None  # minutes that will be watched, if known. For the record
     max_usd: Decimal | None = None  # what is left of the run's cap, set by Metered
 
 
@@ -43,6 +46,8 @@ class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: Decimal = Decimal(0)
+    model: str = ""  # the one that answered, if the provider says
+    api_price_usd: Decimal | None = None  # a plan's own statement of what an API would cost
 
     def __add__(self, other: "Usage") -> "Usage":
         return Usage(
@@ -50,6 +55,7 @@ class Usage:
             self.input_tokens + other.input_tokens,
             self.output_tokens + other.output_tokens,
             self.cost_usd + other.cost_usd,
+            other.model or self.model,
         )
 
 
@@ -89,9 +95,42 @@ class Metered:
     budget: Budget
     account: Account | None = None  # this month's money, for a provider that is paid per use
     usage: Usage = field(default_factory=Usage)
+    line: Line | None = None  # who is asked and how it is paid, for the record
+    meter: Meter | None = None
+    _last: Usage = field(default_factory=Usage)
 
     def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
         self.budget.check()
+        if self.line is None or self.meter is None:
+            return self._run(request)
+        before, money = self.usage, self.budget.spent
+        line = self.line.model_copy(deep=True)
+        try:
+            with self.meter.timed(line, self._repeats):
+                try:
+                    result = self._run(request)
+                    if request.video_length:
+                        line.units["video minutes"] = round(request.video_length, 1)
+                    return result
+                finally:
+                    self._describe(line, before, self.budget.spent - money)
+        finally:
+            self._last = Usage()
+
+    def _repeats(self) -> int:
+        http = getattr(self.provider, "http", None)
+        return http.repeats if isinstance(http, Http) else 0
+
+    def _describe(self, line: Line, before: Usage, counted: Decimal) -> None:
+        line.input_tokens = self.usage.input_tokens - before.input_tokens
+        line.output_tokens = self.usage.output_tokens - before.output_tokens
+        line.charged_usd = self.usage.cost_usd - before.cost_usd
+        line.model = self._last.model or line.model
+        line.api_price_usd = self._last.api_price_usd
+        if counted > line.charged_usd:  # no answer, so the whole cap is counted to be safe
+            line.units["usd that may be charged"] = float(counted - line.charged_usd)
+
+    def _run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
         left, aside = self.budget.left, None
         if self.account and left is not None:
             aside = self.account.set_aside(left)
@@ -114,6 +153,7 @@ class Metered:
     def _add(self, usage: Usage, aside: SetAside | None) -> None:
         self.budget.spent += usage.cost_usd
         self.usage += usage
+        self._last = usage
         if self.account and aside:
             self.account.correct(aside, usage.cost_usd)
 

@@ -226,6 +226,7 @@ class Reader:
                     VideoNotes,
                     video_url=item.url,
                     video_minutes=cut,
+                    video_length=to_watch if length else None,
                 ),
             )
         except OwnerError as error:

@@ -53,6 +53,7 @@ X_HEADING = "## What people said on X"
 LIMITS_HEADING = "## Limits and doubts about these claims"
 COVERED_HEADING = "## What this week's research covered"
 GAPS_HEADING = "## Coverage gaps"
+COST_HEADING = "## What this edition used"
 OWN_LABEL = re.compile(r"^[*_]*interpretation[*_]*:[*_]*\s*", re.IGNORECASE)
 
 
@@ -107,6 +108,7 @@ class Looked(Record):
 class Coverage(Record):
     looked: list[Looked] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+    cost: list[str] = Field(default_factory=list)
 
 
 def citations(drafted: Drafted, claims: Mapping[str, Claim]) -> set[str]:
@@ -384,7 +386,8 @@ def report_file(
         parts += _creators_part(*creators)
     if doubts := doubts_about(material):
         parts += [LIMITS_HEADING, doubts]
-    return "\n\n".join([*parts, coverage_part(coverage), gaps_part(gaps)]) + "\n"
+    parts += [coverage_part(coverage), gaps_part(gaps), *cost_part(coverage)]
+    return "\n\n".join(parts) + "\n"
 
 
 def doubts_about(material: Material) -> str:
@@ -420,6 +423,12 @@ def creators_file(creators: Report, material: Material) -> str:
     """For a report that came after its edition."""
     title = "# Added later: the week on Instagram"
     return "\n\n".join([title, *_creators_part(creators, material)]) + "\n"
+
+
+def cost_part(coverage: Coverage) -> list[str]:
+    if not coverage.cost:
+        return []
+    return [COST_HEADING, "\n".join(f"- {line}" for line in coverage.cost)]
 
 
 def coverage_part(coverage: Coverage) -> str:

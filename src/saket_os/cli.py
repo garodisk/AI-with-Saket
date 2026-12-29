@@ -6,7 +6,7 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from saket_os import setup_check
+from saket_os import costs, setup_check
 from saket_os.analytics import commands as analytics
 from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
@@ -17,10 +17,9 @@ from saket_os.publishing import commands as publishing
 from saket_os.research import commands as research
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import Event, log, log_error
-from saket_os.spending import Account
-from saket_os.spending import add_command as add_spending
+from saket_os.spending import Account, load_spending_settings
+from saket_os.usage import METER
 from saket_os.video import commands as video
-from saket_os.workspace import open_workspace
 
 
 def show_edition(_options: argparse.Namespace) -> int:
@@ -30,8 +29,16 @@ def show_edition(_options: argparse.Namespace) -> int:
     return 0
 
 
-def accounts(options: argparse.Namespace) -> list[Account]:
-    return open_workspace(options.mode).accounts()
+def write_down(finished: bool) -> None:
+    """Keeps what this run used. A run isn't worth less because its record couldn't be saved."""
+    try:
+        record, books, now = METER.finish(finished), METER.store, METER.now()
+        if record and books and record.workflow == "research run":
+            limits = load_spending_settings()
+            accounts = [Account(n, limits, books, METER.now) for n in limits.monthly_usd]
+            costs.save_summaries(books, accounts, now)
+    except Exception as error:
+        log_error(error)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -42,7 +49,7 @@ def parser() -> argparse.ArgumentParser:
     edition.set_defaults(run=show_edition)
 
     setup_check.add_command(commands)
-    add_spending(commands, research.add_mode, accounts)
+    costs.add_command(commands, research.add_mode)
     google.add_commands(commands)
     research.add_commands(commands)
     drafts.add_commands(commands)
@@ -58,11 +65,17 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = parser().parse_args(arguments)
     # Libraries log what they read, and these logs can be public.
     logging.disable(logging.CRITICAL)
+    METER.begin(costs.workflow_name(arguments if arguments is not None else sys.argv[1:]))
+    finished = False
     try:
-        return options.run(options)
+        code = options.run(options)
+        finished = True
+        return code
     except Exception as error:
         log_error(error)
         return 1
+    finally:
+        write_down(finished)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ from itertools import batched
 from pydantic import BaseModel, Field
 
 from saket_os.alerts import AlertRecord, send_once
+from saket_os.costs import charged, cost_lines, usd, warnings
 from saket_os.decisions import accepted_decisions
 from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
@@ -79,6 +80,7 @@ from saket_os.research.x_ranking import Ranked
 from saket_os.research.youtube import ChosenVideos, choose_videos
 from saket_os.settings import Job
 from saket_os.store import Delivered, checksum, deliver, load, save
+from saket_os.usage import Line, merged
 from saket_os.workspace import Workspace
 
 FOLDER = "editions"
@@ -119,7 +121,7 @@ PLACES = {
 
 
 class Spent(Record):
-    line: str
+    lines: list[str]
 
 
 class Exported(Record):
@@ -182,6 +184,7 @@ class Manifest(Record):
     failure_alert: AlertRecord | None = None
     late: Late | None = None
     instagram_files: list[str] = Field(default_factory=list)  # the reports that it used
+    services: list[Line] = Field(default_factory=list)  # every service that it used
     x_added: bool = False  # posts from X that joined it after it was finished
     x_tries: int = 0  # tries to add them that gave nothing
 
@@ -243,6 +246,7 @@ class Run:
         self.prefix = self.prefix or self.manifest.steps
         self._usage_before = dict(self.manifest.usage)
         self._minutes_before = self.manifest.minutes
+        self._services_before = list(self.manifest.services)
 
     @property
     def folder(self) -> str:
@@ -259,6 +263,7 @@ class Run:
                 output_tokens=total.output_tokens,
                 cost_usd=total.cost_usd,
             )
+        self.manifest.services = merged([*self._services_before, *self.workspace.meter.lines])
         spent = (self.workspace.now() - self.began).total_seconds() / 60
         self.manifest.minutes = round(self._minutes_before + spent, 1)
         save(self.workspace.store, manifest_path(self.manifest.edition), self.manifest)
@@ -516,15 +521,7 @@ class Run:
 
     def spent(self) -> Spent:
         self.remember()
-        lines = [
-            f"{job}: {line.calls} calls, {line.input_tokens + line.output_tokens} tokens"
-            + (f", ${line.cost_usd:.2f}" if line.cost_usd else "")
-            for job, line in self.manifest.usage.items()
-        ]
-        paid = [a for a in self.workspace.accounts() if a.spent]
-        money = [f"{a.service} ${a.spent:.2f} of ${a.limit}" for a in paid]
-        line = f"Used by models: {'; '.join(lines)}. A plan's calls cost nothing extra."
-        return Spent(line=f"{line} Paid this month: {'; '.join(money)}." if money else line)
+        return Spent(lines=cost_lines(self.manifest.services, self.workspace.accounts()))
 
     def earlier_themes(self) -> list[str]:
         names = [n for n in edition_names(self.workspace) if n[:10] < self.manifest.edition[:10]]
@@ -592,7 +589,7 @@ class Run:
         drafted = self.write(material, instagram)
         # A step, so that a run that is started again writes the same file.
         spent = self.step("spent", Spent, self.spent)
-        notes = [*manifest.coverage.notes, spent.line]
+        notes = [*manifest.coverage.notes]
         if reported.files:
             notes.insert(
                 0,
@@ -606,7 +603,7 @@ class Run:
             for kind, line in zip(PLACES, manifest.coverage.looked, strict=True)
         ]
         manifest.coverage = manifest.coverage.model_copy(update={"looked": looked})
-        coverage = manifest.coverage.model_copy(update={"notes": notes})
+        coverage = manifest.coverage.model_copy(update={"notes": notes, "cost": spent.lines})
         files = edition_files(drafted, material, manifest.gaps, coverage, instagram)
         self.deliver(files, FILES, "sources.jsonl")
         self.alert()
@@ -664,6 +661,9 @@ class Run:
             f"Open it: {self.workspace.store.link(self.folder)}\n\n"
             f"Coverage gaps: {len(manifest.gaps)}. The summary lists them.\n"
         )
+        if manifest.services:
+            body += f"Charged for it: {usd(charged(manifest.services))}.\n"
+        body += "".join(f"{warning}\n" for warning in warnings(self.workspace.accounts()))
         send_once(
             self.workspace.alerts,
             f"Research edition {manifest.edition} is ready",

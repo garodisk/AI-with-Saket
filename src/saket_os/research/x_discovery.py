@@ -57,7 +57,7 @@ def discover(
     """
     saved = forget_old(store, now)
     never = datetime.min.replace(tzinfo=now.tzinfo)
-    due = [plan for plan in sources.plans if _is_due(plan, saved, now)]
+    due = _due(sources, saved, now)
     due.sort(key=lambda plan: saved.searched.get(plan.name, never))
     try:
         api = open_x()
@@ -98,6 +98,14 @@ def forget_old(store: Store, now: datetime) -> Saved:
         saved.posts = kept
         save(store, SAVED, saved)
     return saved
+
+
+def searches_due(store: Store, sources: XSources, now: datetime) -> list[XSearchPlan]:
+    return _due(sources, load(store, SAVED, Saved) or Saved(), now)
+
+
+def _due(sources: XSources, saved: Saved, now: datetime) -> list[XSearchPlan]:
+    return [plan for plan in sources.plans if _is_due(plan, saved, now)]
 
 
 def _is_due(plan: XSearchPlan, saved: Saved, now: datetime) -> bool:

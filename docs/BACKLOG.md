@@ -13,8 +13,8 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | # | Type | Added | What | Done when |
 |---|---|---|---|---|
 | 22 | request | 2026-12-28 | Compare the baseline edition with one from the improved research | The owner says which is more useful, and why |
-| 23 | experiment | 2026-12-28 | Measure what one X search costs, and whether an author that comes with a post is charged | `x_prices` in `config/spending.toml` matches the console, and the number of posts is set again |
-| 24 | experiment | 2026-12-28 | Measure what one Grok search through OpenRouter costs, and whether its posts are real | The cost is in `STATUS.md` |
+| 23 | experiment | 2026-12-28 | Compare the price of X searches with X's console. X's own count of posts is the same as ours, and its price page says authors are charged too, but its API doesn't tell the amount | The amount in the console matches ours: $0.93 for the searches of 2026-12-28 |
+| 24 | experiment | 2026-12-28 | Check whether the posts Grok finds through OpenRouter are real. The cost is known: about $0.35 for an edition | A sample is opened by hand and noted in `STATUS.md` |
 
 ## Next
 
@@ -23,7 +23,6 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
 | 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube gets a direct publisher of its own, after the first live edition, and is uploaded by hand until then. The publishing settings and guides still describe the earlier choice | One approved test post on each channel, and one private test upload on YouTube |
 | 33 | request | 2026-12-28 | Avatar videos through HeyGen's MCP connection in the product's own Codex sign-in, on the owner's HeyGen plan. Three ways to make a video: a real recording, an avatar that Codex then edits, or a mix with supporting pictures. Each ends in the usual review, revision, approval and publishing. Check the sign-in, avatar and voice first, ask before using credits, and never fall back to the paid API, which stays an option for unattended runs | One short avatar video and one mixed video, each approved before its credits were used |
-| 34 | request | 2026-12-28 | One record of what every service uses: calls, tokens, minutes, time taken, errors, retries, cost and what is left of each budget, for each run, week and month. Keep apart what a plan includes, what is free, what it would have cost through an API and what was really charged. Compare with the provider's own number where there is one, and never make a figure up. Add a short cost part to the report, an estimate before a run and plain questions such as “what did today's research cost?” Builds on `spending.py` | Each question has an answer from real records, and a warning comes at 80% |
 | 35 | request | 2026-12-28 | Read each story's first source. The first full edition used news about a launch where the maker's own page was found by web search but not chosen | Most launches in an edition cite the maker's own page |
 | 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
@@ -32,7 +31,6 @@ Types: `bug`, `request`, `experiment`, `limit`.
 
 | # | Added | Limit |
 |---|---|---|
-| 27 | 2026-12-28 | Spending on a computer's dry runs and in the cloud is counted separately. The limit at the service covers both |
 | 28 | 2026-12-28 | Search words on X are English, so posts in Hindi script are rarely found. Grok's search covers some |
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
@@ -67,4 +65,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 
 ## Done
 
-Nothing yet.
+| # | Done | What |
+|---|---|---|
+| 34 | 2026-12-28 | One record of what every service uses, with summaries, an estimate, a comparison with the services' own numbers and a warning at 80%. HeyGen through MCP joins it with 33 |
+| 27 | 2026-12-28 | Dry runs and production share one record of the month's spending in Drive |

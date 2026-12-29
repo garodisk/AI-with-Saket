@@ -36,6 +36,7 @@ class Http:
     client: httpx.Client = field(default_factory=_client)
     sleep: Callable[[float], None] = time.sleep
     attempts: int = 4
+    repeats: int = 0  # requests sent again so far, for the record of what was used
 
     def send(
         self,
@@ -57,7 +58,7 @@ class Http:
             except httpx.ConnectError:
                 if attempt == self.attempts:
                     raise ServiceError(self.service, "couldn't be reached") from None
-                self.sleep(2.0**attempt)
+                self._pause(2.0**attempt)
                 continue
             except httpx.HTTPError:
                 if not repeatable:
@@ -66,12 +67,12 @@ class Http:
                     ) from None
                 if last:
                     raise ServiceError(self.service, "didn't answer") from None
-                self.sleep(2.0**attempt)
+                self._pause(2.0**attempt)
                 continue
             if response.is_success or response.status_code in accept:
                 return response
             if response.status_code in TRY_AGAIN and not last:
-                self.sleep(self._wait(response, attempt))
+                self._pause(self._wait(response, attempt))
                 continue
             if not repeatable and response.status_code >= 500:
                 raise UncertainError(
@@ -115,6 +116,10 @@ class Http:
             if attempt == self.attempts or (status and status not in TRY_AGAIN):
                 raise ServiceError(self.service, "couldn't send a file", status)
             self.sleep(2.0**attempt)
+
+    def _pause(self, seconds: float) -> None:
+        self.repeats += 1
+        self.sleep(seconds)
 
     def _wait(self, response: httpx.Response, attempt: int) -> float:
         asked = response.headers.get("Retry-After", "")

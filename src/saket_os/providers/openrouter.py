@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from saket_os.credentials import Credential
-from saket_os.errors import OwnerError
+from saket_os.errors import OwnerError, ServiceError
 from saket_os.http import Http, bearer
 from saket_os.providers.base import (
     CostlyError,
@@ -95,7 +95,20 @@ class OpenRouterProvider:
             # Unknown cost: count the whole cap as spent, so that nothing more is asked.
             cap = self.settings.max_usd_per_run or Decimal(0)
             raise CostlyError("openrouter didn't report its cost", Usage(1, read, wrote, cap))
-        return Usage(1, read, wrote, Decimal(str(cost)))
+        return Usage(1, read, wrote, Decimal(str(cost)), self.settings.model or "")
+
+
+def usage_report(key: str, http: Http | None = None) -> str:
+    """OpenRouter's own amounts for this key."""
+    answer = (http or Http("OpenRouter")).json("GET", KEY_ADDRESS, headers=bearer(key))
+    data = answer.get("data") or {}
+    if data.get("usage_monthly") is None:
+        raise ServiceError("OpenRouter", "gave no amounts")
+    said = f"${Decimal(str(data['usage_monthly'])):.2f} this month"
+    if data.get("limit_remaining") is not None:
+        left, limit = Decimal(str(data["limit_remaining"])), Decimal(str(data.get("limit") or 0))
+        said += f", and ${left:.2f} left of this key's limit of ${limit:.2f}"
+    return said
 
 
 def _x_plugin(search: XSearch) -> dict[str, Any]:

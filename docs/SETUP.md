@@ -147,7 +147,7 @@ Four locks, from the inside out. Any one of them stops the spending.
 3. **At the service:** its own monthly limit, which you set above.
 4. **The prepaid balance,** with automatic recharge off.
 
-`uv run saket spending --mode dry-run` shows what this month has cost. Dry runs on a computer and production runs keep separate records, because only production uses Drive. The service's own limit covers both together.
+`uv run saket spending --mode production` shows what this month has cost, and `--check` asks the services for their own count. Once Google is set up, dry runs and production share one record in Drive, so a limit covers both. Before that, a computer keeps its own.
 
 ## Turn on the cloud
 

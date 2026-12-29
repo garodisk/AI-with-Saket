@@ -6,6 +6,7 @@ Neither makes the edition again. What is already written stays, with the owner's
 import re
 from itertools import batched
 
+from saket_os.costs import cost_lines
 from saket_os.errors import OwnerError
 from saket_os.evidence import Claim
 from saket_os.preferences import preferences_text
@@ -26,6 +27,7 @@ from saket_os.research.edition import (
 from saket_os.research.settings import ResearchSettings, SourceSettings
 from saket_os.research.steps import Claims, extract_claims
 from saket_os.research.writing import (
+    COST_HEADING,
     COVERED_HEADING,
     CREATORS_HEADING,
     GAPS_HEADING,
@@ -130,6 +132,9 @@ def add_x(
     files["research.md"] = _before(files["research.md"], GAPS_HEADING, f"- {note}")
     pointer = f"{note} Read “{X_HEADING.removeprefix('## ')}” in research.md."
     files["executive-summary.md"] = _before(files["executive-summary.md"], GAPS_HEADING, pointer)
+    if COST_HEADING in files["research.md"]:
+        used = "".join(f"\n- {line}" for line in cost_lines(workspace.meter.lines, []))
+        files["research.md"] = f"{files['research.md'].rstrip()}\n\nFor X, added later:\n{used}\n"
     old, updated = gaps_part(manifest.gaps), gaps_part(gaps)
     for file, text in files.items():
         if text:

@@ -20,6 +20,7 @@ from saket_os.research.edition import (
     run_edition,
     window,
 )
+from saket_os.research.estimate import estimate
 from saket_os.research.instagram import day_in, names, posts_in, save_export
 from saket_os.research.reports import day_of, wanted, words_in, words_of
 from saket_os.research.settings import SourceSettings, load_research_settings, load_sources
@@ -27,8 +28,8 @@ from saket_os.research.shortlist import shortlist
 from saket_os.research.x_discovery import best_posts, discover, forget_old, numbers_line
 from saket_os.research.youtube import ChosenVideos
 from saket_os.safe_log import Event, log, show_private
-from saket_os.settings import RunMode
-from saket_os.spending import show_accounts
+from saket_os.settings import RunMode, load_provider_settings
+from saket_os.spending import load_spending_settings, show_accounts
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -75,6 +76,10 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     add_mode(later)
     later.add_argument("--edition", help="its name. The newest one if left out")
     later.set_defaults(run=run_add_x)
+
+    before = actions.add_parser("estimate", help="show what the next edition may cost")
+    add_mode(before)
+    before.set_defaults(run=show_estimate)
 
     drive = actions.add_parser(
         "to-drive", help="copy a finished practice edition to Drive, and send its alert"
@@ -239,6 +244,19 @@ def run_to_drive(options: argparse.Namespace) -> int:
         practice, workspace, load_research_settings(), load_sources(), options.edition
     )
     _log(Outcome.DELIVERED, manifest)
+    return 0
+
+
+def show_estimate(options: argparse.Namespace) -> int:
+    show_private(
+        estimate(
+            open_workspace(options.mode),
+            load_research_settings(),
+            load_sources(),
+            load_provider_settings(),
+            load_spending_settings(),
+        )
+    )
     return 0
 
 

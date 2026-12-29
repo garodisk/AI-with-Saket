@@ -146,10 +146,17 @@ The edition then has a part about how creators present AI, and its ideas may bor
 ### See what it costs
 
 ```
-uv run saket spending --mode dry-run
+uv run saket spending --mode production --period today
+uv run saket spending --mode production --by workflow
 ```
 
-It shows this month's cost and limit for each paid service, or production's with `--mode production`. Limits are in `config/spending.toml`, and `docs/SETUP.md` explains [all four](SETUP.md#limits-on-spending).
+It shows what was used, what was really charged, and what is left of each limit. `--period` is `today`, `week` or `month`, and `--by` is `service`, `workflow` or `run`, with the most expensive first. Four things are never mixed: what your plan includes, what is free, what was charged, and what a plan's use would have cost through an API. What no service tells us is listed as not known.
+
+- **Before a run:** `uv run saket research estimate --mode production` shows the most the next edition can be charged.
+- **Is our count right?** `uv run saket spending --mode production --check` asks X and OpenRouter for their own numbers. It costs nothing.
+- **At 80% of a limit** you get a warning here and in the edition. At 100%, nothing more is bought there that month.
+
+Each edition ends with a short part on what it used. The details are in `usage/` in your Drive folder: one file for each run, and a summary of the week and the month that each edition brings up to date. They hold counts and prices, never a prompt or a text. Limits are in `config/spending.toml`, and `docs/SETUP.md` explains [all four](SETUP.md#limits-on-spending).
 
 ## 2. Newsletters and posts
 

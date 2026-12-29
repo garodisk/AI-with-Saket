@@ -18,14 +18,16 @@ from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.made_up.x import MadeUpX
 from saket_os.made_up.youtube import MadeUpYouTube
-from saket_os.providers import Budget, Metered, Provider, Usage, live_provider
+from saket_os.providers import Budget, Metered, Provider, Usage, live_provider, openrouter
 from saket_os.publishing.buffer import Buffer, Publisher
+from saket_os.research import x_api
 from saket_os.research.x_api import LiveX, XApi
 from saket_os.research.youtube import LiveYouTube, YouTube
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.speech import Speech, local_speech
 from saket_os.spending import Account, load_spending_settings
 from saket_os.store import LocalStore, Store
+from saket_os.usage import METER, Meter
 from saket_os.video.avatar import Avatars, HeyGen
 from saket_os.web import Web, public_web
 
@@ -55,6 +57,9 @@ class Workspace:
     paid: LocalStore  # orders that cost money, so that no kind of run buys one twice
     account: Callable[[str], Account]  # a paid service's money this month
     now: Callable[[], datetime] = utc_now
+    meter: Meter = field(default_factory=Meter)
+    books: Store | None = None  # where money and use are written down, if not with the rest
+    reports: Mapping[str, Callable[[], str]] = field(default_factory=dict)  # their own counts
     _providers: dict[Job, Provider] = field(default_factory=dict)
 
     def provider(self, job: Job) -> Provider:
@@ -83,14 +88,19 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
     # The cloud can only keep its record in Drive. This computer keeps one for all its dry runs.
     store = drive_store(environment) if mode is RunMode.PRODUCTION else LocalStore(DATA / mode)
 
+    # One record of money for practice and real runs, as soon as Drive can hold it.
+    books = store if mode is RunMode.PRODUCTION or not has_google(environment) else None
+    books = books or drive_store(environment)
+    METER.store = books
+
     def account(service: str) -> Account:
-        return Account(service, limits, store, utc_now)
+        return Account(service, limits, books, utc_now)
 
     def x() -> LiveX:
-        return LiveX(x_token(environment), account("x"), limits.x_prices)
+        return LiveX(x_token(environment), account("x"), limits.x_prices, meter=METER)
 
     def make(job: Job) -> Provider:
-        return live_provider(job, settings, environment, account)
+        return live_provider(job, settings, environment, account, meter=METER)
 
     if mode is RunMode.DRY_RUN:
         return Workspace(
@@ -109,6 +119,9 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             LocalStore(DATA / mode),
             LocalStore(DATA),
             account,
+            meter=METER,
+            books=books,
+            reports=own_counts(environment),
         )
     return Workspace(
         mode,
@@ -126,7 +139,32 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         LocalStore(DATA / mode),
         LocalStore(DATA),
         account,
+        meter=METER,
+        books=books,
+        reports=own_counts(environment),
     )
+
+
+def own_counts(environment: Mapping[str, str]) -> dict[str, Callable[[], str]]:
+    """The services that can be asked what we used."""
+    why = "Its own count needs it"
+    router, heygen_key = Setting.OPENROUTER_API_KEY, Setting.HEYGEN_API_KEY
+    counts = {
+        "x": lambda: x_api.usage_report(x_token(environment)),
+        "openrouter": lambda: openrouter.usage_report(need(router, environment, why)),
+    }
+    if environment.get(heygen_key, "").strip():
+        counts["heygen"] = lambda: f"{heygen(environment).balance()} left"
+    return counts
+
+
+def has_google(environment: Mapping[str, str]) -> bool:
+    names = (
+        Setting.GOOGLE_CLIENT_ID,
+        Setting.GOOGLE_CLIENT_SECRET,
+        Setting.GOOGLE_REFRESH_TOKEN,
+    )
+    return all(environment.get(name, "").strip() for name in names)
 
 
 def heygen(environment: Mapping[str, str]) -> HeyGen:
@@ -134,7 +172,8 @@ def heygen(environment: Mapping[str, str]) -> HeyGen:
 
 
 def youtube(environment: Mapping[str, str]) -> LiveYouTube:
-    return LiveYouTube(need(Setting.YOUTUBE_API_KEY, environment, "Video lengths need it"))
+    key = need(Setting.YOUTUBE_API_KEY, environment, "Video lengths need it")
+    return LiveYouTube(key, meter=METER)
 
 
 def buffer(environment: Mapping[str, str]) -> Buffer:

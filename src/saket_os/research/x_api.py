@@ -2,16 +2,18 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Protocol
 
-from saket_os.errors import OwnerError, UncertainError
+from saket_os.errors import OwnerError, ServiceError, UncertainError
 from saket_os.evidence import Record
 from saket_os.http import Http, bearer
 from saket_os.spending import Account, XPrices
+from saket_os.usage import Line, Meter, Paid
 
 ADDRESS = "https://api.x.com/2/tweets"
+USAGE = "https://api.x.com/2/usage/tweets"
 FARTHEST_BACK = timedelta(days=7) - timedelta(minutes=5)  # X refuses anything older
 FIELDS = {
     "tweet.fields": "created_at,public_metrics,lang,entities,note_tweet",
@@ -61,6 +63,8 @@ class LiveX:
     account: Account
     prices: XPrices
     http: Http = field(default_factory=lambda: Http("X"))
+    meter: Meter | None = None
+    _charged: set[tuple[date, str]] = field(default_factory=set)  # posts and authors so far
 
     def search(self, query: str, since: datetime, most: int) -> list[Post]:
         oldest = max(since, self.account.now() - FARTHEST_BACK).astimezone(UTC)
@@ -84,21 +88,50 @@ class LiveX:
         if set_aside.usd < wanted:
             self.account.correct(set_aside, Decimal(0))
             raise OwnerError("What is left of this month's limit for x doesn't cover a search")
+        line = Line(service="x", sign_in="paid_key", paid=Paid.CHARGED, from_prices=True)
+        meter = self.meter or Meter()
         try:
-            answer = self.http.json(
-                "GET", url, repeatable=False, headers=bearer(self.token), params=params | FIELDS
-            )
+            with meter.timed(line, lambda: self.http.repeats):
+                answer = self.http.json(
+                    "GET", url, repeatable=False, headers=bearer(self.token), params=params | FIELDS
+                )
+                found = answer.get("data") or []
+                users = (answer.get("includes") or {}).get("users") or []
+                authors = {user["id"]: user for user in users}
+                cost = self._cost([item["id"] for item in found], list(authors))
+                line.charged_usd = cost
+                line.units = {"posts": len(found), "authors": len(authors)}
         except UncertainError:
             raise  # it may have been charged, so the money stays set aside
         except Exception:
             self.account.correct(set_aside, Decimal(0))
             raise
-        found = answer.get("data") or []
-        authors = {user["id"]: user for user in (answer.get("includes") or {}).get("users") or []}
-        cost = len(found) * self.prices.usd_per_post + len(authors) * self.prices.usd_per_author
         self.account.correct(set_aside, cost)
         now = self.account.now()
         return [post for item in found if (post := _post(item, authors, now))]
+
+    def _cost(self, posts: Sequence[str], authors: Sequence[str]) -> Decimal:
+        """X charges the same post or author once in a day, in UTC. Known only within one run."""
+        day, total = self.account.now().astimezone(UTC).date(), Decimal(0)
+        for names, price in (
+            ([f"post {name}" for name in posts], self.prices.usd_per_post),
+            ([f"author {name}" for name in authors], self.prices.usd_per_author),
+        ):
+            new = {(day, name) for name in names} - self._charged
+            self._charged |= new
+            total += len(new) * price
+        return total
+
+
+def usage_report(token: str, http: Http | None = None) -> str:
+    """X's own count of the posts it gave us. It has no address that tells the price."""
+    answer = (http or Http("X")).json("GET", f"{USAGE}?days=30", headers=bearer(token))
+    data = answer.get("data") or {}
+    if data.get("project_usage") is None:
+        raise ServiceError("X", "gave no count")
+    day = data.get("cap_reset_day")
+    until = f", which starts again on day {day} of the month" if day else ""
+    return f"{data['project_usage']} posts in its own month{until}"
 
 
 def _post(item: dict[str, Any], authors: dict[str, Any], now: datetime) -> Post | None:

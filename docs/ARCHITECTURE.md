@@ -30,7 +30,9 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/workspace.py` | Everything a command may touch, chosen once by the kind of run |
 | `src/saket_os/settings.py`, `credentials.py`, `setup_check.py` | Tracked settings, secret settings, and which workflow needs what |
 | `src/saket_os/providers/` | One interface, and one file for each model provider |
-| `src/saket_os/spending.py` | What paid services may cost in a month, and what they have cost |
+| `src/saket_os/spending.py` | What paid services may cost in a month, and what they have cost. This is what stops a request |
+| `src/saket_os/usage.py`, `costs.py` | What each run used, free or not, and the summaries made from it. These only describe |
+| `src/saket_os/research/estimate.py` | The most the next edition can be charged |
 | `src/saket_os/asking.py` | Asks a model, checks the answer, gives it one second chance |
 | `src/saket_os/evidence.py` | Sources, claims and passages, and the rules that tie a text to its evidence |
 | `src/saket_os/store.py` | Private files, on this computer or in Drive, behind one interface |

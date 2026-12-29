@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
@@ -13,6 +14,7 @@ from saket_os.errors import OwnerError, ServiceError
 from saket_os.evidence import Record
 from saket_os.http import Http
 from saket_os.store import LocalStore, load, save
+from saket_os.usage import Line, Meter, Paid
 from saket_os.video.settings import AvatarSettings
 
 API = "https://api.heygen.com"
@@ -134,6 +136,7 @@ class Orders:
     settings: AvatarSettings
     now: Callable[[], datetime]
     sleep: Callable[[float], None] = time.sleep
+    meter: Meter | None = None
 
     def name_of(self, script: str) -> str:
         chosen = f"{self.settings.avatar_id}\n{self.settings.voice_id}\n{script}"
@@ -195,8 +198,12 @@ class Orders:
                 "It isn't known whether HeyGen got this order, and it's too late to ask again "
                 f"safely. Look in HeyGen's own list. To start over, delete {self._path(name)}"
             )
+        line = Line(service="heygen", sign_in="paid_key", paid=Paid.CHARGED, from_prices=True)
         try:
-            video = self.avatars.order(script, self.settings, order.key)
+            with (self.meter or Meter()).timed(line):
+                video = self.avatars.order(script, self.settings, order.key)
+                line.charged_usd = Decimal(str(order.estimate_usd))
+                line.units = {"videos": 1}
         except ServiceError as error:
             # A refusal now says nothing about an earlier send whose answer was lost.
             refused = type(error) is ServiceError and 400 <= (error.status or 0) < 500

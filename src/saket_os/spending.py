@@ -3,7 +3,6 @@
 This is the first lock. The second is the limit set at the service itself, which this can't see.
 """
 
-import argparse
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -115,17 +114,3 @@ def show_accounts(accounts: list[Account]) -> None:
             limit_usd=account.limit,
             nearly_used=account.is_nearly_used,
         )
-
-
-def add_command(
-    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
-    add_mode: Callable[[argparse.ArgumentParser], None],
-    accounts: Callable[[argparse.Namespace], list[Account]],
-) -> None:
-    def show(options: argparse.Namespace) -> int:
-        show_accounts(accounts(options))
-        return 0
-
-    spending = commands.add_parser("spending", help="show what paid services cost this month")
-    add_mode(spending)
-    spending.set_defaults(run=show)
