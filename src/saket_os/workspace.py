@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from saket_os.alerts import Alerts, NoAlerts
-from saket_os.credentials import Setting, local_environment, need
+from saket_os.credentials import Setting, local_environment, need, x_token
 from saket_os.google import drive_store, gmail_alerts, google_access
 from saket_os.google.reader import LentAccess
 from saket_os.http import Http
@@ -87,8 +87,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         return Account(service, limits, store, utc_now)
 
     def x() -> LiveX:
-        token = need(Setting.X_BEARER_TOKEN, environment, "Searching X needs it")
-        return LiveX(token, account("x"), limits.x_prices)
+        return LiveX(x_token(environment), account("x"), limits.x_prices)
 
     def make(job: Job) -> Provider:
         return live_provider(job, settings, environment, account)

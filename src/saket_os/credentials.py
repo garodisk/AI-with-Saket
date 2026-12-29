@@ -89,6 +89,22 @@ def need(setting: Setting, environment: Mapping[str, str], reason: str) -> str:
     return value
 
 
+def x_token(environment: Mapping[str, str]) -> str:
+    """Two companies have an X in their name, and an app at X has five other keys."""
+    token = need(Setting.X_BEARER_TOKEN, environment, "Searching X needs it")
+    if token.startswith("xai-"):
+        raise OwnerError(
+            f"{Setting.X_BEARER_TOKEN} holds a Grok key, which is from console.x.ai. "
+            "X needs the Bearer Token of your app at console.x.com"
+        )
+    if not token.startswith("AAAA"):
+        raise OwnerError(
+            f"{Setting.X_BEARER_TOKEN} doesn't hold a Bearer Token, which starts with AAAA. "
+            "Copy the Bearer Token of your app at console.x.com, without the word Bearer"
+        )
+    return token
+
+
 def source_for(job: JobSettings) -> CredentialSource:
     return SOURCES[job.provider, job.auth]
 

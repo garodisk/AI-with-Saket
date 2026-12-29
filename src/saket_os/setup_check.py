@@ -9,7 +9,13 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
-from saket_os.credentials import Setting, find_credential, local_environment, source_for
+from saket_os.credentials import (
+    Setting,
+    find_credential,
+    local_environment,
+    source_for,
+    x_token,
+)
 from saket_os.errors import OwnerError
 from saket_os.safe_log import Event, log, log_error
 from saket_os.settings import Job, ProviderSettings, load_provider_settings
@@ -32,6 +38,7 @@ class Need(StrEnum):
 class State(StrEnum):
     READY = "ready"
     MISSING = "missing"
+    WRONG = "wrong"  # filled in, but with something else
 
 
 @dataclass(frozen=True)
@@ -102,8 +109,20 @@ def findings(
         except OwnerError as problem:
             yield Finding(setting, need, State.MISSING, problem)
     for setting, need in NEEDS[workflow].settings.items():
-        filled = bool(environment.get(setting, "").strip())
-        yield Finding(setting, need, State.READY if filled else State.MISSING)
+        if not environment.get(setting, "").strip():
+            yield Finding(setting, need, State.MISSING)
+        elif setting is Setting.X_BEARER_TOKEN and (problem := _wrong_x_token(environment)):
+            yield Finding(setting, need, State.WRONG, problem)
+        else:
+            yield Finding(setting, need, State.READY)
+
+
+def _wrong_x_token(environment: Mapping[str, str]) -> OwnerError | None:
+    try:
+        x_token(environment)
+    except OwnerError as problem:
+        return problem
+    return None
 
 
 def add_command(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -127,7 +146,7 @@ def show(options: argparse.Namespace) -> int:
                 needed=found.need,
                 state=found.state,
             )
-            if found.problem and found.need is Need.ALWAYS:
+            if found.problem and (found.need is Need.ALWAYS or found.state is State.WRONG):
                 log_error(found.problem)
             ready &= found.state is State.READY or found.need is Need.OPTIONAL
     return 0 if ready else 1

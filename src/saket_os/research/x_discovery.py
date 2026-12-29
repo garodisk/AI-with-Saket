@@ -61,7 +61,8 @@ def discover(
     due.sort(key=lambda plan: saved.searched.get(plan.name, never))
     try:
         api = open_x()
-    except OwnerError:
+    except OwnerError as error:
+        log_error(error)
         return Discovery(0, 0, [Gap(source="X", reason=GapReason.NO_CREDENTIAL)])
     read = done = 0
     gaps = []

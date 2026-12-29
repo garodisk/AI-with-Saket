@@ -39,6 +39,30 @@ def test_setup_lists_what_one_workflow_needs_without_showing_values(
     assert "a-private-token" not in shown.out + shown.err
 
 
+@pytest.mark.parametrize(
+    ("value", "state", "said"),
+    [
+        ("AAAA" + "made-up" * 15, "ready", ""),
+        ("xai-" + "made-up" * 10, "wrong", "holds a Grok key"),
+        ("Bearer AAAA", "wrong", "without the word Bearer"),
+        ("made-up", "wrong", "starts with AAAA"),
+    ],
+)
+def test_setup_recognizes_a_wrong_x_token_without_showing_it(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    value: str,
+    state: str,
+    said: str,
+) -> None:
+    monkeypatch.setenv("SAKET_X_BEARER_TOKEN", value)
+    main(["setup", "research"])
+    shown = capsys.readouterr()
+    assert f"setting=SAKET_X_BEARER_TOKEN needed=optional state={state}" in shown.out
+    assert said in shown.err
+    assert "made-up" not in shown.out + shown.err
+
+
 def test_setup_fails_when_something_needed_is_missing(capsys: pytest.CaptureFixture[str]) -> None:
     assert set(NEEDS) == set(Workflow)
     assert main(["setup"]) == 1
