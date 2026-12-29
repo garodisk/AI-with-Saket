@@ -636,6 +636,17 @@ def test_the_review_names_silence_that_was_removed() -> None:
     assert "0:12 to 0:20 of the recording: no words" in review
 
 
+def test_the_review_does_not_call_a_dropped_take_silent() -> None:
+    made = project("one two three four five six", seconds=20)
+    times = [(0, 0.4), (1.2, 1.6), (2.4, 2.8), (3.6, 4), (6, 6.4), (6.5, 6.9)]
+    for number, (start, end) in enumerate(times):
+        made.words[number] = made.words[number].model_copy(update={"start": start, "end": end})
+    made.latest.cuts = [Cut(first=1, last=4, reason=CutReason.TAKE)]
+    review = review_file(made, made.latest, version_timeline(made, made.latest, SETTINGS), SETTINGS)
+    assert "0:00 to" not in review  # its short pauses aren't a missed sentence
+    assert "0:04 to 0:05 of the recording: no words" in review
+
+
 def test_an_offline_run_does_not_caption_a_real_recording(tmp_path: Path) -> None:
     assert main(["video", "new", str(tmp_path / "talk.mov")]) == 1
 

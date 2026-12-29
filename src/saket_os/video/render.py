@@ -6,6 +6,7 @@ import shutil
 import tempfile
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 from PIL import Image
@@ -406,9 +407,11 @@ def silent_cuts(project: Project, version: Version, line: Timeline) -> list[str]
     found = []
     for first, last in zip(edges[::2], edges[1::2], strict=True):
         start, end = first / line.fps, last / line.fps
-        spoken = sum(max(0.0, min(end, w.end) - max(start, w.start)) for w in cut)
-        if end - start - spoken > SILENCE_TO_MENTION:
-            found.append(f"{clock(start)} to {clock(end)} of the recording: no words were heard")
+        spoken = [(w.start, w.end) for w in cut if w.end > start and w.start < end]
+        for (_, quiet), (heard, _) in pairwise([(start, start), *spoken, (end, end)]):
+            if heard - quiet > SILENCE_TO_MENTION:
+                times = f"{clock(quiet)} to {clock(heard)}"
+                found.append(f"{times} of the recording: no words were heard")
     return found
 
 
@@ -452,7 +455,7 @@ def review_file(project: Project, version: Version, line: Timeline, settings: Vi
     ]
     silences = silent_cuts(project, version, line)
     was = project.original(project.source).seconds
-    made_from = f"{len(project.recordings)} recordings" if project.recordings else "a recording"
+    made_from = f"{len(project.recordings)} recordings" if project.recordings[1:] else "a recording"
     parts = [
         f"# {project.name}, version {version.number}",
         f"{line.seconds:.0f} seconds, from {made_from} of {was:.0f}.",
