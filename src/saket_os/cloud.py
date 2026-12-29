@@ -41,6 +41,7 @@ ALLOWED = {
         "publish": "prepare list show change check drop pause resume",
         "analytics": "collect report add",
         "preferences": "add list change remove",
+        "feedback": "add list",
     },
     "media": {
         "inbox": "run draft list media show retry",

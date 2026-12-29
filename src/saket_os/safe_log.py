@@ -48,6 +48,7 @@ class Event(StrEnum):
     VISUAL = "visual"
     NEWSLETTER = "newsletter"
     CLOUD = "cloud"
+    FEEDBACK = "feedback"
 
 
 def log(event: Event, **fields: SafeValue) -> None:

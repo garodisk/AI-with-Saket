@@ -12,6 +12,7 @@ from saket_os.drafts.book import Kind, State, load_book, read_text, state_of
 from saket_os.drafts.writing import PLACEHOLDER
 from saket_os.editions import NEW_YORK
 from saket_os.errors import OwnerError
+from saket_os.feedback import asked_for
 from saket_os.inbox.folder import file_checksum
 from saket_os.inbox.library import NEEDS_CONVERTING, brought_here, mark_used, named
 from saket_os.made_up.media import made_up_recording
@@ -378,6 +379,7 @@ def run_revise(options: argparse.Namespace) -> int:
     asked = options.request or f"about {options.seconds} seconds"
     _numbered(project, new, start, asked, workspace.now())
     save_project(workspace.local, project)
+    asked_for(workspace.store, workspace.now(), "", project.name, start.number, asked)
     show_private("\n".join(f"- {change}" for change in new.changes))
     if left_out:
         show_private(f"Left out: {left_out}")

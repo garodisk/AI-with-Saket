@@ -8,6 +8,7 @@ from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, DraftWriter
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
+from saket_os.feedback import asked_for
 from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.options import add_mode
 from saket_os.research.answers import Ideas, Language
@@ -153,6 +154,8 @@ def run_revise(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
     writer = writer_for(workspace, chosen_batch(workspace, options.edition))
     draft = writer.revise(options.draft, options.request)
+    before, now = draft.latest.number - 1, workspace.now()
+    asked_for(workspace.store, now, writer.book.batch, draft.id, before, options.request)
     log(
         Event.DRAFT,
         name=PublicId(draft.id),

@@ -10,6 +10,7 @@ from saket_os import cloud, costs, setup_check
 from saket_os.analytics import commands as analytics
 from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
+from saket_os.feedback import commands as feedback
 from saket_os.google import commands as google
 from saket_os.inbox import commands as inbox
 from saket_os.inbox import photos_commands as photos
@@ -64,6 +65,7 @@ def parser() -> argparse.ArgumentParser:
     publishing.add_commands(commands)
     analytics.add_commands(commands)
     preferences.add_commands(commands, research.add_mode)
+    feedback.add_commands(commands)
     cloud.add_commands(commands, parser)
     return root
 

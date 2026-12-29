@@ -31,6 +31,7 @@ from saket_os.evidence import (
     without_links,
     without_loose_figures,
 )
+from saket_os.feedback import liked_texts
 from saket_os.preferences import owners_voice
 from saket_os.providers import Provider, Request
 from saket_os.research.answers import Audience, Idea, Language
@@ -153,6 +154,7 @@ class DraftWriter:
         return as_material(
             claims=list(self.material.claims.values()),
             examples_of_the_owners_writing=samples.decode()[:8000] if samples else "",
+            earlier_drafts_the_owner_liked=liked_texts(self.store),
             owners_notes=self.notes,
             **more,
         )

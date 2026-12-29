@@ -39,6 +39,8 @@ If it could be two of them, choose by what they want to have at the end. "Three 
 
 What they say about a piece is about that piece: revise it. With "remember", "from now on", "always" or "never", say the preference back in one sentence and ask if it is right. After a yes: `preferences add "<sentence>"`. `preferences list`, `preferences change <number> "<sentence>"` and `preferences remove <number>` are for later.
 
+If they like or dislike a piece without asking for a change: `feedback add <piece> "<their words>" --liked`, or `--disliked`. `feedback list` shows what they said before. If the same wish comes a third time, offer to make it a preference.
+
 ## Always ask first
 
 - Anything that costs money beyond the plans they have, or uses HeyGen credits. Show the price.

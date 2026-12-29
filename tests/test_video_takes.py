@@ -339,7 +339,8 @@ def test_a_project_goes_to_drive_and_can_be_edited_on_another_computer(
     assert manifest and manifest.latest == 3
     assert manifest.versions[2].files["master.mp4"].path == "v2/master.mp4"  # not copied twice
     changed = {name for name, content in delivered.items() if world.store.files[name] != content}
-    assert changed == {"videos/talk/project.json", "videos/talk/manifest.json"}
+    talk = {"videos/talk/project.json", "videos/talk/manifest.json"}
+    assert changed == {*talk, "feedback.json"}
 
     # The first computer catches up, and a version that is in Drive isn't made over.
     world.local = tmp_path / "mac"

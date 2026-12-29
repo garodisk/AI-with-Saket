@@ -22,6 +22,13 @@ Drafts written from one edition's checked claims, or from one inbox item. Nothin
 - They go into the instructions for editions, drafts, revisions and post texts, after `config/voice.md`. A request made now comes first. The checks on claims, figures and experiences stay the same.
 - One file, `preferences.json`, in the storage of that kind of run. Logs never show their words.
 
+## Feedback
+
+- Each change that the owner asks for, in a draft, the newsletter, a visual or a video, is kept with the piece and the version they were looking at. `saket feedback add` also notes that they liked or disliked a version, with their words.
+- The three newest drafts they liked are shown to the model as examples of tone and build. The usual checks still refuse a figure that no claim has.
+- A change is about one piece. It never becomes a lasting preference by itself: an agent may offer that when the same wish comes back, and the owner confirms it.
+- One private file, `feedback.json`. It is kept apart for each kind of run.
+
 ## Versions and changes
 
 - `saket drafts revise linkedin-2 "make it shorter"` writes version 2 next to version 1. Earlier versions stay.

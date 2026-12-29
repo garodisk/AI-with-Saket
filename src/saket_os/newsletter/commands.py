@@ -5,6 +5,7 @@ from pathlib import Path
 
 from saket_os.drafts.writing import PLACEHOLDER
 from saket_os.errors import OwnerError
+from saket_os.feedback import asked_for
 from saket_os.newsletter.desk import Desk, folder
 from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.newsletter.master import PERSPECTIVE, heading_of
@@ -132,6 +133,9 @@ def run_take(options: argparse.Namespace) -> int:
 def run_revise(options: argparse.Namespace) -> int:
     workspace, desk = _desk(options)
     desk.revise(options.part, options.request)
+    before = desk.record.versions[-1].number if desk.record.versions else 1
+    piece = f"newsletter {options.part}"
+    asked_for(workspace.store, workspace.now(), desk.batch, piece, before, options.request)
     return _done(workspace, desk, options.request)
 
 

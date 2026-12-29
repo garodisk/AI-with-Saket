@@ -7,6 +7,7 @@ from saket_os.drafts.book import load_book, read_text
 from saket_os.drafts.commands import edition_ideas
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
+from saket_os.feedback import asked_for
 from saket_os.inbox.library import brought_here, mark_used, named
 from saket_os.options import add_mode
 from saket_os.research.answers import Audience, CarouselIdea, Language
@@ -225,7 +226,11 @@ def run_revise(options: argparse.Namespace) -> int:
     workspace, studio = _studio(options)
     if not options.request.strip():
         raise OwnerError("Say what to change")
-    return _done(workspace, studio, studio.revise(options.visual, options.request, options.page))
+    before = studio.shelf.find(options.visual).latest.number
+    made = studio.revise(options.visual, options.request, options.page)
+    asked = f"page {options.page}: {options.request}" if options.page else options.request
+    asked_for(workspace.store, workspace.now(), studio.batch, made.id, before, asked)
+    return _done(workspace, studio, made)
 
 
 def run_render(options: argparse.Namespace) -> int:
@@ -258,7 +263,9 @@ def run_reword(options: argparse.Namespace) -> int:
     workspace, studio = _studio(options)
     if not options.request.strip():
         raise OwnerError("Say what to change")
+    before = studio.shelf.find(options.visual).latest.number
     made = studio.reword_around(options.visual, options.request)
+    asked_for(workspace.store, workspace.now(), studio.batch, made.id, before, options.request)
     place = version_place(studio.batch, made.id, made.latest.number)
     for number, hook in enumerate(_story(workspace, place).hooks, start=1):
         show_private(f"{number}. {hook}")

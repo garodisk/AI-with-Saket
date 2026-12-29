@@ -235,7 +235,7 @@ Agreed on 2026-12-29, in this order, on `dev`. Each ends with tests, `STATUS.md`
 | 7 | From the phone to a finished video (built, except the cloud) | Inbox, and editing with takes, captions, cuts and cards | Recordings and photos chosen by the owner in Google Photos, by name from Drive, or attached. Several recordings for one project. The finished files, a manifest and the edit itself in Drive. Zooms, transitions and B-roll. Checked on a Mac and on a cloud computer |
 | 8 | Channel rules and YouTube | Buffer, and approval of exact content | What each channel takes, images on posts, YouTube directly |
 | 9 | Gemini images | Spending limits and records | A paid key of its own with $5 a month, for covers and illustrations. Waits for the owner's credit |
-| 10 | Feedback | Lasting preferences | What the owner said about each version, kept apart from lasting preferences |
+| 10 | Feedback (built) | Lasting preferences | What the owner said about each version, kept apart from lasting preferences |
 | 11 | Acceptance | Offline tests | One video from idea to approval request, and one text-only piece, on the Mac and in the cloud with the Mac off. A table of what works where |
 
 ## Left out on purpose

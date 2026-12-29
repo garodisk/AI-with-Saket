@@ -7,6 +7,7 @@ It is a story, not a talk with slides. Something is at stake for somebody, somet
 - $slides slides, and never fewer than 4 or more than $most. If the number is only about, a thinner subject takes fewer.
 - Choose the arc that the subject really has: `real_story`, `discovery`, `problem_solution`, `before_after`, `myth_reality`, `personal_insight` (only from the owner's own notes), `case_study`, `practical_list` or `technical`.$arc
 - A short story often goes: hook, a situation the reader knows, something unexpected, why it happens, what to do with it, a line to remember. That is one way, not a form to fill in. A myth starts with what people believe. A list counts down to the best one. A technical story follows one request or one bug through the system.
+- `topic` is the one field that the story is mostly about, so that results can be compared later. `other` only if none fits.
 - One beat on each slide. `beat` names it in a word or two: hook, situation, turn, reason, proof, limit, step, insight, takeaway.
 - The end of a slide should make the next one necessary, because a real question is open. Then answer it. Never hold back something just to make people swipe, and never promise what isn't there.
 - The last slide is the payoff in one memorable line. Vary it: a line to repeat to a friend, a question worth answering, or one thing to do today. "Save this for later" only if it is really something to look up again.

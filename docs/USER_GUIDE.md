@@ -26,6 +26,15 @@ uv run saket preferences remove p-1 --mode production
 
 They are private: in your Drive for `production`, and in `data/dry-run/` for `dry-run`. The two are separate. General rules that anyone may read belong in `config/voice.md`.
 
+### What you liked
+
+Every change you ask for is kept with its piece. You can also say "I like this one" or "too stiff". Drafts you liked become examples for the next ones.
+
+```
+uv run saket feedback add linkedin-2 "short and concrete" --liked --mode production
+uv run saket feedback list --mode production
+```
+
 ## Three kinds of run
 
 Every workflow command takes `--mode`:

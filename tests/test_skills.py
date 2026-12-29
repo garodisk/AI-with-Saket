@@ -15,7 +15,7 @@ SPECIALISTS = [name for name in NAMES if name != ROUTER]
 AREAS = "|".join(
     [
         *("research", "inbox", "drafts", "preferences", "video", "publish", "analytics"),
-        *("visuals", "newsletter", "photos", "spending", "cloud"),
+        *("visuals", "newsletter", "photos", "spending", "cloud", "feedback"),
     ]
 )
 

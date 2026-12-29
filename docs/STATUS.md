@@ -73,6 +73,7 @@ Update this list in the same commit as the work.
 | HeyGen, ordering a video | Offline-tested | Through the plan: approval of credits. Through the API: a key and money |
 | Buffer: reading its channels | **Live-verified** 2026-12-29 | The key works. YouTube, X and Instagram are connected, LinkedIn isn't yet |
 | Google Chrome, PDF and PNG | **Live-verified** 2026-12-29 | On a Mac, about a second a file, without a network. GitHub's runners have it too, which isn't tried yet |
+| Feedback for each version | Offline-tested | The owner's first words about real pieces |
 | Commands in the cloud (`Operate`) | Offline-tested | The merge, the secrets, the environment `publishing`, and one run that is looked at signed out. Whether each cloud agent may start a workflow is unknown |
 | YouTube: uploading straight there | Offline-tested | The owner's sign-in, and one approved private upload. Its fields come from Google's documentation of December 2026 |
 | Buffer: uploads, posts and results | Offline-tested | An approved test post. Its guide and its reference disagree in places: see `BACKLOG.md` |
