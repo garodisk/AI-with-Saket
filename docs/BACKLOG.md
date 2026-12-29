@@ -49,7 +49,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 9 | 2026-12-28 | An app limited to its own files can't see a file that Muse made, in Muse's own folder. That was tried. Whether it sees one that a phone adds to our folder is still open: `saket inbox look` settles it. If not, share that folder with the research reader too |
 | 31 | 2026-12-28 | The cloud can't read the research folder yet. It needs Workload Identity Federation, so that GitHub gets a short token without a key, and `id-token: write` in the workflow. Google's page asks for billing on the project, which has to be tried. Until then a cloud edition names the gap, unless the report was imported from the Mac |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
-| 29 | 2026-12-28 | The inbox and the research edition can run in the cloud at the same moment. If both spend, one of the two amounts can be lost from the month's count. The limit at the service itself still holds |
+| 29 | 2026-12-28 | Two runs that ask for money at the same moment can each get the last of a month's limit, because Drive has no locking. No amount is lost from the count, and the limit at the service itself still holds |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
 | 8 | 2026-12-28 | If GitHub stops a run at its time limit of 150 minutes, no failure alert is sent. The next run still continues from the saved steps |
 

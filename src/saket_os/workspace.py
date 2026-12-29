@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 from saket_os.alerts import Alerts, NoAlerts
@@ -94,8 +95,9 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
     METER.store = books
 
     def account(service: str) -> Account:
-        return Account(service, limits, books, utc_now)
+        return Account(service, limits, books, utc_now, METER.writer)
 
+    @cache  # one for the whole run, because X charges a post or author once a day
     def x() -> LiveX:
         return LiveX(x_token(environment), account("x"), limits.x_prices, meter=METER)
 

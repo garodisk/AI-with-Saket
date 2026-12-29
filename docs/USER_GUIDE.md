@@ -152,7 +152,7 @@ uv run saket spending --mode production --by workflow
 
 It shows what was used, what was really charged, and what is left of each limit. `--period` is `today`, `week` or `month`, and `--by` is `service`, `workflow` or `run`, with the most expensive first. Four things are never mixed: what your plan includes, what is free, what was charged, and what a plan's use would have cost through an API. What no service tells us is listed as not known.
 
-- **Before a run:** `uv run saket research estimate --mode production` shows the most the next edition can be charged.
+- **Before a run:** `uv run saket research estimate --mode production` shows what the limits allow the next edition to be charged, and how much of the month is left.
 - **Is our count right?** `uv run saket spending --mode production --check` asks X and OpenRouter for their own numbers. It costs nothing.
 - **At 80% of a limit** you get a warning here and in the edition. At 100%, nothing more is bought there that month.
 

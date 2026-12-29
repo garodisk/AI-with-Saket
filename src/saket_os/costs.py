@@ -33,6 +33,7 @@ NAMES = {
 PAID_WITH = {Paid.PLAN: "your plan", Paid.FREE: "free tier", Paid.CHARGED: "money"}
 NOT_KNOWN = (
     "What is left of your Claude and ChatGPT plans' own limits. Their tools don't say.",
+    "Requests to Buffer, Gmail and Drive. They cost nothing, so they aren't counted.",
     "What HeyGen, Claude Code or Codex used when you worked in them yourself.",
     "GitHub's own preparation time. Only this program's minutes are counted. GitHub doesn't "
     "charge a public repo for its standard runners.",
@@ -100,6 +101,14 @@ def plan_worth(lines: Sequence[Line]) -> str:
 
 
 def warnings(accounts: Sequence[Account]) -> list[str]:
+    """For a report or an email, which must not fail because Drive can't be reached."""
+    try:
+        return _warnings(accounts)
+    except OwnerError:
+        return ["This month's record of money couldn't be read, so what is left isn't known."]
+
+
+def _warnings(accounts: Sequence[Account]) -> list[str]:
     return [
         f"{NAMES.get(a.service, a.service)} has used {usd(a.spent)} of this month's ${a.limit}."
         + (" Nothing more is bought there this month." if a.spent >= a.limit else "")
@@ -213,7 +222,7 @@ def summary(
     return "\n\n".join(part for part in parts if part) + "\n"
 
 
-def cost_lines(lines: Sequence[Line], accounts: Sequence[Account]) -> list[str]:
+def cost_lines(lines: Sequence[Line], accounts: Sequence[Account] = ()) -> list[str]:
     """The short version, for the report."""
     found = [headline(lines)]
     for line in sorted(merged([i.model_copy(update={"job": ""}) for i in lines]), key=_costliest):
@@ -227,6 +236,18 @@ def cost_lines(lines: Sequence[Line], accounts: Sequence[Account]) -> list[str]:
         found.append(f"{name}: {', '.join(parts)}. Paid with: {money}.")
     found += [plan_worth(lines)] if plan_worth(lines) else []
     return [*found, *warnings(accounts)]
+
+
+def collected_before(store: Store, start: datetime, end: datetime) -> list[str]:
+    """What the daily collections were charged for posts that this edition could use."""
+    try:
+        records = runs_since(store, start, end)
+    except OwnerError:
+        return ["What the daily collections before it were charged isn't known."]
+    lines = [i for r in records if r.workflow == "research collect" for i in r.lines]
+    if not charged(lines):
+        return []
+    return [f"The daily collections before it were charged {usd(charged(lines))} more."]
 
 
 def save_summaries(store: Store, accounts: Sequence[Account], now: datetime) -> None:

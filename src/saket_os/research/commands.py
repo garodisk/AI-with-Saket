@@ -29,7 +29,7 @@ from saket_os.research.x_discovery import best_posts, discover, forget_old, numb
 from saket_os.research.youtube import ChosenVideos
 from saket_os.safe_log import Event, log, show_private
 from saket_os.settings import RunMode, load_provider_settings
-from saket_os.spending import load_spending_settings, show_accounts
+from saket_os.spending import load_spending_settings, show_used
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -120,7 +120,7 @@ def run_research(options: argparse.Namespace) -> int:
             report_failure(workspace, name, _reason(error))
         raise
     _log(outcome, manifest)
-    show_accounts([account for account in workspace.accounts() if account.spent])
+    show_used(workspace.accounts())
     if outcome is Outcome.NO_EVIDENCE:
         if options.last_try or not options.scheduled:
             report_failure(
@@ -233,7 +233,7 @@ def run_add_x(options: argparse.Namespace) -> int:
     manifest, claims = add_x(workspace, load_research_settings(), load_sources(), options.edition)
     outcome = Outcome.LATE_ADDITIONS if claims else Outcome.ALREADY_DELIVERED
     _log(outcome, manifest)
-    show_accounts([account for account in workspace.accounts() if account.spent])
+    show_used(workspace.accounts())
     return 0
 
 

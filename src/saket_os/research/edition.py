@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -12,7 +13,7 @@ from itertools import batched
 from pydantic import BaseModel, Field
 
 from saket_os.alerts import AlertRecord, send_once
-from saket_os.costs import charged, cost_lines, usd, warnings
+from saket_os.costs import charged, collected_before, cost_lines, usd, warnings
 from saket_os.decisions import accepted_decisions
 from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
@@ -278,7 +279,13 @@ class Run:
         done = load(self.workspace.store, path, shape)
         if done is not None:
             return done
-        result = work()
+        try:
+            result = work()
+        except Exception:
+            # What it used is written down, so that a later run of this edition counts it too.
+            with suppress(OwnerError):
+                self.remember()
+            raise
         save(self.workspace.store, path, result)
         self.remember()
         return result
@@ -537,7 +544,11 @@ class Run:
 
     def spent(self) -> Spent:
         self.remember()
-        return Spent(lines=cost_lines(self.manifest.services, self.workspace.accounts()))
+        books = self.workspace.books or self.workspace.store
+        lines = cost_lines(self.manifest.services, self.workspace.accounts())
+        return Spent(
+            lines=[*lines, *collected_before(books, self.manifest.since, self.manifest.until)]
+        )
 
     def earlier_themes(self) -> list[str]:
         names = [n for n in edition_names(self.workspace) if n[:10] < self.manifest.edition[:10]]

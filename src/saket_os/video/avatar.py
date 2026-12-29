@@ -10,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
 
-from saket_os.errors import OwnerError, ServiceError
+from saket_os.errors import OwnerError, ServiceError, UncertainError
 from saket_os.evidence import Record
 from saket_os.http import Http
 from saket_os.store import LocalStore, load, save
@@ -201,7 +201,11 @@ class Orders:
         line = Line(service="heygen", sign_in="paid_key", paid=Paid.CHARGED, from_prices=True)
         try:
             with (self.meter or Meter()).timed(line):
-                video = self.avatars.order(script, self.settings, order.key)
+                try:
+                    video = self.avatars.order(script, self.settings, order.key)
+                except UncertainError:
+                    line.units = {"usd that may be charged": order.estimate_usd}
+                    raise
                 line.charged_usd = Decimal(str(order.estimate_usd))
                 line.units = {"videos": 1}
         except ServiceError as error:

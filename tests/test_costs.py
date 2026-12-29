@@ -7,23 +7,25 @@ import httpx
 import pytest
 
 from saket_os import cli, costs
+from saket_os import workspace as workspace_module
 from saket_os.cli import main
 from saket_os.costs import By, Period, runs_since, since, summary, workflow_name
 from saket_os.errors import OwnerError, ServiceError
 from saket_os.providers import Budget, Metered, Request, live_provider, openrouter
 from saket_os.providers.base import CostlyError
 from saket_os.research import commands, x_api
+from saket_os.research.answers import Report
 from saket_os.research.edition import run_edition
 from saket_os.research.estimate import estimate
 from saket_os.research.settings import load_research_settings, load_sources
-from saket_os.settings import Auth, Job, load_provider_settings
-from saket_os.spending import load_spending_settings
-from saket_os.usage import METER, Line, Meter, Paid, RunRecord, merged, runs_of
+from saket_os.settings import Auth, Job, RunMode, load_provider_settings
+from saket_os.spending import Account, load_spending_settings, show_used
+from saket_os.usage import METER, Line, Meter, Paid, RunRecord, merged, runs_of, used_since
 from saket_os.workspace import has_google
 from tests.test_providers import GOOD, Command, Service, claude, claude_says
 from tests.test_providers import Line as Shape
 from tests.test_x import ANSWER, NOW, account, live
-from tests.world import World
+from tests.world import MemoryStore, World
 
 PLAN = Line(service="claude", model="a-model", sign_in="subscription", paid=Paid.PLAN, requests=2)
 MONEY = Line(service="x", sign_in="paid_key", paid=Paid.CHARGED, from_prices=True)
@@ -176,17 +178,17 @@ def test_the_edition_and_its_email_say_what_it_used() -> None:
     assert "X API has used $4.50" in body
 
 
-def test_an_estimate_never_promises_more_than_the_budget_holds() -> None:
+def test_an_estimate_counts_every_search_and_names_what_is_left() -> None:
     world = World()
     ask = (load_research_settings(), load_sources(), load_provider_settings())
     first = estimate(world.workspace(), *ask, load_spending_settings())
     assert "no finished edition yet" in first
-    assert "X API: at most $1.29" in first  # 7 searches of 10 posts, and 16 to look up
+    assert "- X API: $1.29\n" in first  # 7 searches of 10 posts, and 16 to look up
     world.workspace().account("x").set_aside(Decimal("4.5"))
     run_edition(world.workspace(), load_research_settings(), load_sources())
     second = estimate(world.workspace(), *ask, load_spending_settings())
     assert "The last edition, 2026-12-28, took" in second
-    assert "because only that is left" in second or "X API: at most $0.24" in second
+    assert "- X API: $1.29, but only $" in second  # also when no search is due right now
 
 
 def test_the_services_own_counts_are_shown_next_to_ours(world: World) -> None:
@@ -264,6 +266,120 @@ def test_every_live_provider_is_metered() -> None:
     assert isinstance(provider, Metered)
     assert provider.line is not None
     assert (provider.line.service, provider.line.paid) == ("claude", Paid.PLAN)
+
+
+GOOGLE = ("SAKET_GOOGLE_CLIENT_ID", "SAKET_GOOGLE_CLIENT_SECRET", "SAKET_GOOGLE_REFRESH_TOKEN")
+
+
+@pytest.mark.parametrize("mode", [RunMode.DRY_RUN, RunMode.PRODUCTION])
+def test_practice_and_real_runs_count_against_one_limit_in_drive(
+    monkeypatch: pytest.MonkeyPatch, mode: RunMode
+) -> None:
+    drive = MemoryStore()
+    monkeypatch.setattr(workspace_module, "drive_store", lambda _environment: drive)
+    monkeypatch.setattr(workspace_module, "local_environment", dict)
+    signed_in = dict.fromkeys((*GOOGLE, "SAKET_ALERT_EMAIL"), "made up")
+    METER.begin("research run")
+    workspace_module.open_workspace(mode, signed_in).account("x").set_aside(Decimal(3))
+    METER.begin("research collect")
+    other = workspace_module.open_workspace(RunMode.DRY_RUN, signed_in).account("x")
+    assert other.spent == 3
+    assert other.set_aside(Decimal(5)).usd == 2  # what is left of $5
+    assert len([name for name in drive.files if name.startswith("spending/")]) == 2
+    METER.begin("")
+
+
+def test_two_runs_at_the_same_time_do_not_lose_each_others_money() -> None:
+    world, limits = World(), load_spending_settings()
+
+    class Slow(MemoryStore):
+        """Reads what was there before the other run wrote."""
+
+        other: Account | None = None
+
+        def write(self, path: str, content: bytes) -> None:
+            if self.other:
+                other, self.other = self.other, None
+                other.set_aside(Decimal(1))
+            super().write(path, content)
+
+    store = Slow()
+    mine = Account("x", limits, store, world.now, "computer-research-run")
+    store.other = Account("x", limits, store, world.now, "github-inbox-run")
+    mine.set_aside(Decimal(1))
+    assert mine.spent == 2
+
+
+def test_the_record_from_before_still_counts() -> None:
+    world = World()
+    world.store.write("spending/2026-12.json", b'{"usd": {"x": "0.93"}}')
+    x = world.workspace().account("x")
+    x.set_aside(Decimal("0.07"))
+    assert x.spent == 1
+
+
+def test_a_request_that_the_months_limit_refused_was_never_sent() -> None:
+    world, meter = World(), Meter()
+    month = world.workspace().account("openrouter")
+    month.set_aside(Decimal(5))
+    line = Line(service="openrouter", sign_in="paid_key", paid=Paid.CHARGED)
+    provider = claude(Command(claude_says(structured_output=GOOD)), Auth.PAID_KEY)
+    metered = Metered(provider, Budget(Decimal(1)), month, line=line, meter=meter)
+    with pytest.raises(OwnerError, match="used up"):
+        metered.run(Request("Look", Shape))
+    assert meter.lines == []
+
+
+class Unreachable(MemoryStore):
+    def names(self, folder: str) -> list[str]:
+        raise ServiceError("Google Drive", "couldn't be reached")
+
+
+def test_an_edition_is_finished_when_the_record_of_money_cannot_be_read() -> None:
+    world = World()
+    workspace = world.workspace()
+    limits = load_spending_settings()
+    workspace.books = Unreachable()
+    workspace.account = lambda name: Account(name, limits, Unreachable(), world.now)
+    outcome, manifest = run_edition(workspace, load_research_settings(), load_sources())
+    assert outcome == "delivered"
+    report = world.store.text(f"editions/{manifest.edition}/research.md")
+    assert "record of money couldn't be read" in report
+    show_used(workspace.accounts())  # says so, and doesn't fail
+
+
+def test_an_edition_names_what_the_daily_collections_were_charged() -> None:
+    world = World()
+    paid = MONEY.model_copy(update={"charged_usd": Decimal("0.3")})
+    record(world, paid, workflow="research collect", days=2)
+    record(world, paid, workflow="research x", days=2)
+    _, manifest = run_edition(world.workspace(), load_research_settings(), load_sources())
+    report = world.store.text(f"editions/{manifest.edition}/research.md")
+    assert "The daily collections before it were charged $0.30 more." in report
+
+
+def test_what_a_failed_step_used_is_counted_by_the_next_run() -> None:
+    world = World()
+    workspace = world.workspace()
+
+    def paid_and_failed(_request: object) -> Report:
+        workspace.meter.add(MONEY.model_copy(update={"charged_usd": Decimal("0.4")}))
+        raise ServiceError("Made up", "stopped")
+
+    world.model.answers[Report] = paid_and_failed
+    with pytest.raises(OwnerError):
+        run_edition(workspace, load_research_settings(), load_sources())
+    del world.model.answers[Report]
+    _, manifest = run_edition(world.workspace(), load_research_settings(), load_sources())
+    assert sum(line.charged_usd for line in manifest.services) == Decimal("0.4")
+
+
+def test_only_what_was_added_is_left_after_taking_away_what_was_there() -> None:
+    more = MONEY.model_copy(update={"charged_usd": Decimal("0.4"), "requests": 3})
+    both = merged([PLAN, MONEY, more])
+    [added] = used_since([PLAN, MONEY], both)
+    assert (added.service, added.requests, added.charged_usd) == ("x", 3, Decimal("0.4"))
+    assert used_since(both, both) == []
 
 
 @pytest.fixture

@@ -51,6 +51,22 @@ class Line(Record):
     def key(self) -> tuple[str, ...]:
         return self.service, self.model, self.sign_in, self.job, self.paid
 
+    def negative(self) -> "Line":
+        price = self.api_price_usd
+        return self.model_copy(
+            update={
+                "requests": -self.requests,
+                "errors": -self.errors,
+                "retries": -self.retries,
+                "seconds": -self.seconds,
+                "input_tokens": -self.input_tokens,
+                "output_tokens": -self.output_tokens,
+                "units": {name: -amount for name, amount in self.units.items()},
+                "charged_usd": -self.charged_usd,
+                "api_price_usd": None if price is None else -price,
+            }
+        )
+
     def plus(self, other: "Line") -> "Line":
         prices = [p for p in (self.api_price_usd, other.api_price_usd) if p is not None]
         units = {
@@ -81,6 +97,16 @@ def merged(lines: Sequence[Line]) -> list[Line]:
     return list(by_key.values())
 
 
+def used_since(before: Sequence[Line], after: Sequence[Line]) -> list[Line]:
+    """What was added to a record that only grows."""
+    earlier = {line.key: line for line in before}
+    return [
+        line.plus(earlier[line.key].negative()) if line.key in earlier else line
+        for line in after
+        if line != earlier.get(line.key)
+    ]
+
+
 class RunRecord(Record):
     workflow: str  # the command, such as "research run"
     place: str  # "computer" or "github"
@@ -88,6 +114,10 @@ class RunRecord(Record):
     minutes: float  # of the program. GitHub's own preparation isn't in it
     finished: bool  # false if the run ended with an error
     lines: list[Line]
+
+
+def place() -> str:
+    return "github" if os.environ.get("GITHUB_ACTIONS") == "true" else "computer"
 
 
 @dataclass
@@ -102,6 +132,11 @@ class Meter:
 
     def begin(self, workflow: str) -> None:
         self.workflow, self.store, self.lines, self.started = workflow, None, [], self.now()
+
+    @property
+    def writer(self) -> str:
+        """The name of this kind of run's own file. GitHub never runs one kind twice at once."""
+        return f"{place()}-{self.workflow.replace(' ', '-') or 'other'}"
 
     def add(self, line: Line) -> None:
         self.lines = merged([*self.lines, line])
@@ -127,7 +162,7 @@ class Meter:
             return None
         record = RunRecord(
             workflow=self.workflow,
-            place="github" if os.environ.get("GITHUB_ACTIONS") == "true" else "computer",
+            place=place(),
             started=self.started,
             minutes=round((self.now() - self.started).total_seconds() / 60, 1),
             finished=finished,

@@ -8,15 +8,17 @@ from itertools import batched
 
 from saket_os.costs import cost_lines
 from saket_os.errors import OwnerError
-from saket_os.evidence import Claim
+from saket_os.evidence import Claim, Record
 from saket_os.preferences import preferences_text
 from saket_os.research.answers import Report
 from saket_os.research.collect import Gap
 from saket_os.research.edition import (
     AT_ONCE,
     FOLDER,
+    LATER_X,
     Manifest,
     Run,
+    Spent,
     Stage,
     XFound,
     later_x,
@@ -45,9 +47,15 @@ from saket_os.research.writing import (
 from saket_os.research.x_discovery import as_source, best_posts, discover, posts_between
 from saket_os.settings import Job, RunMode
 from saket_os.store import Store, checksum, save
+from saket_os.usage import Line, used_since
 from saket_os.workspace import Workspace
 
 EVENT = "Posts on X"
+COST_LATER = "For X, added later:"
+
+
+class UsedBefore(Record):
+    lines: list[Line]
 
 
 def finished(workspace: Workspace, name: str | None) -> Manifest:
@@ -70,7 +78,9 @@ def add_x(
     if not any(_about_x(gap) for gap in manifest.gaps):
         raise OwnerError("That edition could already use X")
     store, now = workspace.store, workspace.now()
-    run = Run(workspace, settings, sources, manifest, began=now, prefix=later_x(manifest.x_tries))
+    run = Run(workspace, settings, sources, manifest, began=now, prefix=LATER_X)
+    before = run.step("before", UsedBefore, lambda: UsedBefore(lines=list(manifest.services)))
+    run.prefix = later_x(manifest.x_tries)
     ledger = f"{run.folder}/sources.jsonl"
     known = {line.id for line in _ledger((store.read(ledger) or b"").decode())}
 
@@ -110,6 +120,10 @@ def add_x(
         raise OwnerError("No post on X supported a claim")
     writer = Writer(model, material, settings.writing)
     section = run.step("report", Report, writer.posts_on_x)
+    # A step, so that a run that is started again writes what all its tries used.
+    spent = run.step(
+        "spent", Spent, lambda: Spent(lines=cost_lines(used_since(before.lines, manifest.services)))
+    )
 
     gaps = [gap for gap in manifest.gaps if not _about_x(gap)] + found.gaps
     note = (
@@ -132,9 +146,9 @@ def add_x(
     files["research.md"] = _before(files["research.md"], GAPS_HEADING, f"- {note}")
     pointer = f"{note} Read “{X_HEADING.removeprefix('## ')}” in research.md."
     files["executive-summary.md"] = _before(files["executive-summary.md"], GAPS_HEADING, pointer)
-    if COST_HEADING in files["research.md"]:
-        used = "".join(f"\n- {line}" for line in cost_lines(workspace.meter.lines, []))
-        files["research.md"] = f"{files['research.md'].rstrip()}\n\nFor X, added later:\n{used}\n"
+    if COST_HEADING in files["research.md"] and COST_LATER not in files["research.md"]:
+        used = "".join(f"\n- {line}" for line in spent.lines)
+        files["research.md"] = f"{files['research.md'].rstrip()}\n\n{COST_LATER}\n{used}\n"
     old, updated = gaps_part(manifest.gaps), gaps_part(gaps)
     for file, text in files.items():
         if text:

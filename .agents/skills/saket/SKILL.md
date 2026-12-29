@@ -36,7 +36,7 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | What today's research cost | `spending --period today --by run` |
 | What this month cost, or what is left | `spending`. Add `--check` when they ask what the service itself says |
 | Which service or workflow is the most expensive | `spending --by service` and `spending --by workflow` |
-| What the next edition will cost | `research estimate`. It is the most that can be charged, not a forecast |
+| What the next edition will cost | `research estimate`. It is what the limits allow for one run, not a forecast |
 
 ## Publishing
 

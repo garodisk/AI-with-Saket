@@ -101,14 +101,19 @@ class Metered:
 
     def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
         self.budget.check()
+        # Before anything is counted: what the month's limit refuses was never sent.
+        left, aside = self.budget.left, None
+        if self.account and left is not None:
+            aside = self.account.set_aside(left)
+            left = aside.usd
         if self.line is None or self.meter is None:
-            return self._run(request)
+            return self._run(request, left, aside)
         before, money = self.usage, self.budget.spent
         line = self.line.model_copy(deep=True)
         try:
             with self.meter.timed(line, self._repeats):
                 try:
-                    result = self._run(request)
+                    result = self._run(request, left, aside)
                     if request.video_length:
                         line.units["video minutes"] = round(request.video_length, 1)
                     return result
@@ -130,11 +135,9 @@ class Metered:
         if counted > line.charged_usd:  # no answer, so the whole cap is counted to be safe
             line.units["usd that may be charged"] = float(counted - line.charged_usd)
 
-    def _run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
-        left, aside = self.budget.left, None
-        if self.account and left is not None:
-            aside = self.account.set_aside(left)
-            left = aside.usd
+    def _run[Output: BaseModel](
+        self, request: Request[Output], left: Decimal | None, aside: SetAside | None
+    ) -> Result[Output]:
         try:
             result = self.provider.run(replace(request, max_usd=left))
         except CostlyError as error:

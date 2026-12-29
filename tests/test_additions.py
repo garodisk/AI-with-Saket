@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -16,6 +17,7 @@ from saket_os.research.settings import load_research_settings, load_sources
 from saket_os.research.writing import COVERED_HEADING, LIMITS_HEADING, X_HEADING, file_problems
 from saket_os.research.x_api import Post
 from saket_os.settings import Job, RunMode
+from saket_os.usage import Line, Paid
 from tests.test_x import post
 from tests.world import MemoryStore, PowerCutError, World, made_up
 
@@ -167,6 +169,36 @@ def test_an_interrupted_addition_goes_on_without_paying_or_repeating() -> None:
         assert file_problems(files) == []
     else:
         raise AssertionError("it never finished")
+
+
+def test_the_cost_of_an_interrupted_addition_is_written_once_and_whole() -> None:
+    world = without_x()
+    workspace = world.workspace()
+
+    @dataclass
+    class Charging(Working):
+        def search(self, query: str, since: datetime, most: int) -> list[Post]:
+            paid = {"charged_usd": Decimal("0.1"), "requests": 1}
+            line = Line(service="x", sign_in="paid_key", paid=Paid.CHARGED)
+            workspace.meter.add(line.model_copy(update=paid))
+            return super().search(query, since, most)
+
+    world.x = x = Charging(world.now())
+    write = world.store.write
+
+    def cut(path: str, content: bytes) -> None:
+        if path.endswith("executive-summary.md"):
+            raise PowerCutError
+        write(path, content)
+
+    world.store.write = cut
+    with pytest.raises(PowerCutError):
+        add_x(workspace, SETTINGS, SOURCES, None)
+    world.store.write = write
+    add(world)
+    report = world.store.text(f"{FOLDER}/research.md")
+    assert report.count("For X, added later:") == 1
+    assert f"**Charged: ${x.searches / 10:.2f}.**" in report.split("For X, added later:")[1]
 
 
 def test_nothing_is_saved_when_x_still_refuses() -> None:

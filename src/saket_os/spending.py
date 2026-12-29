@@ -14,7 +14,7 @@ from pydantic import Field
 
 from saket_os.errors import OwnerError
 from saket_os.evidence import Record
-from saket_os.safe_log import Event, PublicId, log
+from saket_os.safe_log import Event, PublicId, log, log_error
 from saket_os.settings import CONFIG, SettingsModel, load_settings
 from saket_os.store import Store, load, save
 
@@ -54,12 +54,15 @@ class Account:
 
     An amount is set aside before a request and corrected after it. If the program stops in
     between, or the answer is lost, it stays counted.
+
+    Drive can't lock a file. So each kind of run writes a file of its own, and all are added up.
     """
 
     service: str
     settings: SpendingSettings
     store: Store
     now: Callable[[], datetime]
+    writer: str = "other"  # such as computer-research-run
 
     @property
     def limit(self) -> Decimal:
@@ -70,7 +73,7 @@ class Account:
 
     @property
     def spent(self) -> Decimal:
-        return self._used(self._path)
+        return self._used(self._now)
 
     @property
     def is_nearly_used(self) -> bool:
@@ -78,7 +81,7 @@ class Account:
 
     def set_aside(self, wanted: Decimal) -> SetAside:
         """As much of an amount as this month still allows. Never nothing: that is an error."""
-        month = self._path
+        month = self._now
         allowed = min(wanted, self.limit - self._used(month))
         if allowed <= 0:
             raise OwnerError(f"This month's limit for {self.service} is used up")
@@ -90,19 +93,31 @@ class Account:
         self._add(set_aside.month, cost - set_aside.usd)
 
     @property
-    def _path(self) -> str:
-        return f"spending/{self.now().astimezone(UTC):%Y-%m}.json"
+    def _now(self) -> str:
+        return f"{self.now().astimezone(UTC):%Y-%m}"
 
     def _month(self, path: str) -> Month:
         return load(self.store, path, Month) or Month()
 
-    def _used(self, path: str) -> Decimal:
-        return self._month(path).usd.get(self.service, Decimal(0))
+    def _used(self, month: str) -> Decimal:
+        folder = f"spending/{month}"
+        # The file next to the folder is from before each kind of run had its own.
+        paths = [f"{folder}.json", *(f"{folder}/{name}" for name in self.store.names(folder))]
+        return sum((self._month(p).usd.get(self.service, Decimal(0)) for p in paths), Decimal(0))
 
-    def _add(self, path: str, amount: Decimal) -> None:
+    def _add(self, month_name: str, amount: Decimal) -> None:
+        path = f"spending/{month_name}/{self.writer}.json"
         month = self._month(path)
         month.usd[self.service] = month.usd.get(self.service, Decimal(0)) + amount
         save(self.store, path, month)
+
+
+def show_used(accounts: list[Account]) -> None:
+    """After a run. What it made is safe by now, so a record that can't be read is only named."""
+    try:
+        show_accounts([account for account in accounts if account.spent])
+    except OwnerError as error:
+        log_error(error)
 
 
 def show_accounts(accounts: list[Account]) -> None:

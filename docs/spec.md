@@ -15,7 +15,7 @@ What the product does, and the rules it keeps. When the code and this file disag
 ## Kinds of run
 
 - `offline` is the default. It uses made-up pages and answers, reads no credential and opens no connection.
-- `dry-run` uses real sources and models, and writes to `data/dry-run/`. It doesn't deliver, alert or publish. It can use plan limits, and paid credit within a cap.
+- `dry-run` uses real sources and models, and writes to `data/dry-run/`. Only what it used and cost goes to Drive, if Google is set up. It doesn't deliver, alert or publish. It can use plan limits, and paid credit within a cap.
 - `production` uses real services and Google Drive.
 
 ## Editions
@@ -60,14 +60,18 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 - What a request may cost is set aside before it is sent and corrected afterwards. A refused request costs nothing. If the answer or its cost is lost, the whole amount stays counted.
 - One request can cost more than what was set aside, so a month can end slightly over its limit. The next request is then refused.
 - Dry runs and production share one record in Drive once Google is set up. Without Google, a computer's dry runs keep their own.
+- Drive can't lock a file, so each kind of run writes a file of its own, `spending/<month>/<place>-<workflow>.json`, and the limit counts all of them. Two runs that ask at the same moment can each still get the last of a limit.
+- If that record can't be read, nothing is bought. The rest of an edition goes on and says that what is left isn't known.
 - A warning comes when 80% of a month's limit is used (`warn_from`).
 - X says how many posts it gave, not what they cost, so the price is worked out from `x_prices`. A post or author asked for again on the same UTC day is charged once.
 - A used-up limit, a missing credential or a refused payment never starts another paid service in its place.
 
 ### The record of use
 
-- Every run of a command that uses a service writes one file, `usage/<month>/<time>-<workflow>.json`: service, model, way of signing in, job, requests, errors, repeats, time, tokens, other units such as posts, video minutes or quota units, and the charge.
+- Every run that uses Claude, Codex, Gemini, OpenRouter, Grok, X, YouTube's data or HeyGen's API writes one file, `usage/<month>/<time>-<workflow>.json`: service, model, way of signing in, job, requests, errors, repeats, time, tokens, other units such as posts, video minutes or quota units, and the charge.
 - Each line says whether a plan, a free tier or money paid for it. What a plan's use would have cost through an API is kept only when the tool says it, and is never added to a charge.
+- Buffer, Gmail and Drive cost nothing and aren't counted. What HeyGen, Claude Code or Codex use when the owner works in them directly isn't either.
+- An edition counts what all its runs used, also in a step that failed, and names what the daily collections before it were charged.
 - A figure that no service gives is left out and named as not known. That includes what is left of a plan's own limits.
 - The record never holds a prompt, an answer, a search or a credential. It decides nothing: only the month's limits stop a request.
 

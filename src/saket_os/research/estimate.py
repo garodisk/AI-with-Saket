@@ -1,29 +1,25 @@
-"""What the next edition will probably use, from the last one and the settings. Nothing is asked."""
+"""The most that the limits allow the next edition to be charged. Nothing is asked, and nothing
+is guessed: what it will really cost depends on how many posts there are.
+"""
 
-from collections.abc import Sequence
 from decimal import Decimal
 
 from saket_os.costs import NAMES, usd, warnings
 from saket_os.research.edition import Manifest, latest_delivered
 from saket_os.research.settings import ResearchSettings, SourceSettings
-from saket_os.research.x_discovery import searches_due
 from saket_os.settings import Auth, Job, ProviderSettings
-from saket_os.spending import Account, SpendingSettings
+from saket_os.spending import SpendingSettings
 from saket_os.workspace import Workspace
 
 
 def most_for_x(
-    workspace: Workspace,
-    settings: ResearchSettings,
-    sources: SourceSettings,
-    spending: SpendingSettings,
+    settings: ResearchSettings, sources: SourceSettings, spending: SpendingSettings
 ) -> Decimal:
-    """Every search that is due, full, and with a different author for each post."""
-    due = searches_due(workspace.store, sources.x, workspace.now())
+    """Every search, whether it is due today or not, full and with a new author for each post."""
     checked = 2 * settings.x.confirm  # posts from Grok, looked up in two of the steps
     prices = spending.x_prices
     each = prices.usd_per_post + prices.usd_per_author
-    return (sum(plan.posts for plan in due) + checked) * each
+    return (sum(plan.posts for plan in sources.x.plans) + checked) * each
 
 
 def estimate(
@@ -33,38 +29,35 @@ def estimate(
     providers: ProviderSettings,
     spending: SpendingSettings,
 ) -> str:
-    accounts = {account.service: account for account in workspace.accounts()}
     most: dict[str, Decimal] = {}
     if settings.use.x:
-        most["x"] = most_for_x(workspace, settings, sources, spending)
+        most["x"] = most_for_x(settings, sources, spending)
     for job in Job:
         chosen = providers.for_job(job)
         if chosen.auth is Auth.PAID_KEY and chosen.max_usd_per_run is not None:
             name = chosen.provider.value
             most[name] = most.get(name, Decimal(0)) + chosen.max_usd_per_run
-    capped = {
-        name: min(amount, _left(accounts.get(name)) if name in accounts else amount)
-        for name, amount in most.items()
-    }
-    parts = ["# Before the next edition", _last(latest_delivered(workspace))]
-    lines = [
-        f"- {NAMES[name]}: at most {usd(amount)}"
-        + (f", because only that is left of {usd(most[name])}" if amount < most[name] else "")
-        for name, amount in capped.items()
+    # A service without a monthly limit can't be used at all.
+    limits = spending.monthly_usd
+    most = {name: min(amount, limits.get(name, Decimal(0))) for name, amount in most.items()}
+    accounts = {account.service: account for account in workspace.accounts()}
+    lines = []
+    for name, amount in most.items():
+        left = max(limits[name] - accounts[name].spent, Decimal(0)) if name in limits else amount
+        said = f", but only {usd(left)} is left this month" if left < amount else ""
+        lines.append(f"- {NAMES[name]}: {usd(amount)}{said}")
+    parts = [
+        "# Before the next edition",
+        _last(latest_delivered(workspace)),
+        f"**The limits allow about {usd(sum(most.values(), Decimal(0)))} for one run.** "
+        "Usually it is less.",
+        "\n".join(lines),
+        "One request can go a little past a limit. A run that stopped and is started again gets "
+        "the limits of one run again, but never more than the month's.",
+        "Claude or Codex on a plan and Gemini's free tier add nothing to that.",
+        *(f"**Careful:** {warning}" for warning in warnings(list(accounts.values()))),
     ]
-    total = sum(capped.values(), Decimal(0))
-    parts += [f"**At most {usd(total)} will be charged.** Usually it is less.", "\n".join(lines)]
-    parts.append("Claude or Codex on a plan and Gemini's free tier add nothing to that.")
-    parts += [f"**Careful:** {warning}" for warning in warnings(_all(accounts))]
     return "\n\n".join(part for part in parts if part)
-
-
-def _all(accounts: dict[str, Account]) -> Sequence[Account]:
-    return list(accounts.values())
-
-
-def _left(account: Account | None) -> Decimal:
-    return max(account.limit - account.spent, Decimal(0)) if account else Decimal(0)
 
 
 def _last(manifest: Manifest | None) -> str:

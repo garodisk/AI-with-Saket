@@ -103,7 +103,7 @@ class LiveX:
                 line.units = {"posts": len(found), "authors": len(authors)}
         except UncertainError:
             raise  # it may have been charged, so the money stays set aside
-        except Exception:
+        except ServiceError:  # refused. After any other error it may have been charged
             self.account.correct(set_aside, Decimal(0))
             raise
         self.account.correct(set_aside, cost)
