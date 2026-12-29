@@ -40,7 +40,9 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run, and publish from one Mac only |
 | 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
 | 11 | 2026-12-28 | The speech model often leaves out "um" without a trace, so some fillers stay in the video. Ask for a cut by the words around it |
-| 12 | 2026-12-28 | Video projects stay in `data/` on one Mac. Copy that folder to move them |
+| 12 | 2026-12-28 | Projects from practice runs stay in `data/` on one Mac. Those made with `--mode production` are in Drive |
+| 40 | 2026-12-29 | The best take is chosen from its words. The program doesn't look at the picture, the light or the tone of voice |
+| 41 | 2026-12-29 | Sentences can't be put in another order, except that a later take moves to the place of the one it replaces |
 | 13 | 2026-12-28 | Captions follow the times the speech model gives, which can be a tenth of a second off |
 | 14 | 2026-12-28 | A landscape recording is cropped to its middle. It doesn't follow the speaker |
 | 15 | 2026-12-28 | More than about a second without words is always shortened, also when something is being shown silently. `review.md` lists it, and `longest_pause` in `config/video.toml` changes it for every video |

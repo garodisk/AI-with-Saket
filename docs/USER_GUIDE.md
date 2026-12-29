@@ -340,7 +340,7 @@ uv run saket drafts revise x-1 "Say it as a question" --edition inbox-2026-12-28
 
 Runs on your Mac. Once, for speech to text: `uv sync --extra transcribe`. The first recording downloads a speech model of about 1.6 GB.
 
-Videos always stay on your Mac, and each mode keeps its own in `data/<mode>/video/`:
+You work on videos in `data/<mode>/video/`. With `--mode production`, every finished version is also copied to `videos/` in your Drive:
 
 - **To publish it, use `--mode production` from the start.** That needs Google, because scripts and inbox clips come from Drive. Publishing can't see a project made with another mode.
 - **To try your own recording first,** use `--mode dry-run`, as below. It needs no Google.
@@ -359,6 +359,8 @@ video project=wrong-plan version=1 seconds=38.4 cuts=6 pictures=2
 In that folder, look at `review.md` first: it lists every word that was cut, longer silences that went, and words to check. A sentence that the speech model missed shows up there as a silence. Then watch `captioned.mp4`.
 
 - A clip you sent from your phone: use its inbox name instead of a file, with `--mode production`.
+- **Several takes or parts:** name them all, in the order you made them: `video new one.mov two.mov three.mov`. The best take of each part is used, and `review.md` says which and why. Nothing is thrown away.
+- About how long: `--seconds 40`. Whole sentences go. Read what `review.md` says about them.
 - No model at all: add `--plain`. You get fillers, repeats and pauses cut, and English captions.
 
 ### Ask for changes
@@ -379,6 +381,11 @@ More that you can ask for:
 | A card | "Show a card from 0:10 to 0:15 with three points: price, privacy, export" |
 | A cover title | "Cover title: Pay later" |
 | No captions | "Turn captions off" |
+| Smaller or higher captions | "Make the captions smaller", "put the captions in the middle" |
+| Another take | "Use the first take of the opening" |
+| Closer, or not | "Zoom in when I say 'cancel it'", "no zooms" |
+| A new part | "Add a fade before 'If you miss it'" |
+| Shorter | `video revise wrong-plan --seconds 40` |
 
 Each request makes a new version, and the old ones stay. `--from 2` starts from version 2 again. A spelling that is always wrong belongs in `[captions.spelling]` in `config/video.toml`.
 
@@ -388,6 +395,12 @@ Each request makes a new version, and the old ones stay. `--from 2` starts from 
 uv run saket video add wrong-plan ~/Movies/demo.mov --mode dry-run
 uv run saket video revise wrong-plan "replace the picture at 0:12 with demo" --mode dry-run
 ```
+
+A name from `saket inbox media` works too, such as a photo from your iPhone. For something made by somebody else, add `--origin licensed --credit "…" --licence "…" --source-url https://…`.
+
+### On another computer
+
+`video list --mode production` shows the projects in Drive as well. `video revise` fetches what it needs. Finish on one computer before you start on another: if both made a new version, the program stops and asks you to choose.
 
 ### Use an AI avatar
 

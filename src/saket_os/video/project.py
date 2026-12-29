@@ -12,6 +12,8 @@ from saket_os.evidence import Record
 from saket_os.inbox.folder import file_checksum
 from saket_os.speech import Word
 from saket_os.store import LocalStore, load, save
+from saket_os.usage import Line
+from saket_os.visuals.plan import Picture
 
 FOLDER = "video"
 
@@ -28,12 +30,17 @@ class Media(Record):
     sound: bool = False
     hdr: bool = False
     made_with_ai: bool = False
+    rights: Picture | None = None  # who made it and why it may be used. None is the owner's own
+    inbox: str = ""  # its name in the inbox, which keeps the file
+    kept: str = ""  # where a copy is in Drive, for anything that isn't in the inbox
 
 
 class CutReason(StrEnum):
+    TAKE = "another take is used"
     FILLER = "filler"
     REPEAT = "repeat"
     ASIDE = "aside"
+    LENGTH = "to make it shorter"
     ASKED = "asked"
 
 
@@ -107,6 +114,17 @@ class Insert(Span):
         return self
 
 
+class Zoom(Span):
+    """The picture comes closer while these words are spoken."""
+
+    scale: float = Field(gt=1, le=1.5)
+
+
+class Transition(StrEnum):
+    FADE = "fade"  # through black
+    FLASH = "flash"  # through white
+
+
 class Rendered(Record):
     seconds: float
     checksums: dict[str, str]  # of each file, so that publishing can tell if one changed
@@ -122,10 +140,16 @@ class Version(Record):
     cuts: list[Cut] = Field(default_factory=list)
     spelling: dict[int, str] = Field(default_factory=dict)  # by word number
     captions: bool = True
+    caption_scale: float = Field(default=1, ge=0.5, le=1.6)
+    caption_center: float | None = Field(default=None, ge=0.15, le=0.85)  # None: the setting's
     inserts: list[Insert] = Field(default_factory=list)
+    zooms: list[Zoom] = Field(default_factory=list)
+    transitions: dict[int, Transition] = Field(default_factory=dict)  # by the word that follows
     cover_title: str = ""
     cover_word: int = 1
     rendered: Rendered | None = None
+    used: list[Line] = Field(default_factory=list)  # the services that this version needed
+    delivered: datetime | None = None  # when it was copied to Drive. It never changes after that
 
     @property
     def cut_words(self) -> set[int]:
@@ -137,6 +161,7 @@ class Project(Record):
     source: str  # the name of the main recording
     language: str
     media: list[Media]
+    recordings: list[Media] = Field(default_factory=list)  # what the main one was put together from
     words: list[Word]
     captions: list[str]  # each word as it is written in captions
     versions: list[Version] = Field(default_factory=list)
@@ -149,7 +174,7 @@ class Project(Record):
         if len({version.number for version in self.versions}) < len(self.versions):
             raise ValueError("two versions have the same number")
         for version in self.versions:
-            for span in [*version.cuts, *version.inserts]:
+            for span in [*version.cuts, *version.inserts, *version.zooms]:
                 if self.words and span.last > len(self.words):
                     raise ValueError(f"version {version.number} names a word that doesn't exist")
             for one, two in pairwise(sorted(version.inserts, key=lambda insert: insert.first)):

@@ -29,16 +29,14 @@ from saket_os.video.answers import (
     LatinWords,
     Visuals,
 )
+from saket_os.video.changes import ChangeError, ask_for_changes, changed
 from saket_os.video.commands import media_from, new_project
 from saket_os.video.draw import Drawing
 from saket_os.video.ffmpeg import look_at, run, sound_of
 from saket_os.video.plan import (
     LINES,
-    ChangeError,
     aside_cuts,
-    ask_for_changes,
     caption_words,
-    changed,
     filler_cuts,
     first_version,
     repeat_cuts,
@@ -113,6 +111,7 @@ def change(action: Action, **fields: Any) -> Change:
         "place": Place.FULL,
         "template": Template.POINTS,
         "lines": [],
+        "amount": 0,
     }
     return Change.model_validate({"action": action} | empty | fields)
 
@@ -272,7 +271,9 @@ def test_a_card_may_only_say_figures_that_were_said(world: World) -> None:
 
     made = project(text)
     for title, wanted in (("$20", 1), ("$25", 0)):
-        world.model.answers[Visuals] = Visuals(cards=[idea(title)], cover_title="Save 90% now")
+        world.model.answers[Visuals] = Visuals(
+            cards=[idea(title)], zooms=[], cover_title="Save 90% now"
+        )
         first = first_version(made, SETTINGS, world.model, world.now())
         assert len(first.inserts) == wanted
         assert first.cover_title == ""  # nobody said 90%
@@ -576,7 +577,7 @@ def test_a_clip_from_the_inbox_becomes_a_video(
         for name in re.findall(r"inbox-[\d-]+-[0-9a-f]{8}", world.store.text("inbox/handled.json"))
         if "demo.mov" in world.store.text("inbox/handled.json").split(name)[1][:200]
     )
-    copy = tmp_path / "video" / "originals" / f"{clip}.mov"
+    copy = tmp_path / "media" / f"{clip}.mov"
     made_up_recording(copy)  # the made-up inbox has no real video in it
     assert main(["video", "new", clip, "--plain"]) == 0
     assert "in_video" in world.store.text("inbox/handled.json")

@@ -45,7 +45,11 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | To import from Google Photos: "let me select three recordings" | `photos pick --most 3` and give them the link to open on their phone. Then `photos import --wait`, in the background. Tell them that videos from Photos are Google's copy, and that sharing to Drive keeps the original |
 | Their recordings or photos, or what awaits editing | `inbox media`, with `--awaiting` for the last. Refer to a file by its name there |
 | A file they attached or that is on the computer | `inbox add <file>`, so that it is kept in Drive |
-| A recording edited | Take the one they name from `inbox media`, or a file on the computer. Say which one, with its length and time, and get a yes before you use it. Don't look through folders for others. `video new <file>`, then `video revise <project> "make it about 40 seconds"`. Show where the files are and what was cut |
+| A recording edited | Take the one they name from `inbox media`, or a file on the computer. Say which one, with its length and time, and get a yes before you use it. Don't look through folders for others. `video new <file> --seconds 40`. Read `review.md`, and tell them what was cut and what it asks to check. Captions are in Latin letters, also for Hindi and Hinglish |
+| "Choose the best take", or several recordings for one Reel | `video new <file> <file> <file>`, in the order they were made. Tell them which take was used and why, from `review.md` |
+| A change to a video | `video revise <project> "<what they asked>"`, such as "make the captions smaller". Only what they asked is made again. Shorter: `--seconds 30` |
+| Their photo, screen recording or clip in a video | `video add <project> <file or inbox name>`, then `video revise <project> "show <name> when I say …"`. For somebody else's, ask for its credit, address and licence first |
+| Where a finished video is | `videos/<project>/` in Drive, in the newest `v` folder. `video deliver <project>` copies what is missing |
 | A video with their avatar | `video avatar <script>` shows the words and the estimate in credits. Show both and ask. Only after a yes to that number: the same with `--approve-credits <number>`. `video avatar --choices` lists the avatars, voices and credits left |
 | What awaits approval | `publish list`, and `drafts list` for what isn't a post yet. Group it: needs approval, approved, sent, needs a look |
 | Something published or scheduled | See below |

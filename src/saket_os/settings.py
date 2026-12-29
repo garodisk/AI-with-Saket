@@ -32,6 +32,7 @@ class Job(StrEnum):
     WATCH_VIDEO = "watch_video"
     SEARCH_X = "search_x"
     DESIGN = "design"
+    EDIT = "edit"
 
 
 class ProviderName(StrEnum):
@@ -57,11 +58,11 @@ SUPPORTED_AUTH = {
 }
 
 SUPPORTED_JOBS = {
-    ProviderName.CLAUDE: {Job.WRITE, Job.SEARCH_WEB, Job.DESIGN},
-    ProviderName.CODEX: {Job.WRITE, Job.SEARCH_WEB, Job.DESIGN},
-    ProviderName.GEMINI: {Job.WRITE, Job.WATCH_VIDEO, Job.DESIGN},
+    ProviderName.CLAUDE: {Job.WRITE, Job.SEARCH_WEB, Job.DESIGN, Job.EDIT},
+    ProviderName.CODEX: {Job.WRITE, Job.SEARCH_WEB, Job.DESIGN, Job.EDIT},
+    ProviderName.GEMINI: {Job.WRITE, Job.WATCH_VIDEO, Job.DESIGN, Job.EDIT},
     ProviderName.GROK: {Job.SEARCH_X},
-    ProviderName.OPENROUTER: {Job.WRITE, Job.SEARCH_X, Job.DESIGN},
+    ProviderName.OPENROUTER: {Job.WRITE, Job.SEARCH_X, Job.DESIGN, Job.EDIT},
 }
 
 # These report tokens but not a price, so a cap needs the price from the settings.

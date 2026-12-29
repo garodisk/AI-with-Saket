@@ -14,25 +14,35 @@ from saket_os.errors import OwnerError
 from saket_os.inbox.folder import file_checksum
 from saket_os.store import checksum
 from saket_os.video.draw import Drawing
-from saket_os.video.ffmpeg import ERRORS, TO_NORMAL_COLOURS, look_at, run
-from saket_os.video.plan import shown_frames, version_timeline
+from saket_os.video.ffmpeg import (
+    ERRORS,
+    SOUND_RATE,
+    TO_NORMAL_COLOURS,
+    look_at,
+    run,
+    whole_frame,
+)
+from saket_os.video.plan import protected_in, shown_frames, version_timeline
 from saket_os.video.project import (
+    CutReason,
     Insert,
     Media,
     Place,
     Project,
     Rendered,
+    Transition,
     Version,
     checked_path,
 )
 from saket_os.video.settings import VideoSettings
-from saket_os.video.timing import Caption, Timeline, captions, clock, subtitles
+from saket_os.video.timing import Caption, Timeline, as_asked, captions, clock, subtitles
 
-SOUND_RATE = 48_000
 UNSURE = 0.5
 ENCODE = ["-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 SHEET_COLUMNS = 6
 SILENCE_TO_MENTION = 1.0  # seconds
+TRANSITION_SECONDS = 0.2  # each way
+THROUGH = {Transition.FADE: "black", Transition.FLASH: "white"}
 
 
 @dataclass
@@ -43,6 +53,7 @@ class Render:
     home: Path  # the project's folder
 
     def __post_init__(self) -> None:
+        self.settings = as_asked(self.version, self.settings)
         self.line = version_timeline(self.project, self.version, self.settings)
         self.shown = captions(self.project, self.version, self.line, self.settings)
         self.drawing = Drawing(self.settings)
@@ -81,12 +92,13 @@ class Render:
         return Rendered(
             seconds=round(self.line.seconds, 2),
             checksums={name: file_checksum(self.folder / name) for name in names},
-            master_recipe=self._recipe(),
+            master_recipe=self.recipe,
         )
 
     # The master: cuts, pictures and sound
 
-    def _recipe(self) -> str:
+    @property
+    def recipe(self) -> str:
         source = self.project.original(self.project.source)
         used = [self.project.original(i.media).checksum for i in self.version.inserts if i.media]
         parts = (
@@ -95,6 +107,9 @@ class Render:
             [insert.model_dump_json() for insert in self.version.inserts],
             [shown_frames(self.line, self.project.words, i) for i in self.version.inserts],
             used,
+            self._closer(),
+            self._transitions(),
+            self.settings.zoom.toward,
             self.settings.frame,
             self.settings.look,
             self.settings.sound,
@@ -107,7 +122,7 @@ class Render:
             master = self.home / f"v{version.number}" / "master.mp4"
             if (
                 version.rendered
-                and version.rendered.master_recipe == self._recipe()
+                and version.rendered.master_recipe == self.recipe
                 and master.is_file()
                 and file_checksum(master) == version.rendered.checksums.get("master.mp4")
             ):
@@ -120,8 +135,8 @@ class Render:
             return
         source = self.project.original(self.project.source)
         inputs = ["-i", str(checked_path(source))]
-        graph = self._cut_graph(source)
-        last = "cut"
+        graph = [*self._cut_graph(source), *self._moves()]
+        last = "moved"
         for number, insert in enumerate(self.version.inserts, start=1):
             start, end = shown_frames(self.line, self.project.words, insert)
             if end <= start:
@@ -155,6 +170,50 @@ class Render:
             work,
             self.home,
         )
+
+    def _closer(self) -> dict[float, list[tuple[int, int]]]:
+        """For each size, from which frame to which the picture is that much closer."""
+        found: dict[float, list[tuple[int, int]]] = {}
+        for zoom in self.version.zooms:
+            start, end = shown_frames(self.line, self.project.words, zoom)
+            if end > start:
+                found.setdefault(zoom.scale, []).append((self.line.join_before(start), end))
+        return found
+
+    def _transitions(self) -> list[tuple[int, Transition]]:
+        words = self.project.words
+        starts = (
+            (self.line.join_before(self.line.frame_at(words[number - 1].start)), kind)
+            for number, kind in sorted(self.version.transitions.items())
+            if number not in self.version.cut_words
+        )
+        return [(frame, kind) for frame, kind in starts if 0 < frame < self.line.frames]
+
+    def _moves(self) -> list[str]:
+        """Zooms and transitions change the recording only, never a card or a caption."""
+        frame, graph, last = self.settings.frame, [], "cut"
+        for number, (scale, times) in enumerate(self._closer().items()):
+            wide, tall = round(frame.width * scale / 2) * 2, round(frame.height * scale / 2) * 2
+            down = round((tall - frame.height) * self.settings.zoom.toward)
+            during = "+".join(f"between(n,{start},{end - 1})" for start, end in times)
+            graph.append(f"[{last}]split[whole{number}][near{number}]")
+            graph.append(
+                f"[near{number}]scale={wide}:{tall},"
+                f"crop={frame.width}:{frame.height}:{(wide - frame.width) // 2}:{down}[big{number}]"
+            )
+            graph.append(f"[whole{number}][big{number}]overlay=enable='{during}'[z{number}]")
+            last = f"z{number}"
+        length = max(1, round(TRANSITION_SECONDS * frame.fps))
+        fades = []
+        for cut, kind in self._transitions():
+            for way, start in (("out", max(0, cut - length)), ("in", cut)):
+                until = start + length - 1 if way == "in" else cut - 1
+                fades.append(
+                    f"fade=t={way}:start_frame={start}:nb_frames={length}:color={THROUGH[kind]}:"
+                    f"enable='between(n,{start},{until})'"
+                )
+        graph.append(f"[{last}]{','.join(fades) or 'null'}[moved]")
+        return graph
 
     def _cut_graph(self, source: Media) -> list[str]:
         """Picture and sound are cut at the same whole frames, so they can't drift apart."""
@@ -196,11 +255,7 @@ class Render:
         return graph
 
     def _whole_frame(self, source: Media) -> str:
-        frame, colours = self.settings.frame, TO_NORMAL_COLOURS if source.hdr else ""
-        return (
-            f"{colours}scale={frame.width}:{frame.height}:force_original_aspect_ratio=increase,"
-            f"crop={frame.width}:{frame.height},setsar=1"
-        )
+        return whole_frame((self.settings.frame.width, self.settings.frame.height), source.hdr)
 
     def _insert_input(self, work: Path, insert: Insert, number: int, frames: int) -> list[str]:
         if insert.card:
@@ -371,23 +426,45 @@ def review_file(project: Project, version: Version, line: Timeline, settings: Vi
         pictures.append(
             f"{insert.id}: {shows}, {clock(start / line.fps)} to {clock(end / line.fps)}{where}"
         )
+    zooms = [
+        f"{clock(start / line.fps)} to {clock(end / line.fps)}, {zoom.scale:.0%}"
+        for zoom in version.zooms
+        for start, end in [shown_frames(line, words, zoom)]
+        if end > start
+    ]
+    shown = {insert.media for insert in version.inserts}
+    credits = [
+        f"{media.name}: {media.rights.credit}, {media.rights.licence}, {media.rights.source_url}"
+        for media in project.media
+        if media.name in shown and media.rights and media.rights.credit
+    ]
     unsure = [
         f'"{project.caption(number, version)}" at '
         f"{clock(line.frame_at(word.start) / line.fps)} (word {number})"
         for number, word in enumerate(words, start=1)
         if word.sure < UNSURE and number not in version.cut_words
     ]
+    risky = [
+        f'"{said(cut.first, cut.last)}" (it has {", ".join(sorted(set(held)))})'
+        for cut in version.cuts
+        if cut.reason is CutReason.LENGTH
+        and (held := protected_in(words, cut.numbers, settings.cut))
+    ]
     silences = silent_cuts(project, version, line)
     was = project.original(project.source).seconds
+    made_from = f"{len(project.recordings)} recordings" if project.recordings else "a recording"
     parts = [
         f"# {project.name}, version {version.number}",
-        f"{line.seconds:.0f} seconds, from a recording of {was:.0f}.",
+        f"{line.seconds:.0f} seconds, from {made_from} of {was:.0f}.",
     ]
     for heading, lines in (
         ("Changed in this version", version.changes),
         ("Cut out", [f'"{said(c.first, c.last)}" ({c.reason.value})' for c in version.cuts]),
+        ("Cut to make it shorter. Check that what is left is still true", risky),
         ("Cut out without words. Check that nothing is missing", silences),
         ("On screen", pictures),
+        ("Credits that must be given", credits),
+        ("Closer", zooms),
         ("Check the spelling. The program wasn't sure of these words", unsure),
     ):
         if lines:

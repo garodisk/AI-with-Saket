@@ -156,16 +156,20 @@ An inbox item and a research edition are both a **batch**: a folder with a `sour
 
 ```mermaid
 flowchart LR
-  recording[Recording] --> speech[Speech to text\nwords with times]
+  recording[Recordings] --> speech[Speech to text\nwords with times]
   speech --> edit["project.json\ncuts, captions, pictures\nby word number"]
   model[Model] -- suggests --> rules[Rules in code]
   request[Your request] --> model
   rules -- allows --> edit
   edit --> timing[Timing\narithmetic] --> ffmpeg[FFmpeg and Pillow] --> files[Video, subtitles, cover]
   recording --> ffmpeg
+  files --> drive[(Drive: versions,\nedit and manifest)]
+  edit --> drive
 ```
 
 The edit is data, and the video is made from it. Everything is attached to words, not to seconds: when something earlier is cut, a card moves along by itself. Picture and sound are cut at the same whole frames, 1/30 of a second each, so they can't drift apart.
+
+When a part was said again in a later recording, `takes.py` puts the recordings together in the order of the story, with both takes next to each other. After that there is one recording and one line of time, so nothing else in the program has to know about takes.
 
 > **Learn: let the model choose, not do.** A model never writes FFmpeg commands or changes the project file. It answers with a short list such as `cut, words 12 to 15`. Code checks each item ("that has 'unless' in it") and applies it to a copy. This is the idea behind *tool calling*: give a model a few safe verbs, and its mistakes become refusals instead of damage.
 

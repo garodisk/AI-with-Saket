@@ -32,6 +32,7 @@ from saket_os.research.answers import Audience
 from saket_os.safe_log import Event, PublicId, log, log_error, show_private
 from saket_os.settings import RunMode
 from saket_os.store import save
+from saket_os.video.deliver import note_approvals
 from saket_os.workspace import Workspace, open_workspace
 
 WENT_WRONG = {State.UNCERTAIN, State.REFUSED, State.PREPARED}
@@ -202,6 +203,8 @@ def run_approve(options: argparse.Namespace) -> int:
         code = post.code
     with alone(workspace.local):
         post = approve(workspace, settings, options.post, code)
+        if post.file:
+            note_approvals(workspace, post.origin.name)
     _log(post)
     return 0
 
@@ -265,9 +268,15 @@ def _sender(options: argparse.Namespace) -> Generator[Sender]:
         yield Sender(workspace, workspace.publisher(), settings, _report)
 
 
+def _note_videos(sender: Sender) -> None:
+    for name in {post.origin.name for post in sender.queue.posts if post.file}:
+        note_approvals(sender.workspace, name)
+
+
 def run_send(options: argparse.Namespace) -> int:
     with _sender(options) as sender:
         done = sender.send(options.post)
+        _note_videos(sender)
     log(Event.PUBLISH, posts=done.total(), **{state.value: count for state, count in done.items()})
     return 1 if any(done[state] for state in WENT_WRONG) else 0
 
@@ -276,6 +285,7 @@ def run_check(options: argparse.Namespace) -> int:
     with _sender(options) as sender:
         waiting = [post for post in sender.queue.posts if post.state is not State.PUBLISHED]
         done = sender.check()
+        _note_videos(sender)
     for post in waiting:
         if post.state is State.PUBLISHED:
             show_private(f"{post.id}: {post.url or 'published, without an address'}")

@@ -645,6 +645,10 @@ def test_a_video_goes_out_with_the_file_that_was_approved(
         queue.posts[-1].asset = ""
         save_queue(studio.world.store, queue)
     assert len(studio.desk.posts) == 1
+    listed = json.loads(studio.world.store.text("videos/talk/manifest.json"))["versions"][0][
+        "posts"
+    ]
+    assert (listed[0]["channel"], listed[0]["state"]) == ("youtube", "in_buffer")
 
 
 @pytest.mark.parametrize(

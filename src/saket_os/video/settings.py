@@ -24,6 +24,8 @@ class Frame(SettingsModel):
 class CutRules(SettingsModel):
     longest_pause: Seconds
     pause_left: Seconds
+    best_takes: bool
+    take_likeness: Share
     cut_asides: bool
     most_cut_share: Share
     fillers: frozenset[str]
@@ -51,6 +53,13 @@ class CardSettings(SettingsModel):
     suggest: bool
     most: Count
     shortest_seconds: Seconds
+
+
+class ZoomSettings(SettingsModel):
+    suggest: bool
+    most: Count
+    scale: Annotated[float, Field(gt=1, le=1.5)]
+    toward: Share
 
 
 class Sound(SettingsModel):
@@ -94,6 +103,7 @@ class VideoSettings(SettingsModel):
     captions: CaptionSettings
     look: Look
     cards: CardSettings
+    zoom: ZoomSettings
     sound: Sound
     avatar: AvatarSettings
 

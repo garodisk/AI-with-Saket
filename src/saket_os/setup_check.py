@@ -81,7 +81,9 @@ NEEDS = {
         },
     ),
     Workflow.VISUALS: Needs({Job.DESIGN: Need.ALWAYS}, GOOGLE),
-    Workflow.VIDEO: Needs({Job.WRITE: Need.ALWAYS}, {Setting.HEYGEN_API_KEY: Need.OPTIONAL}),
+    Workflow.VIDEO: Needs(
+        {Job.EDIT: Need.ALWAYS}, GOOGLE | {Setting.HEYGEN_API_KEY: Need.OPTIONAL}
+    ),
     Workflow.PUBLISHING: Needs(
         {Job.WRITE: Need.OPTIONAL}, GOOGLE | {Setting.BUFFER_API_KEY: Need.ALWAYS}
     ),

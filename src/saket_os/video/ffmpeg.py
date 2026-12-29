@@ -20,6 +20,7 @@ TO_NORMAL_COLOURS = (
     "zscale=t=bt709:m=bt709:r=tv,"
 )
 LONGEST_RUN_SECONDS = 3600
+SOUND_RATE = 48_000
 ERRORS = "ffmpeg-error.txt"
 
 
@@ -54,6 +55,16 @@ def run(step: str, arguments: Sequence[str], folder: Path, errors: Path | None =
     if done.returncode != 0:
         (errors or folder).joinpath(ERRORS).write_text(done.stderr)
         raise OwnerError(f"FFmpeg couldn't finish: {step}. {ERRORS} in its folder says why")
+
+
+def whole_frame(size: tuple[int, int], hdr: bool) -> str:
+    """Fills the frame. What doesn't fit is cut off at the edges."""
+    width, height = size
+    return (
+        f"{TO_NORMAL_COLOURS if hdr else ''}"
+        f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+        f"crop={width}:{height},setsar=1"
+    )
 
 
 def sound_of(path: Path, to: Path) -> None:

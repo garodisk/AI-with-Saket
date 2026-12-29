@@ -71,6 +71,10 @@ from saket_os.video.answers import (
     Changes,
     LatinWord,
     LatinWords,
+    Moment,
+    Shorter,
+    Take,
+    Takes,
     Visuals,
 )
 from saket_os.video.project import Place, Template
@@ -416,6 +420,36 @@ def _asides(material: Material, _request: Request[Any]) -> Asides:
     return Asides(asides=[Aside(first=s["first"], last=s["last"]) for s in found])
 
 
+@answers(Takes)
+def _takes(material: Material, _request: Request[Any]) -> Takes:
+    """Keeps the last one of sentences that are the same."""
+    said: dict[str, Any] = {s["words"]: s for s in material["sentences"]}
+    takes = [
+        Take(
+            first=s["first"],
+            last=s["last"],
+            kept_first=said[s["words"]]["first"],
+            kept_last=said[s["words"]]["last"],
+            why="the later one",
+        )
+        for s in material["sentences"]
+        if said[s["words"]] is not s
+    ]
+    return Takes(takes=takes)
+
+
+@answers(Shorter)
+def _shorter(material: Material, request: Request[Any]) -> Shorter:
+    """Leaves out sentences from the end, but never the first."""
+    wanted = float(request.instructions.split(" seconds must go")[0].split()[-1])
+    cuts, gone = [], 0.0
+    for sentence in reversed(material["transcript"][1:]):
+        if gone < wanted:
+            cuts.append(Moment(first=sentence["first"], last=sentence["last"]))
+            gone += sentence["seconds"]
+    return Shorter(cuts=cuts)
+
+
 @answers(Visuals)
 def _visuals(material: Material, _request: Request[Any]) -> Visuals:
     first = material["transcript"][0]
@@ -426,7 +460,9 @@ def _visuals(material: Material, _request: Request[Any]) -> Visuals:
         title="Which plan first?",
         lines=["Free: enough for most people", "Paid: for client files"],
     )
-    return Visuals(cards=[card], cover_title="Try the free plan first")
+    last = material["transcript"][-1]
+    zoom = Moment(first=last["first"], last=last["last"])
+    return Visuals(cards=[card], zooms=[zoom], cover_title="Try the free plan first")
 
 
 @answers(LatinWords)
@@ -453,6 +489,7 @@ def _changes(_material: Material, request: Request[Any]) -> Changes:
         place=Place.FULL,
         template=Template.POINTS,
         lines=[],
+        amount=0,
     )
     return Changes(changes=[change], cannot_do="")
 

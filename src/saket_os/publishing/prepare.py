@@ -36,9 +36,8 @@ from saket_os.research.ledger import batch_material, chosen_batch
 from saket_os.research.versions import replaced
 from saket_os.settings import Job
 from saket_os.store import SAFE_NAME, checksum
-from saket_os.video.commands import home
+from saket_os.video.deliver import FINISHED, all_names, bring_file, opened
 from saket_os.video.plan import LANGUAGES, spoken
-from saket_os.video.project import load_project, project_path
 from saket_os.workspace import Workspace
 
 MOST_NAME = 56  # with room for a number, still a name that logs accept
@@ -66,7 +65,7 @@ def prepare(workspace: Workspace, queue: Queue, wanted: Wanted, settings: Channe
     """A new post, not approved. It takes the place of an unsent one for the same piece."""
     if not SAFE_NAME.fullmatch(wanted.piece):
         raise OwnerError("That isn't the name of a draft or a video project")
-    is_video = workspace.local.read(project_path(wanted.piece)) is not None
+    is_video = wanted.piece in all_names(workspace)
     post = (_from_video if is_video else _from_draft)(workspace, wanted, settings)
     if wanted.when and wanted.when <= workspace.now():
         raise OwnerError("That time has passed")
@@ -148,15 +147,15 @@ def _public(
 def _from_video(workspace: Workspace, wanted: Wanted, settings: ChannelSettings) -> Post:
     if settings.service is Service.SUBSTACK:
         raise OwnerError("Substack takes newsletters here, not videos")
-    project = load_project(workspace.local, wanted.piece)
+    project = opened(workspace, wanted.piece)
     version = project.version(wanted.version)
     if version.rendered is None:
         raise OwnerError("That version isn't rendered yet. Run `saket video render` first")
-    file = (home(workspace, project.name) / f"v{version.number}" / "captioned.mp4").resolve()
+    file = bring_file(workspace, project, version, FINISHED).resolve()
     origin = Origin(
         name=project.name,
         version=version.number,
-        checksum=version.rendered.checksums["captioned.mp4"],
+        checksum=version.rendered.checksums[FINISHED],
     )
     check_video(file, origin)
     title, text = version.cover_title or project.name, wanted.text

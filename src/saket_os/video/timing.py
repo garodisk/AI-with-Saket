@@ -39,6 +39,14 @@ class Timeline:
     def seconds(self) -> float:
         return self.frames / self.fps
 
+    def join_before(self, frame: int) -> int:
+        """The cut that this frame follows, if it is close. A transition belongs exactly there."""
+        starts = [0]
+        for piece in self.pieces:
+            starts.append(starts[-1] + piece.frames)
+        cut = max(start for start in starts if start <= frame)
+        return cut if frame - cut <= self.fps // 2 else frame
+
     def frame_at(self, seconds: float) -> int:
         """The frame of the result that shows this moment of the recording, or the next kept one."""
         wanted, before = round(seconds * self.fps), 0
@@ -118,6 +126,18 @@ class Caption:
     @property
     def text(self) -> str:
         return " ".join(word.text for word in self.words)
+
+
+def as_asked(version: Version, settings: VideoSettings) -> VideoSettings:
+    """The settings with the caption size and place that the owner asked for in this version."""
+    usual = settings.captions
+    changes: dict[str, object] = {
+        "size": max(1, round(usual.size * version.caption_scale)),
+        "line_characters": max(8, round(usual.line_characters / version.caption_scale)),
+    }
+    if version.caption_center is not None:
+        changes["center"] = version.caption_center
+    return settings.model_copy(update={"captions": usual.model_copy(update=changes)})
 
 
 def two_lines(words: Sequence[str], line: int) -> list[int] | None:

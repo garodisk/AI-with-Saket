@@ -30,3 +30,8 @@ max_usd_per_run = 0.60
 [jobs.design]
 provider = "codex"
 auth = "subscription"
+
+# Editing decisions for videos: which take, what to cut, and what a request means.
+[jobs.edit]
+provider = "codex"
+auth = "subscription"

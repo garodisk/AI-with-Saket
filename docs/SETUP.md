@@ -30,7 +30,7 @@ To run live research from this computer you also need [Claude Code](https://code
 
 | Setting | Used by | Cost |
 |---|---|---|
-| `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Research, drafts, inbox and video. Also publishing, to suggest a video's text, and analytics, to propose experiments | Included in a Claude plan |
+| `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Research, drafts, newsletter and inbox. Also publishing, to suggest a video's text, and analytics, to propose experiments | Included in a Claude plan |
 | `SAKET_CLAUDE_API_KEY` | The same, instead of the token | Paid per use |
 | `SAKET_CODEX_LOGIN_DIR` | The words of visuals. Also writing and web search, if you choose it instead of Claude. Mac only | Included in a ChatGPT plan |
 | `SAKET_CODEX_API_KEY` | The same, instead of Claude | Paid per use |
@@ -232,8 +232,8 @@ output_usd_per_million = 10.00
    |---|---|
    | `.env` | The credentials. Better still, make new ones there and cancel the old |
    | `.private/` | Your private brief |
-   | `data/` | **Needed.** Video projects exist nowhere else, and `data/avatars/` records which avatar videos you have already paid for |
-   | Your original recordings | Projects point to them and don't hold a copy |
+   | `data/` | **Needed.** Practice projects exist nowhere else, and `data/avatars/` records which avatar videos you have already paid for |
+   | Your original recordings | Practice projects point to them and don't hold a copy |
 
 3. If you use Codex with a plan, sign in again as [above](#codex). Don't copy its folder.
 4. Run `make check` and `uv run saket setup`. If you use Google, run `uv run saket google test`. If it fails, sign in again, and update the secret on GitHub.

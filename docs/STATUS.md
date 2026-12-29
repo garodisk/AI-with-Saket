@@ -9,7 +9,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 1. **The owner reads both editions** and says which is more useful (backlog 22). The improved one is in Drive as `editions/2026-12-28`. Then they decide about the merge to `main`. Merging starts no schedule and publishes nothing: each scheduled job also needs a repository variable set to `on`.
 2. **Compare the X price with the console** (backlog 23), and set the OpenRouter key's own limit to $5. It is $10 now.
 3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research reports` must find Muse's report and Grok's. The next ones come on 4 January 2027. What Grok calls its file, and how it writes it, is known only then.
-4. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
+4. **A real recording for the video workflow:** two or three takes from the owner's phone. Editing decisions are made by Codex on the ChatGPT plan. Claude stays the provider for research and writing.
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
 6. **The cloud engine and the phone:** stages 6 and 7 in `plan.md`. Operator and developer modes (stage 5) are in place.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
@@ -41,7 +41,7 @@ Update this list in the same commit as the work.
 | Plain words: the operator skill and preferences | Offline-tested | Every command it names exists. The owner still has to run a week with it in Claude Code, and once in Codex |
 | 3. Recordings and photos from Google Photos | Offline-tested | The owner turns on the Picker API and signs in. Then one real photo and one real video |
 | 3. Inbox | Offline-tested | A test that a cloud run can see a file sent from the phone, then one real item of each kind |
-| 4. Video from a recording | Offline-tested | Two or three real recordings, one of them in Hinglish, that the owner judges |
+| 4. Video from one or more recordings | **Live-verified** 2026-12-29 with a computer's voice | Three made-up recordings became one video of 15 seconds in 29 seconds, with the real speech program (its small model) and Codex on the plan, no charge: the better take was used and moved to its place, and an aside went. Smaller captions took 5 seconds of thinking and 1.4 of drawing. Still needed: two or three real recordings, one of them in Hinglish, that the owner judges, and a project copied to the real Drive |
 | 4. Video with an AI avatar | Offline-tested | The owner's choice of avatar, and approval of the credits for one test video |
 | 5. Publishing | Offline-tested | One approved test post for each channel |
 | 6. Feedback | Offline-tested | Real posts that are a week old, and a Buffer key that may read results |

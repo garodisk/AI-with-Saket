@@ -31,11 +31,11 @@ def test_setup_lists_what_one_workflow_needs_without_showing_values(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("SAKET_CLAUDE_SUBSCRIPTION_TOKEN", "a-private-token")
-    assert main(["setup", "video"]) == 0
+    assert main(["setup", "inbox"]) == 1  # Google is always needed, and missing
     shown = capsys.readouterr()
     assert "setting=SAKET_CLAUDE_SUBSCRIPTION_TOKEN needed=always state=ready" in shown.out
-    assert "setting=SAKET_HEYGEN_API_KEY needed=optional state=missing" in shown.out
-    assert "GOOGLE" not in shown.out
+    assert "setting=SAKET_GOOGLE_PHOTOS_TOKEN needed=optional state=missing" in shown.out
+    assert "HEYGEN" not in shown.out
     assert "a-private-token" not in shown.out + shown.err
 
 

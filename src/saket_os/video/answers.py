@@ -15,6 +15,29 @@ class Asides(Record):
     asides: list[Aside]
 
 
+class Take(Record):
+    """Something that was said again. The kept one stays and the other goes."""
+
+    first: int
+    last: int
+    kept_first: int
+    kept_last: int
+    why: str
+
+
+class Takes(Record):
+    takes: list[Take]
+
+
+class Moment(Record):
+    first: int
+    last: int
+
+
+class Shorter(Record):
+    cuts: list[Moment]
+
+
 class CardIdea(Record):
     first: int
     last: int
@@ -25,6 +48,7 @@ class CardIdea(Record):
 
 class Visuals(Record):
     cards: list[CardIdea]
+    zooms: list[Moment]
     cover_title: str
 
 
@@ -46,6 +70,11 @@ class Action(StrEnum):
     REMOVE_PICTURE = "remove_picture"
     CAPTIONS_ON = "captions_on"
     CAPTIONS_OFF = "captions_off"
+    CAPTION_SIZE = "caption_size"
+    CAPTION_PLACE = "caption_place"
+    ZOOM = "zoom"
+    ZOOM_OFF = "zoom_off"
+    TRANSITION = "transition"
     COVER_TITLE = "cover_title"
 
 
@@ -62,6 +91,7 @@ class Change(Record):
     place: Place
     template: Template
     lines: list[str]
+    amount: float  # a percentage
 
 
 class Changes(Record):
