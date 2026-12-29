@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from saket_os.analytics.answers import Proposal
 from saket_os.drafts.writing import Piece, Pieces, Script
-from saket_os.evidence import Confidence, Nature, Passage
+from saket_os.evidence import Confidence, Nature, Passage, numbers
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
 from saket_os.newsletter.answers import (
     EmailWords,
@@ -548,6 +548,9 @@ def _plan(material: Material, request: Request[Any]) -> Plan:
         return Plan(title=material["visual"]["title"], pages=[pages[at]] if number else pages)
     kind = request.instructions.split("Plan one ")[1].split()[0]
     claim = material["claims"][0]["id"] if material["claims"] else ""
+    # A chart needs the claim with the most figures, because it may show no others.
+    source = max(material["claims"], key=lambda one: len(numbers(one["text"])), default=None)
+    figures = sorted(numbers(source["text"] if source else ""), key=float)[:2]
 
     def item(name: str, text: str, row: int = 1, value: float = 0, cells: int = 0) -> Item:
         full = ["A made-up cell"] * cells
@@ -570,8 +573,8 @@ def _plan(material: Material, request: Request[Any]) -> Plan:
         "infographic": page(Layout.POINTS, item("First", "A point"), item("Second", "Another")),
         "diagram": page(Layout.DIAGRAM, item("In", "It starts"), item("Out", "It ends", row=2)),
         "chart": page(
-            Layout.CHART, item("One", "4 tools", value=4), item("Two", "2 tools", value=2)
-        ),
+            Layout.CHART, *(item(f"Bar {n}", f"{n} made up", value=float(n)) for n in figures)
+        ).model_copy(update={"claim_ids": [source["id"]] if source else []}),
         "comparison": page(
             Layout.COMPARE, item("Price", "", cells=2), item("Limit", "", cells=2), columns=2
         ),

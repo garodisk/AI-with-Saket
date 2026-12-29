@@ -14,6 +14,7 @@ from PIL import Image
 from saket_os.browser import Chrome, find_chrome
 from saket_os.cli import main
 from saket_os.errors import OwnerError
+from saket_os.evidence import unknown_figures
 from saket_os.made_up.printer import MadeUpPrinter
 from saket_os.providers import Request
 from saket_os.research.edition import run_edition
@@ -442,6 +443,58 @@ def test_a_corrected_claim_marks_the_visual(world: World) -> None:
     [claim] = made.latest.claims
     correct(world.workspace(), MONDAY, claim, "It says something else")
     assert is_outdated(made, dict(batch_material(world.store, MONDAY).claims))
+
+
+def test_drawing_again_does_not_hide_a_corrected_fact(world: World) -> None:
+    studio_for(world.workspace(), MONDAY).make(Kind.CAROUSEL, None, "Smaller jobs")
+    [claim] = load_shelf(world.store, MONDAY).find("carousel-1").latest.claims
+
+    def outdated() -> bool:
+        made = load_shelf(world.store, MONDAY).find("carousel-1")
+        return is_outdated(made, dict(batch_material(world.store, MONDAY).claims))
+
+    correct(world.workspace(), MONDAY, claim, "It says something else")
+    studio_for(world.workspace(), MONDAY).render("carousel-1")
+    assert outdated()
+    studio_for(world.workspace(), MONDAY).revise("carousel-1", "Shorter", page=2)
+    assert outdated()  # the other pages still say the old thing
+    studio_for(world.workspace(), MONDAY).revise("carousel-1", "Follow the correction")
+    assert not outdated()
+    correct(world.workspace(), MONDAY, claim, "")  # withdrawn
+    studio_for(world.workspace(), MONDAY).render("carousel-1")
+    assert outdated()
+
+
+def test_a_large_figure_needs_a_source_also_when_it_is_one_digit(world: World) -> None:
+    def invented(plan: Plan) -> Plan:
+        for item, figure in zip(plan.pages[0].items, (7, 9), strict=True):
+            item.text, item.value = f"{figure} tools", figure
+        return plan
+
+    world.model.answers[Plan] = answer_with(invented)
+    with pytest.raises(OwnerError, match="facts and layout"):
+        studio_for(world.workspace(), MONDAY).make(Kind.CHART, None, "Prices")
+    assert "don't have these figures: ['7', '9']" in world.model.asked[-1].instructions
+    assert unknown_figures("7", ["it took seven days"]) == set()
+    assert unknown_figures("7", ["\u0938\u093e\u0924 \u0926\u093f\u0928"]) == set()
+
+
+def test_a_wrong_title_does_not_replace_the_old_one(world: World) -> None:
+    studio = studio_for(world.workspace(), MONDAY)
+    before = studio.make(Kind.CAROUSEL, None, "Smaller jobs").title
+    world.model.answers[Plan] = answer_with(
+        lambda plan: plan.model_copy(update={"title": "Saves 73%"})
+    )
+    assert studio.revise("carousel-1", "Sharper", page=2).title == before
+
+
+def test_the_owners_edit_is_kept_as_a_version_before_a_model_changes_it(world: World) -> None:
+    studio_for(world.workspace(), MONDAY).make(Kind.CAROUSEL, None, "Smaller jobs")
+    edit(world, lambda content: content["pages"][0].update(heading="Typed by me"))
+    made = studio_for(world.workspace(), MONDAY).revise("carousel-1", "Sharper", page=1)
+    assert [version.number for version in made.versions] == [1, 2, 3]
+    assert "Typed by me" in world.store.text(f"{PLACE}/v2/page-1.svg")
+    assert "Typed by me" not in world.store.text(f"{PLACE}/v3/page-1.svg")
 
 
 # Pictures

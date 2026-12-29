@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from saket_os.asking import ask, instructions
-from saket_os.drafts.book import Kind, load_book, read_text, state_of
+from saket_os.drafts.book import Kind, fingerprint, load_book, read_text, state_of
 from saket_os.drafts.book import State as DraftState
 from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import NEWSLETTERS, invented_experiences
@@ -40,6 +40,7 @@ from saket_os.settings import Job
 from saket_os.store import SAFE_NAME, checksum
 from saket_os.video.deliver import FINISHED, all_names, bring_file, opened
 from saket_os.video.plan import LANGUAGES, spoken
+from saket_os.video.project import Project, Version
 from saket_os.workspace import Workspace
 
 MOST_NAME = 56  # with room for a number, still a name that logs accept
@@ -222,6 +223,7 @@ def _from_video(workspace: Workspace, wanted: Wanted, settings: ChannelSettings)
         checksum=version.rendered.checksums[FINISHED],
     )
     check_video(file, origin)
+    check_facts(workspace, project, version)
     title, text = version.cover_title or project.name, wanted.text
     if text is None:
         heard = spoken(project, version)
@@ -229,6 +231,7 @@ def _from_video(workspace: Workspace, wanted: Wanted, settings: ChannelSettings)
         suggested = suggest_text(workspace, heard, settings.service, wanted.channel, language)
         title, text = suggested.title, suggested.text
     made_with_ai = any(media.made_with_ai for media in project.media)
+    speaker = project.original(project.source)
     return Post(
         id=f"{wanted.channel}-{project.name}-v{version.number}",
         public=_public(wanted, settings, title, text, origin.checksum, made_with_ai),
@@ -237,7 +240,7 @@ def _from_video(workspace: Workspace, wanted: Wanted, settings: ChannelSettings)
             audience=wanted.audience,
             format="video",
             language=project.language,
-            presenter=Presenter.AVATAR if made_with_ai else Presenter.OWNER,
+            presenter=Presenter.AVATAR if speaker.made_with_ai else Presenter.OWNER,
         ),
         made=workspace.now(),
         file=str(file),
@@ -296,6 +299,8 @@ def check_origin(workspace: Workspace, post: Post) -> None:
             check_draft(workspace, post.origin)
     else:
         check_video(Path(post.file), post.origin)
+        project = opened(workspace, post.origin.name)
+        check_facts(workspace, project, project.version(post.origin.version))
 
 
 def check_draft(workspace: Workspace, origin: Origin) -> None:
@@ -312,6 +317,20 @@ def check_draft(workspace: Workspace, origin: Origin) -> None:
     now = checksum(read_text(workspace.store, book, draft).encode())
     if (draft.latest.number, now) != (origin.version, origin.checksum):
         raise OwnerError("The draft changed since this post was prepared. Prepare it again")
+
+
+def check_facts(workspace: Workspace, project: Project, version: Version) -> None:
+    """Whether what the script or a visual in the video says is still what its sources say."""
+    for basis in project.bases(version):
+        claims = batch_material(workspace.store, basis.batch).claims
+        if any(
+            name not in claims or fingerprint(claims[name]) != seen
+            for name, seen in basis.claims.items()
+        ):
+            raise OwnerError(
+                f"A fact in {basis.piece} was corrected since it went into this video. "
+                "Revise it, and put the new one in the video"
+            )
 
 
 def check_video(file: Path, origin: Origin) -> None:

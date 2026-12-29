@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -17,6 +17,7 @@ from saket_os.evidence import (
     SourceKind,
     as_material,
     numbers,
+    unknown_figures,
     unsupported_numbers,
     without_links,
 )
@@ -103,6 +104,12 @@ def words_on(page: Page) -> str:
         texts += [item.name, item.text, *item.cells]
     texts += [arrow.label for arrow in page.arrows]
     return "\n".join(texts)
+
+
+def _said(page: Page) -> dict[str, object]:
+    """What a page says and rests on, whatever its look or picture is."""
+    kept = {"heading", "body", "columns", "items", "arrows", "claim_ids"}
+    return page.model_dump(include=kept)
 
 
 def page_problems(page: Page) -> list[str]:
@@ -210,6 +217,7 @@ class Studio:
         if page is not None and not 1 <= page <= len(current.pages):
             raise OwnerError(f"It has {len(current.pages)} pages")
         self.own_words += f"\n{request}\n{self._typed(made, current)}"
+        self._save_edit(made, current)
         plan = self._ask(
             "visual_change",
             made.kind,
@@ -224,13 +232,20 @@ class Studio:
         if page:
             pages = [*current.pages]
             pages[page - 1] = _same_place(plan.pages, page, len(current.pages))
-        changed = current.model_copy(update={"title": plan.title, "pages": pages})
+        title = current.title if self._wrong_title(plan.title) else plan.title
+        changed = current.model_copy(update={"title": title, "pages": pages})
         if any(self._wrong(one) for one in pages) or self._shape(made.kind, pages):
             raise OwnerError(
                 "No version came back whose facts and layout hold. If a claim was corrected, "
                 "change every page: leave out --page"
             )
-        return self._keep(made, changed, request, self.provider_name)
+        written = [page] if page else range(1, len(pages) + 1)
+        return self._keep(made, changed, request, self.provider_name, written=written)
+
+    def _save_edit(self, made: Made, current: Visual) -> None:
+        """What the owner changed in the file becomes a version before a model changes it."""
+        if self._typed(made, current):
+            self.render(made.id)
 
     def render(self, name: str) -> Made:
         """Draws the file again after the owner changed it. The owner's words aren't refused."""
@@ -243,7 +258,14 @@ class Studio:
         ]
         if problems or not visual.pages:
             raise OwnerError(". ".join(problems) or "It has no pages")
-        return self._keep(made, visual, "", "")
+        before = [_said(page) for page in self._last(made).pages]
+        written = [n for n, page in enumerate(visual.pages, start=1) if _said(page) not in before]
+        return self._keep(made, visual, "", "", written=written)
+
+    def _last(self, made: Made) -> Visual:
+        """The newest finished version, without what the owner typed since."""
+        path = f"{version_place(self.batch, made.id, made.latest.number)}/{EDITABLE}"
+        return Visual.model_validate_json(self.store.read(path) or b"")
 
     def place_picture(self, name: str, content: bytes, picture: Picture) -> Made:
         made = self.shelf.find(name)
@@ -274,8 +296,8 @@ class Studio:
             if keep and change:  # only this one counts
                 pages, first = [_same_place(plan.pages, change, len(keep))], change
             found = [] if keep else self._shape(kind, pages)
-            if wrong := self._unsupported(plan.title, []):
-                found.append(f"The title: {wrong}")
+            if wrong := self._wrong_title(plan.title):
+                found.append(f"The title has what nothing supports: {wrong}")
             for number, page in enumerate(pages, start=first):
                 found += [f"Page {number}: {problem}" for problem in self._wrong(page)]
             sample = Visual(title=plan.title, kind=kind, size=size, pages=pages)
@@ -326,6 +348,14 @@ class Studio:
         support = [f"{claim.text} {claim.quote}" for claim in cited]
         return sorted(unsupported_numbers(text, [*support, self.own_words]))
 
+    def _reported(self, text: str) -> list[str]:
+        """Phrases that claim an experience the owner never gave."""
+        patterns = load_draft_settings().claims_of_experience.patterns
+        return list(invented_experiences(PLACEHOLDER.sub("", text), self.own_words, patterns))
+
+    def _wrong_title(self, title: str) -> list[str]:
+        return [*self._unsupported(title, []), *self._reported(title)]
+
     def _wrong(self, page: Page) -> list[str]:
         """What must hold for a page: its layout, its figures and nothing the owner didn't say."""
         found, words = page_problems(page), words_on(page)
@@ -337,12 +367,15 @@ class Studio:
             for name in page.claim_ids
             if (claim := self.material.claims.get(name))
         ]
-        if extra := sorted(unsupported_numbers(words, [*support, self.own_words])):
-            found.append(f"Its cited claims don't have these figures: {extra}")
+        extra = unsupported_numbers(words, [*support, self.own_words])
+        if page.layout in (Layout.CHART, Layout.FIGURE):
+            large = " ".join(item.text for item in page.items)
+            extra |= unknown_figures(large, [*support, self.own_words])
+        if extra:
+            found.append(f"Its cited claims don't have these figures: {sorted(extra)}")
         if page.layout is Layout.CHART and not page.claim_ids and not self.own_words.strip():
             found.append("A chart needs the claims that its numbers come from")
-        patterns = load_draft_settings().claims_of_experience.patterns
-        for said in invented_experiences(PLACEHOLDER.sub("", words), self.own_words, patterns):
+        for said in self._reported(words):
             found.append(f'"{said}" claims an experience the owner never reported')
         return found
 
@@ -354,8 +387,8 @@ class Studio:
         if len(kept) < enough or self._shape(visual.kind, kept):
             raise OwnerError("No version came back whose facts and layout hold. Run it again")
         title = visual.title
-        for figure in self._unsupported(title, []):
-            title = title.replace(figure, REMOVED)
+        for wrong in self._wrong_title(title):
+            title = title.replace(wrong, REMOVED)
         return visual.model_copy(update={"pages": kept, "title": title})
 
     # The drawing and the files
@@ -390,9 +423,33 @@ class Studio:
         del made, visual, number, files
         return {}
 
+    def _marks(self, made: Made, visual: Visual, written: Collection[int]) -> dict[str, str]:
+        """What each claim said when the words that rest on it were written.
+
+        A page that is only drawn again still says the old thing, so its old mark stays.
+        """
+        now = {c: fingerprint(claim) for c, claim in self.material.claims.items()}
+        before = made.latest.claims if made.versions else {}
+        marks: dict[str, str] = {}
+        for number, page in enumerate(visual.pages, start=1):
+            for claim in page.claim_ids:
+                current = now.get(claim, "")
+                fresh = claim in now and number in written
+                mark = current if fresh else before.get(claim, current)
+                if marks.get(claim, current) == current:  # of two uses, the outdated one counts
+                    marks[claim] = mark
+        return dict(sorted(marks.items()))
+
     def _keep(
-        self, made: Made, visual: Visual, request: str, words_by: str, new_picture: bytes = b""
+        self,
+        made: Made,
+        visual: Visual,
+        request: str,
+        words_by: str,
+        new_picture: bytes = b"",
+        written: Collection[int] = (),
     ) -> Made:
+        """`written` names the pages whose words are new, by number."""
         number = made.latest.number + 1 if made.versions else 1
         picture = new_picture or self._picture(made, visual)
         visual = visual.model_copy(update={"credits": self._credits(visual)})
@@ -405,7 +462,6 @@ class Studio:
         if visual.picture and picture:
             files[visual.picture.file] = picture
         files["about.md"] = self._about(made, visual, words_by, number).encode()
-        used = {c for page in visual.pages for c in page.claim_ids if c in self.material.claims}
         place = version_place(self.batch, made.id, number)
         files |= self._more_files(made, visual, number, files)
         for name, content in files.items():
@@ -417,7 +473,7 @@ class Studio:
             request=request,
             words_by=words_by,
             files={name: checksum(content) for name, content in files.items()},
-            claims={c: fingerprint(self.material.claims[c]) for c in sorted(used)},
+            claims=self._marks(made, visual, written),
             used=[line.model_copy(deep=True) for line in self.used()],
         )
         made.versions.append(version)

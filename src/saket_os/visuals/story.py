@@ -7,7 +7,7 @@ keeps every version, as `making.py` does for the other visuals.
 
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -151,6 +151,7 @@ class Around(Record):
 @dataclass
 class StoryStudio(Studio):
     redrawn: list[int] = field(default_factory=list)  # pages with a new illustration
+    without_photo: list[int] = field(default_factory=list)  # their new layout has no place for it
     _photos: dict[str, bytes] = field(default_factory=dict)
 
     # A new story
@@ -238,6 +239,8 @@ class StoryStudio(Studio):
             for number, page in enumerate(pages, start=1):
                 if change in (None, number):
                     found += [f"Slide {number}: {wrong}" for wrong in self._wrong_slide(page)]
+            if wrong := self._wrong_title(plan.title):
+                found.append(f"The title has what nothing supports: {wrong}")
             found += self._wrong_around(plan.caption, plan.hooks, plan.hashtags)
             for number, texts in self._draw_words(pages, look).items():
                 if change in (None, number):
@@ -280,14 +283,23 @@ class StoryStudio(Studio):
 
     def _doubts(self, plan: StoryPlan, keep: Sequence[Page], change: int | None) -> list[Doubt]:
         pages = _merged(plan.slides, keep, change)
+        slides = [
+            {"slide": n, "claim_ids": page.claim_ids, "words": words_on(page)}
+            for n, page in enumerate(pages, start=1)
+            if change in (None, n)
+        ]
+        return self._second_look(slides, plan, pages)
+
+    def _second_look(
+        self,
+        slides: Sequence[Mapping[str, object]],
+        around: StoryPlan | Around,
+        pages: Sequence[Page],
+    ) -> list[Doubt]:
         used = {name for page in pages for name in page.claim_ids}
         material = as_material(
-            slides=[
-                {"slide": n, "claim_ids": page.claim_ids, "words": words_on(page)}
-                for n, page in enumerate(pages, start=1)
-                if change in (None, n)
-            ],
-            around={"caption": plan.caption, "openings": plan.hooks},
+            slides=slides,
+            around={"caption": around.caption, "openings": around.hooks},
             claims=[c for name, c in self.material.claims.items() if name in used],
             owners_notes=self.own_words,
         )
@@ -306,19 +318,10 @@ class StoryStudio(Studio):
             return visual
 
         def problems(answer: Illustrations) -> list[str]:
-            found = []
-            if missing := set(wanted) - {scene.slide for scene in answer.scenes}:
-                found.append(f"These slides have no picture: {sorted(missing)}")
-            cast = {figure.name for figure in [*story.cast, *answer.cast]}
-            for figure in answer.cast:
-                found += self._wrong_shapes(f"The figure {figure.name}", figure.shapes)
+            found = self._undrawable(answer, wanted, story)
             for scene in answer.scenes:
-                name = f"The picture of slide {scene.slide}"
-                found += self._wrong_shapes(name, [*scene.shapes, *scene.front], scene.background)
-                if unknown := {placed.figure for placed in scene.figures} - cast:
-                    found.append(f"{name} uses figures that don't exist: {sorted(unknown)}")
-                if len(scene.shapes) + 4 * len(scene.figures) < 6:
-                    found.append(f"{name} is nearly empty")
+                if scene.slide in wanted and (wrong := self._untold(scene, pages)):
+                    found.append(f"The alt text of slide {scene.slide} says {wrong}. Leave it out")
             return found
 
         slides = []
@@ -346,10 +349,12 @@ class StoryStudio(Studio):
         )
         material = as_material(slides=slides, cast=story.cast)
         answer = ask(self.provider(), Request(orders, Illustrations, material), problems)
-        if answer.problems:
-            raise OwnerError(f"No usable pictures came back. {answer.problems[0]}")
-        for scene in answer.data.scenes:
+        if left := self._undrawable(answer.data, wanted, story):
+            raise OwnerError(f"No usable pictures came back. {left[0]}")
+        drawn = without_links(answer.data)
+        for scene in drawn.scenes:
             if scene.slide in wanted:
+                alt_text = "" if self._untold(scene, pages) else scene.alt_text.strip()
                 pages[scene.slide - 1] = pages[scene.slide - 1].model_copy(
                     update={
                         "art": Art(
@@ -358,15 +363,36 @@ class StoryStudio(Studio):
                             figures=scene.figures,
                             front=scene.front,
                         ),
-                        "alt_text": scene.alt_text.strip() or pages[scene.slide - 1].alt_text,
+                        "alt_text": alt_text or pages[scene.slide - 1].alt_text,
                     }
                 )
         known = {figure.name for figure in story.cast}
-        cast = [*story.cast, *(f for f in answer.data.cast if f.name not in known)]
+        cast = [*story.cast, *(f for f in drawn.cast if f.name not in known)]
         self.redrawn = wanted
         return visual.model_copy(
             update={"pages": pages, "story": story.model_copy(update={"cast": cast})}
         )
+
+    def _untold(self, scene: Scene, pages: Sequence[Page]) -> list[str]:
+        """What a picture's description says that nothing supports."""
+        wrong = self._wrong_title(scene.alt_text) if scene.alt_text.strip() else []
+        return [text for text in wrong if text not in words_on(pages[scene.slide - 1])]
+
+    def _undrawable(self, answer: Illustrations, wanted: Sequence[int], story: Story) -> list[str]:
+        found = []
+        if missing := set(wanted) - {scene.slide for scene in answer.scenes}:
+            found.append(f"These slides have no picture: {sorted(missing)}")
+        cast = {figure.name for figure in [*story.cast, *answer.cast]}
+        for figure in answer.cast:
+            found += self._wrong_shapes(f"The figure {figure.name}", figure.shapes)
+        for scene in answer.scenes:
+            name = f"The picture of slide {scene.slide}"
+            found += self._wrong_shapes(name, [*scene.shapes, *scene.front], scene.background)
+            if unknown := {placed.figure for placed in scene.figures} - cast:
+                found.append(f"{name} uses figures that don't exist: {sorted(unknown)}")
+            if len(scene.shapes) + 4 * len(scene.figures) < 6:
+                found.append(f"{name} is nearly empty")
+        return found
 
     def _wrong_shapes(self, name: str, shapes: Sequence[Shape], ground: str = "") -> list[str]:
         used = {ground, *(s.fill for s in shapes), *(s.line for s in shapes)} - {""}
@@ -386,9 +412,15 @@ class StoryStudio(Studio):
         made, current = self._current(name, page)
         story = _story_of(current)
         self.own_words += f"\n{request}\n{self._typed(made, current)}"
+        self._save_edit(made, current)
         plan, doubts = self._changed(current, request, page, "")
+        if page:  # the others weren't looked at again
+            this = _where(page)
+            others = [d for d in story.to_check if d.startswith("Slide ")]
+            doubts = [*(d for d in others if not d.startswith(f"{this}:")), *doubts]
         pages = _merged(plan.slides, current.pages, page)
         pages, fresh = _with_old_pictures(pages, current.pages)
+        self.without_photo = _lost_photos(pages, current.pages)
         changed = current.model_copy(
             update={
                 "title": plan.title,
@@ -405,7 +437,8 @@ class StoryStudio(Studio):
             }
         )
         changed = self._illustrated(changed, fresh, request)
-        return self._keep(made, changed, request, self.provider_name)
+        written = [page] if page else range(1, len(pages) + 1)
+        return self._keep(made, changed, request, self.provider_name, written=written)
 
     def _current(self, name: str, page: int | None = None) -> tuple[Made, Visual]:
         made = self.shelf.find(name)
@@ -444,7 +477,8 @@ class StoryStudio(Studio):
         """New openings to choose from, or another caption. No slide changes."""
         made, current = self._current(name)
         story = _story_of(current)
-        self.own_words += f"\n{request}"
+        self.own_words += f"\n{request}\n{self._typed(made, current)}"
+        self._save_edit(made, current)
         orders = instructions(
             "story_around", request=request, language=LANGUAGES[Language(story.language)],
             voice=owners_voice(self.store),
@@ -464,7 +498,11 @@ class StoryStudio(Studio):
         if answer.problems:
             raise OwnerError(f"No version came back that holds. {answer.problems[0]}")
         around = without_links(answer.data)
+        found = [d for d in self._second_look([], around, current.pages) if not d.slide]
+        doubts = [d for d in story.to_check if d.startswith("Slide ")]
+        doubts += [f"{_where(0)}: {d.words!r}. {d.why}" for d in found]
         update = {
+            "to_check": doubts,
             "hooks": around.hooks,
             "caption": around.caption,
             "hashtags": _tags(around.hashtags),
@@ -540,6 +578,7 @@ class StoryStudio(Studio):
         extra = " It is a second version of the whole story, for other readers."
         plan, doubts = self._changed(current, " ".join(wishes), None, extra)
         pages, fresh = _with_old_pictures([_page(slide) for slide in plan.slides], current.pages)
+        self.without_photo = _lost_photos(pages, current.pages)
         look = look or story.look
         self._look(look)
         audience = Audience.PROFESSIONALS.value if linkedin else story.audience
@@ -646,11 +685,17 @@ class StoryStudio(Studio):
         return draw_story(visual, self.settings, self._photos)
 
     def _keep(
-        self, made: Made, visual: Visual, request: str, words_by: str, new_picture: bytes = b""
+        self,
+        made: Made,
+        visual: Visual,
+        request: str,
+        words_by: str,
+        new_picture: bytes = b"",
+        written: Collection[int] = (),
     ) -> Made:
         if made.versions:
             self._bring_photos(made, visual)
-        return super()._keep(made, visual, request, words_by, new_picture)
+        return super()._keep(made, visual, request, words_by, new_picture, written)
 
     def _bring_photos(self, made: Made, visual: Visual) -> None:
         place = version_place(self.batch, made.id, made.latest.number)
@@ -780,8 +825,12 @@ def _merged(slides: Sequence[Slide], keep: Sequence[Page], change: int | None) -
 def _with_old_pictures(
     pages: Sequence[Page], before: Sequence[Page]
 ) -> tuple[list[Page], set[int]]:
-    """Keeps every picture whose scene is the same, wherever its slide is now."""
+    """Keeps every picture whose scene is the same, wherever its slide is now.
+
+    The owner's photo stays on its slide also when the scene or the layout changed.
+    """
     drawn = {(page.scene, page.layout): page for page in before if page.art or page.picture}
+    moved = {(page.scene, page.layout) for page in pages}
     result, fresh = [], set()
     same_places = len(pages) == len(before)
     for number, page in enumerate(pages, start=1):
@@ -792,10 +841,27 @@ def _with_old_pictures(
         if not page.art and not page.picture:
             if old:
                 update |= {"art": old.art, "picture": old.picture}
+            elif (
+                same_places
+                and page.layout in MAY_HAVE_PICTURE
+                and (was := before[number - 1]).picture
+                and (was.scene, was.layout) not in moved
+            ):
+                update["picture"] = was.picture
             elif page.scene:
                 fresh.add(number)
         result.append(page.model_copy(update=update))
     return result, fresh
+
+
+def _lost_photos(pages: Sequence[Page], before: Sequence[Page]) -> list[int]:
+    """Slides whose photo by the owner is on no slide now."""
+    kept = {page.picture.file for page in pages if page.picture}
+    return [
+        number
+        for number, page in enumerate(before, start=1)
+        if page.picture and page.picture.file not in kept
+    ]
 
 
 def _kept_free(layout: Layout, number: int, height: int) -> str:

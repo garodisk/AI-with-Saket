@@ -17,7 +17,7 @@ from saket_os.drafts.book import FOLDER as DRAFTS
 from saket_os.drafts.book import Kind, fingerprint
 from saket_os.drafts.writing import NEWSLETTERS
 from saket_os.errors import OwnerError
-from saket_os.evidence import Passage, Record
+from saket_os.evidence import Passage, Record, numbers
 from saket_os.newsletter.answers import Issue, PictureIdea, Shows
 from saket_os.newsletter.master import (
     CLOSING,
@@ -44,7 +44,7 @@ from saket_os.newsletter.writing import IssueWriter, recommended_text
 from saket_os.research.answers import Audience, Language
 from saket_os.research.writing import cited
 from saket_os.store import Store, checksum, load, save
-from saket_os.visuals.book import Made
+from saket_os.visuals.book import Made, is_outdated, load_shelf
 from saket_os.visuals.plan import Kind as VisualKind
 from saket_os.visuals.settings import VisualSettings
 
@@ -170,7 +170,20 @@ class Desk:
         )
         for name in (EMAIL, TITLE, PERSPECTIVE, RECOMMENDED):
             self.record.parts[name] = Kept(text=parts[name])
+        for name in (EMAIL, TITLE):
+            self.record.parts[name].claims = self._figures_from(parts[name])
         return {name: text for name, text in parts.items() if text}
+
+    def _figures_from(self, text: str) -> dict[str, str]:
+        """The claims of the issue whose figures this text has. It cites none itself."""
+        claims = self.writer.material.claims
+        told = {claim for part in self.record.parts.values() for claim in part.claims}
+        figures = {figure for figure in numbers(text) if len(figure) > 1}
+        return {
+            name: fingerprint(claims[name])
+            for name in sorted(told & set(claims))
+            if figures & numbers(f"{claims[name].text} {claims[name].quote}")
+        }
 
     def _keep(self, name: str, heading: str, passages: Sequence[Passage]) -> str:
         """The part's text, with the links of its claims."""
@@ -294,6 +307,7 @@ class Desk:
         elif name == EMAIL:
             words = self.writer.email(request, text, rest)
             parts[name] = kept.text = _email(words.subjects, words.preview)
+            kept.claims = self._figures_from(kept.text)
         elif name == RECOMMENDED:
             items = recommended_text(self.writer.recommended(request, text), self.writer.material)
             parts[name] = kept.text = headed(heading_of(text), items)
@@ -303,7 +317,8 @@ class Desk:
             theirs = "\n\n".join(block for block in blocks if block not in own)
             answer = self.writer.part(request, theirs, kept.passages, rest)
             if name == TITLE:
-                parts[name] = f"# {answer.heading.strip() or heading_of(text)}"
+                parts[name] = kept.text = f"# {answer.heading.strip() or heading_of(text)}"
+                kept.claims = self._figures_from(kept.text)
             else:
                 heading = heading_of(text) and (answer.heading.strip() or heading_of(text))
                 changed = self._keep(name, heading, answer.passages)
@@ -435,13 +450,21 @@ class Desk:
         return passages, claims
 
     def outdated(self) -> list[str]:
-        """Parts with a fact that was corrected or withdrawn since."""
-        current = {name: fingerprint(claim) for name, claim in self.writer.material.claims.items()}
+        """Parts and pictures with a fact that was corrected or withdrawn since."""
+        claims, parts = dict(self.writer.material.claims), self.parts()
+        current = {name: fingerprint(claim) for name, claim in claims.items()}
+        shown = {drawn for text in parts.values() for drawn in pictures_in(text)}
+        visuals = load_shelf(self.store, self.batch).visuals
         return [
-            name
-            for name in self.parts()
-            if name in self.record.parts
-            and any(current.get(c) != seen for c, seen in self.record.parts[name].claims.items())
+            *(
+                name
+                for name in parts
+                if name in self.record.parts
+                and any(
+                    current.get(c) != seen for c, seen in self.record.parts[name].claims.items()
+                )
+            ),
+            *(made.id for made in visuals if made.id in shown and is_outdated(made, claims)),
         ]
 
 

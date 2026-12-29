@@ -12,7 +12,7 @@ Colours, sizes, the name at the foot and the last line of a carousel are in `con
 
 ## Rules
 
-- Every figure on a page is in a claim that the page cites, or in the owner's own words. A bar's length is the number written next to it, all bars start at zero, and the model can't choose colours or sizes.
+- Every figure on a page is in a claim that the page cites, or in the owner's own words. On a bar or a large figure that includes a single digit, which elsewhere may pass, as in "3 steps". A bar's length is the number written next to it, all bars start at zero, and the model can't choose colours or sizes.
 - A page never says that the owner tried or saw something, unless they said so, as in [drafts.md](drafts.md).
 - After the second try, a carousel loses a page that is still wrong. If too little is left, or a single page is wrong, nothing is made.
 - Each page names its sources at the foot. The program writes them from the claims, not the model.
@@ -26,8 +26,9 @@ Colours, sizes, the name at the foot and the last line of a carousel are in `con
 - A finished version is never changed. Each change makes the next one.
 - `visuals revise … --page 3` changes that page only: the program keeps the others as they were, whatever the model answers. A page whose drawing is the same isn't made again.
 - After editing `visual.json`, `visuals render` draws it. The owner's own words and figures aren't refused.
-- If a claim is corrected, the visuals that used it show as outdated.
-- `visuals to-drive` copies practice visuals, all or the named ones, to the same edition in Drive. No model is asked, and a version that is there is never changed.
+- What the owner typed in the file becomes a version of its own before a model changes it.
+- If a claim is corrected, the visuals that used it show as outdated until the pages that rest on it are written again. Drawing them again isn't enough. A video that shows such a visual can't be posted either.
+- `visuals to-drive` copies practice visuals, all or the named ones, to the same edition in Drive. No model is asked, and a version that is there is never changed. If the file to edit was changed in Drive, nothing is copied.
 
 ## Pictures
 
@@ -36,9 +37,9 @@ A cover can hold one photo or illustration. A picture by someone else needs its 
 ## Storytelling carousels
 
 - 4 to 12 upright slides, six as a rule. The first is the hook and only the last is a closing. The same layout never comes three times in a row.
-- A model writes the slides, three other openings, the caption and the hashtags. A second look compares every statement with its claims. What it doubts is corrected once, and what it still doubts is listed for the owner in `storyboard.md`.
+- A model writes the slides, three other openings, the caption and the hashtags. A second look compares every statement with its claims. What it doubts is corrected up to twice, and what it still doubts is listed for the owner in `storyboard.md`. A change to one slide keeps the doubts about the others.
 - Refused: a figure without a claim, an experience that the owner never reported, and the phrases under `never` in `config/visuals.toml`.
-- Pictures are shapes that a model composes and code draws, so they cost nothing beyond the plan. A figure that comes back is drawn once. A picture is drawn again only if its scene changes.
+- Pictures are shapes that a model composes and code draws, so they cost nothing beyond the plan. A figure that comes back is drawn once. A picture is drawn again only if its scene changes. What is said about a picture is checked like the other words. The owner's photo stays on its slide, and if a new layout has no place for it, they are told.
 - A look gives the colours, the marks and the style of the pictures. Changing it asks no model.
 - Text that doesn't fit, leaves the page or stands on another text is reported.
 - A version also has `storyboard.md`, `caption.txt`, its photos, and `manifest.json` with sources, rights, checksums and cost.

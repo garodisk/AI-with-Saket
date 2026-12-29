@@ -156,6 +156,34 @@ def unsupported_numbers(text: str, support: Iterable[str]) -> set[str]:
     return {number for number in numbers(text) - known if len(number) > 1 or number in amounts}
 
 
+DIGITS_IN_WORDS = {
+    word: str(value)
+    for value, words in enumerate(
+        (
+            "zero shunya",
+            "one ek \u090f\u0915",
+            "two do \u0926\u094b",
+            "three teen \u0924\u0940\u0928",
+            "four char chaar \u091a\u093e\u0930",
+            "five panch paanch \u092a\u093e\u0902\u091a \u092a\u093e\u0901\u091a",
+            "six chhah chhe \u091b\u0939",
+            "seven saat \u0938\u093e\u0924",
+            "eight aath \u0906\u0920",
+            "nine nau \u0928\u094c",
+        )
+    )
+    for word in words.split()
+}
+
+
+def unknown_figures(text: str, support: Iterable[str]) -> set[str]:
+    """Every figure that the support lacks, a lone digit too: for charts and large numbers."""
+    parts = list(support)
+    known = set().union(*(numbers(part) for part in parts))
+    said = {word.strip(".,!?:;\u0964") for part in parts for word in part.casefold().split()}
+    return numbers(text) - known - {DIGITS_IN_WORDS[word] for word in said & set(DIGITS_IN_WORDS)}
+
+
 def passage_problems(passages: Sequence[Passage], claims: Mapping[str, Claim]) -> list[str]:
     problems = []
     for number, passage in enumerate(passages, start=1):

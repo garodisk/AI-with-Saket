@@ -396,6 +396,9 @@ class Writer:
         return answer.model_copy(update={"sections": self._sections(answer.sections)})
 
 
+WITHOUT_LINK = "the tool's own notes"  # what Instagram's report says of itself
+
+
 def _links(passage: Passage, material: Material, show_ids: bool) -> str:
     """Links chosen by code from the claims, never copied from a model's text."""
     natures: dict[str, set[Nature]] = {}
@@ -407,7 +410,7 @@ def _links(passage: Passage, material: Material, show_ids: bool) -> str:
         source = material.sources[name]
         if not source.url:
             if source.kind is SourceKind.INSTAGRAM:
-                links.append("the tool's own notes")
+                links.append(WITHOUT_LINK)
             continue  # the owner's own words need no link
         label = _label(source.publisher) + (f", {name}" if show_ids else "")
         if show_ids and kinds != {Nature.FACT}:

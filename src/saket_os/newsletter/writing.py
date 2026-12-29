@@ -229,6 +229,9 @@ class IssueWriter(DraftWriter):
                 found.append(f"Paragraph {number} rests on words that the author didn't write")
             if REMOVED in paragraph.text or NOT_REPORTED in paragraph.text:
                 found.append(f"Paragraph {number} says something the author didn't")
+            quotes = QUOTED.findall(paragraph.text)
+            if strange := [q for q in quotes if normalized(q).strip(" .,") not in normalized(own)]:
+                found.append(f"Paragraph {number} quotes what the author didn't write: {strange}")
             if extra := unsupported_numbers(paragraph.text, [own]):
                 found.append(f"Paragraph {number} has figures the author didn't give: {extra}")
         together = normalized(" ".join(paragraph.text for paragraph in paragraphs))
@@ -253,6 +256,7 @@ def recommended_text(items: Sequence[Recommended], material: Material) -> list[s
     return blocks
 
 
+QUOTED = re.compile(r"[\"\u201c]([^\"\u201c\u201d]+)[\"\u201d]")
 NOT_FOR_READERS = {SourceKind.X_POST, SourceKind.INSTAGRAM, SourceKind.OWNER}
 
 

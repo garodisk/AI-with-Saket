@@ -18,6 +18,14 @@ from saket_os.visuals.plan import Picture
 FOLDER = "video"
 
 
+class Basis(Record):
+    """The draft or visual that a file was made from, and what its claims said then."""
+
+    batch: str
+    piece: str
+    claims: dict[str, str]
+
+
 class Media(Record):
     """An original. The program reads it and never changes it."""
 
@@ -33,6 +41,7 @@ class Media(Record):
     rights: Picture | None = None  # who made it and why it may be used. None is the owner's own
     inbox: str = ""  # its name in the inbox, which keeps the file
     kept: str = ""  # where a copy is in Drive, for anything that isn't in the inbox
+    basis: Basis | None = None
 
 
 class CutReason(StrEnum):
@@ -205,6 +214,11 @@ class Project(Record):
             if item.name == name:
                 return item
         raise OwnerError("There is no file with that name in the project. Add it first")
+
+    def bases(self, version: Version) -> list[Basis]:
+        """What the facts in this version rest on, as far as the program made them."""
+        shown = {self.source, *(insert.media for insert in version.inserts)}
+        return [item.basis for item in self.media if item.name in shown and item.basis]
 
     def caption(self, number: int, version: Version) -> str:
         return version.spelling.get(number) or self.captions[number - 1]

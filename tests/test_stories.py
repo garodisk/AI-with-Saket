@@ -183,6 +183,44 @@ def test_doubts_that_stay_are_shown(world: World, studio: StoryStudio) -> None:
     assert "It always works" in world.store.text(f"{PLACE}/v1/storyboard.md")
 
 
+def test_changing_one_slide_keeps_the_doubts_about_the_others(
+    world: World, studio: StoryStudio
+) -> None:
+    both = [
+        Doubt(slide=2, words="It always works", why="The source says often"),
+        Doubt(slide=0, words="Everyone does", why="Nobody counted"),
+    ]
+    world.model.answers[Doubts] = Doubts(doubts=both)
+    studio.tell("Smaller jobs", "warm", 6)
+    world.model.answers[Doubts] = Doubts(doubts=[])
+    studio.revise("story-1", "Clearer", page=3)
+    text = world.store.text(f"{PLACE}/v2/storyboard.md")
+    assert "It always works" in text and "Everyone does" not in text
+    world.model.answers[Doubts] = Doubts(doubts=both[1:])
+    studio.reword_around("story-1", "Another caption")
+    text = world.store.text(f"{PLACE}/v3/storyboard.md")
+    assert "It always works" in text and "Everyone does" in text
+    world.model.answers[Doubts] = Doubts(doubts=[])
+    studio.revise("story-1", "Correct it", page=2)
+    assert "Check before" not in world.store.text(f"{PLACE}/v4/storyboard.md")
+
+
+def test_what_is_said_about_a_picture_is_checked_too(world: World, studio: StoryStudio) -> None:
+    def boasts(request: Request[Any]) -> Illustrations:
+        answer = made_up(Illustrations, request)
+        answer.scenes[0].alt_text = "A chart that is 73% higher"
+        return answer
+
+    world.model.answers[Illustrations] = boasts
+    studio.tell("Smaller jobs", "warm", 6)
+    assert "The alt text of slide 1 says ['73']" in world.model.asked[-1].instructions
+    assert "73" not in world.store.text(f"{PLACE}/v1/about.md")
+
+    world.model.answers[StoryPlan] = story_with(lambda plan: setattr(plan, "title", "Saves 73%"))
+    with pytest.raises(OwnerError, match="The title has"):
+        studio.tell("Smaller jobs", "warm", 6)
+
+
 def test_a_story_has_a_look_and_a_length_that_exist(studio: StoryStudio) -> None:
     with pytest.raises(OwnerError, match="The looks are"):
         studio.tell("Smaller jobs", "neon", 6)
@@ -300,6 +338,22 @@ def test_an_own_photo_takes_a_slides_place_and_stays(world: World, studio: Story
     assert "data:image/jpeg;base64," in world.store.text(f"{PLACE}/v3/page-2.svg")
     with pytest.raises(OwnerError, match="no place for a picture"):
         again.place_photo("story-1", 3, a_photo(), about)
+
+    def other(layout: Layout, scene: str) -> Callable[[Request[Any]], StoryPlan]:
+        def change(plan: StoryPlan) -> None:
+            plan.slides[0].layout, plan.slides[0].scene = layout, scene
+
+        return story_with(change)
+
+    now = saved(world, 3).pages[1].layout
+    another = Layout.SPLIT if now is Layout.FULL else Layout.FULL
+    world.model.answers[StoryPlan] = other(another, "A window with rain")
+    again.revise("story-1", "Another layout", page=2)
+    assert "data:image/jpeg;base64," in world.store.text(f"{PLACE}/v4/page-2.svg")
+    assert again.without_photo == []
+    world.model.answers[StoryPlan] = other(Layout.TYPE, "")
+    again.revise("story-1", "Only words", page=2)
+    assert again.without_photo == [2]  # and the owner is told
 
 
 def test_the_owners_edit_of_the_file_is_drawn(world: World, studio: StoryStudio) -> None:

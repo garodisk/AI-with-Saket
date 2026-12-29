@@ -129,6 +129,8 @@ def _done(workspace: Workspace, studio: StoryStudio, made: Made) -> int:
     )
     for page, texts in studio.crowded.items():
         show_private(f"Page {page} is too full. Shorten: {'; '.join(texts)}")
+    for page in studio.without_photo:
+        show_private(f"The photo of slide {page} has no place any more. Earlier versions keep it")
     place = version_place(studio.batch, made.id, made.latest.number)
     if made.kind is Kind.STORY:
         for doubt in _story(workspace, place).to_check:

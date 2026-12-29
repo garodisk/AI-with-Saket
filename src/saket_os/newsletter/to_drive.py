@@ -4,9 +4,11 @@ Nothing is written again by a model. A finished version in Drive is never change
 a file that the owner edited there.
 """
 
+from collections.abc import Sequence
+
 from saket_os.drafts.book import Book, load_book, save_book
 from saket_os.errors import OwnerError
-from saket_os.newsletter.desk import PREVIEW, Issued, folder
+from saket_os.newsletter.desk import PREVIEW, Issued, Packed, folder
 from saket_os.newsletter.package import PLACES
 from saket_os.store import Store, checksum, load, save
 from saket_os.visuals.to_drive import copy_visuals, same_edition
@@ -26,7 +28,7 @@ def newsletter_to_drive(practice: Store, workspace: Workspace, name: str) -> str
     theirs = load(store, f"{place}/{RECORD}", Issued)
     if theirs and theirs.versions != mine.versions[: len(theirs.versions)]:
         raise OwnerError("Drive has another newsletter for that edition. Nothing was changed")
-    if theirs and _edited(store, place, theirs):
+    if theirs and _edited(store, place, [*theirs.versions, *mine.versions]):
         raise OwnerError("The newsletter was edited in Drive since. Nothing was changed")
     copy_visuals(practice, store, name, edition)
     done = len(theirs.versions) if theirs else 0
@@ -43,9 +45,10 @@ def newsletter_to_drive(practice: Store, workspace: Workspace, name: str) -> str
     return edition
 
 
-def _edited(store: Store, place: str, theirs: Issued) -> bool:
+def _edited(store: Store, place: str, versions: Sequence[Packed]) -> bool:
+    """Whether the master there is none that the program wrote. A stopped copy may be newer."""
     present = store.read(f"{place}/{MASTER}")
-    return present is not None and checksum(present) != theirs.versions[-1].files[MASTER]
+    return present is not None and checksum(present) not in {v.files[MASTER] for v in versions}
 
 
 def _copy_drafts(practice: Store, store: Store, name: str, edition: str) -> None:

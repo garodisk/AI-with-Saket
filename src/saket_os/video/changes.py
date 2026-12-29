@@ -156,7 +156,7 @@ def _apply(
     match change.action:
         case Action.COVER_TITLE:
             said = [*spoken(project, new), request]
-            if why := card_problem(change.text, [""], Template.NUMBER, said):
+            if why := card_problem(change.text, [""], Template.POINTS, said):
                 raise ChangeError(f"The cover title: {why}")
             new.cover_title = change.text
             return f'cover title: "{change.text}"'

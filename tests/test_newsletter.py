@@ -13,6 +13,7 @@ from saket_os.errors import OwnerError
 from saket_os.evidence import Passage
 from saket_os.newsletter import commands
 from saket_os.newsletter.answers import (
+    EmailWords,
     Issue,
     OwnParagraph,
     OwnPart,
@@ -32,9 +33,11 @@ from saket_os.publishing.prepare import Wanted, prepare
 from saket_os.publishing.settings import load_publishing_settings
 from saket_os.research.ledger import batch_material, correct
 from saket_os.research.versions import FOLDER, load_manifest, manifest_path
+from saket_os.research.weekly import highlights
 from saket_os.settings import RunMode
 from saket_os.store import save
 from saket_os.visuals import commands as visual_commands
+from saket_os.visuals.book import load_shelf
 from saket_os.visuals.plan import Plan
 from tests.test_drafts import MONDAY, world
 from tests.world import World, made_up
@@ -125,6 +128,27 @@ def test_a_reader_gets_only_published_sources(world: World) -> None:
     [asked] = [request for request in world.model.asked if request.output is Issue]
     assert hidden
     assert not any(name in asked.evidence for name in hidden)
+
+
+def test_a_headline_from_a_private_source_does_not_reach_the_writer(world: World) -> None:
+    path = f"{FOLDER}/{MONDAY}/executive-summary.md"
+    real = [story.title for story in highlights(world.store.text(path))]
+    known = json.loads(world.store.text(f"{FOLDER}/{MONDAY}/sources.jsonl").splitlines()[0])["id"]
+    link = f"([Paper, {known}](https://example.com/a)"
+    summary = (
+        f"# Week\n\n## 1. Everyone may read this\n\nYes. {link})\n\n"
+        f"## 2. From a private bookmark\n\nNo. {link}; [X, s-0123456789](https://x.com/b))\n\n"
+        f"## 3. Heard on Instagram\n\nNo. {link}; the tool's own notes)\n\n"
+        "## 4. Resting on nothing\n\nNo.\n"
+    )
+    world.store.files[path] += f"\n{summary}".encode()
+    desk(world)
+    [asked] = [request for request in world.model.asked if request.output is Issue]
+    assert "Everyone may read this" in asked.evidence
+    assert "private bookmark" not in asked.evidence
+    assert "Resting on nothing" not in asked.evidence
+    assert "Heard on Instagram" not in asked.evidence
+    assert real and all(title in asked.evidence for title in real)
 
 
 def test_nothing_is_written_or_packed_twice(world: World, run: Run) -> None:
@@ -263,6 +287,7 @@ WRONG = [
     OwnParagraph(text="I checked 90 bills.", own_words=["check the total first"]),
     OwnParagraph(text="Check the total. I tested it for weeks.", own_words=["check the total"]),
     OwnParagraph(text="Check the total.", own_words=[]),
+    OwnParagraph(text='My boss says "just ship it".', own_words=["check the total"]),
     OwnParagraph(text=" ", own_words=["check the total"]),
 ]
 
@@ -451,6 +476,30 @@ def test_a_corrected_fact_marks_the_issue_until_that_part_is_revised(
     assert "A fact in story-3 was corrected" in capsys.readouterr().out
     assert run("revise", "story-3", "Follow the correction") == 0
     assert states(world) == {State.READY}
+
+
+def test_a_corrected_figure_in_the_subject_or_a_picture_is_named(world: World, run: Run) -> None:
+    assert run("make") == 0
+    claims = batch_material(world.store, MONDAY).claims
+    found = desk(world)
+    [claim] = [
+        c
+        for name in ("story-1", "story-2", "story-3")
+        for c in found.record.parts[name].claims
+        if "30 percent" in claims[c].text
+    ][:1]
+    world.model.answers[EmailWords] = EmailWords(subjects=["30 percent fewer"], preview="See why")
+    assert run("revise", "email", "Use the figure") == 0
+    correct(world.workspace(), MONDAY, claim, "It makes 20 percent fewer mistakes")
+    assert "email" in desk(world).outdated()
+    world.model.answers[EmailWords] = EmailWords(subjects=["Fewer mistakes"], preview="See why")
+    assert run("revise", "email", "Without the figure") == 0
+    assert "email" not in desk(world).outdated()
+
+    picture = load_shelf(world.store, MONDAY).find("cover-1")
+    [shown] = picture.latest.claims
+    correct(world.workspace(), MONDAY, shown, "It says something else")
+    assert "cover-1" in desk(world).outdated()
 
 
 def test_a_finished_file_changed_by_hand_is_named_and_kept(

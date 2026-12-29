@@ -7,7 +7,7 @@ from datetime import datetime
 
 from saket_os.asking import ask, instructions
 from saket_os.errors import OwnerError
-from saket_os.evidence import as_material, unsupported_numbers, without_links
+from saket_os.evidence import as_material, unknown_figures, unsupported_numbers, without_links
 from saket_os.providers import Provider, Request
 from saket_os.speech import Word
 from saket_os.video.answers import (
@@ -206,7 +206,10 @@ def card_problem(
         return f"a title has at most {TITLE_CHARACTERS} characters and a line {LINE_CHARACTERS}"
     if not all(in_latin(text) for text in (title, *lines)):
         return "it isn't in Latin letters"
-    if extra := unsupported_numbers(" ".join([title, *lines]), said):
+    extra = unsupported_numbers(" ".join([title, *lines]), said)
+    if template is Template.NUMBER:
+        extra |= unknown_figures(title, said)
+    if extra:
         return f"nobody said these figures: {sorted(extra)}"
     return None
 
@@ -232,7 +235,7 @@ def suggest_visuals(
         return card_problem(card.title, card.lines, card.template, said)
 
     def cover_problem(title: str) -> str | None:
-        return card_problem(title, [""], Template.NUMBER, said)
+        return card_problem(title, [""], Template.POINTS, said)
 
     def problems(plan: Visuals) -> list[str]:
         found = [f"Card {c.title!r}: {why}" for c in plan.cards if (why := problem(c))]

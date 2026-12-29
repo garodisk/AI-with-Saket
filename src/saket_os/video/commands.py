@@ -40,6 +40,7 @@ from saket_os.video.ffmpeg import look_at, sound_of
 from saket_os.video.plan import caption_words, first_version, length_cuts
 from saket_os.video.project import (
     FOLDER,
+    Basis,
     Media,
     Project,
     Span,
@@ -59,10 +60,10 @@ from saket_os.video.takes import (
     put_together,
     story_order,
 )
-from saket_os.visuals.book import is_outdated, load_shelf, version_place
+from saket_os.visuals.book import EDITABLE, is_outdated, load_shelf, version_place
 from saket_os.visuals.pictures import rights, taken_in
 from saket_os.visuals.plan import Kind as VisualKind
-from saket_os.visuals.plan import Origin, Picture
+from saket_os.visuals.plan import Layout, Origin, Picture, Visual
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -122,6 +123,8 @@ VISUAL = re.compile(rf"(?:{'|'.join(VisualKind)})-\d+")
 class Chosen:
     path: Path
     inbox: str = ""  # its name there
+    rights: Picture | None = None  # of the photo in a visual
+    basis: Basis | None = None
 
 
 def media_from(
@@ -283,7 +286,11 @@ def _drawn(workspace: Workspace, options: argparse.Namespace) -> Chosen | None:
     file = workspace.local.root / "media" / f"{batch}-{made.id}-{made.latest.number}-{page}"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(content)
-    return Chosen(file)
+    visual = Visual.model_validate_json(workspace.store.read(f"{place}/{EDITABLE}") or b"")
+    page = visual.pages[options.page - 1]
+    picture = visual.picture if page.layout is Layout.COVER else page.picture
+    basis = Basis(batch=batch, piece=made.id, claims=made.latest.claims)
+    return Chosen(file, rights=picture, basis=basis)
 
 
 def _chosen(workspace: Workspace, wanted: str) -> Chosen:
@@ -340,13 +347,14 @@ def run_add(options: argparse.Namespace) -> int:
     media = media_from(
         chosen.path,
         options.name or Path(options.file).stem,
-        options.origin is Origin.AI,
+        Origin.AI in (options.origin, chosen.rights.origin if chosen.rights else None),
         chosen.inbox,
-        allowed,
-    )
+        chosen.rights or allowed,
+    ).model_copy(update={"basis": chosen.basis})
     moved = [i for i in [*project.media, *project.recordings] if i.checksum == media.checksum]
     if moved:
         moved[0].path = media.path  # the same file from a new place
+        moved[0].basis = media.basis or moved[0].basis
     elif any(item.name == media.name for item in project.media):
         raise OwnerError("Another file has that name. Choose one with --name")
     else:
@@ -486,6 +494,7 @@ def run_avatar(options: argparse.Namespace) -> int:
         )
     file = orders.make(script, approved)
     source = media_from(file, "avatar", made_with_ai=True)
+    source.basis = Basis(batch=batch, piece=draft.id, claims=draft.latest.claims)
     name = f"avatar-{orders.name_of(script)[:8]}"
     if name not in all_names(workspace):
         project = new_project(workspace, source, name, settings)

@@ -5,8 +5,8 @@ from pathlib import PurePosixPath
 
 from saket_os.errors import OwnerError
 from saket_os.research.versions import Manifest, edition_names, load_manifest, manifest_path
-from saket_os.store import Store, load
-from saket_os.visuals.book import load_shelf, place_of, save_shelf
+from saket_os.store import Store, checksum, load
+from saket_os.visuals.book import EDITABLE, Made, load_shelf, place_of, save_shelf
 from saket_os.workspace import Workspace
 
 
@@ -34,6 +34,9 @@ def copy_visuals(
         versions = ours[visual].versions if visual in ours else []
         if made.versions != versions[: len(made.versions)]:
             raise OwnerError("Drive has other visuals for that edition. Nothing was changed")
+    for visual, made in chosen.items():
+        if visual in there and len(made.versions) > len(there[visual].versions):
+            _refuse_edited(store, edition, made)
     for made in chosen.values():
         done = len(there[made.id].versions) if made.id in there else 0
         old, new = place_of(name, made.id), place_of(edition, made.id)
@@ -43,8 +46,17 @@ def copy_visuals(
                 store.write(f"{new}/{path}", practice.read(f"{old}/{path}") or b"")
         if done < len(made.versions):
             for file in practice.names(old):
-                if PurePosixPath(file).suffix:  # the file to edit, and a picture it was given
+                if PurePosixPath(file).suffix and file != EDITABLE:  # a picture it was given
                     store.write(f"{new}/{file}", practice.read(f"{old}/{file}") or b"")
+            finished = practice.read(f"{old}/v{made.latest.number}/{EDITABLE}") or b""
+            store.write(f"{new}/{EDITABLE}", finished)
     kept = there | chosen
     shelf = [kept[made.id] for made in mine.visuals if made.id in kept]
     save_shelf(store, mine.model_copy(update={"batch": edition, "visuals": shelf}))  # last
+
+
+def _refuse_edited(store: Store, edition: str, made: Made) -> None:
+    """The file to edit in Drive must still be one that the program wrote."""
+    now = store.read(f"{place_of(edition, made.id)}/{EDITABLE}")
+    if now is not None and checksum(now) not in {v.files.get(EDITABLE) for v in made.versions}:
+        raise OwnerError(f"{made.id} was edited in Drive since. Nothing was changed")

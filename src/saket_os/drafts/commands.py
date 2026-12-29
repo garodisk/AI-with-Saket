@@ -83,8 +83,8 @@ def edition_ideas(workspace: Workspace, edition: str) -> Ideas:
 
 def create(workspace: Workspace, edition: str) -> DraftWriter:
     newsletter = desk_for(workspace, edition)
-    if not newsletter.exists():
-        write_issue(workspace, newsletter)
+    write_issue(workspace, newsletter)  # nothing if there is one
+    if not newsletter.record.versions:
         newsletter.pack()
     writer = writer_for(workspace, edition)
     writer.dropped = newsletter.writer.dropped

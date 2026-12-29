@@ -14,14 +14,21 @@ from saket_os.errors import OwnerError, ServiceError
 from saket_os.publishing.buffer import post_input
 from saket_os.publishing.pictures import how_many, opening_of
 from saket_os.publishing.posts import Picture, Post, Queue, State, load_queue, problems
+from saket_os.publishing.prepare import check_facts
 from saket_os.publishing.settings import PublishingSettings, Service
 from saket_os.research.versions import load_manifest, manifest_path
 from saket_os.settings import RunMode
+from saket_os.speech import Word
 from saket_os.store import checksum, save
 from saket_os.video.commands import _drawn
+from saket_os.video.project import Insert, Media, Place, Project, Version
 from saket_os.visuals import commands as visuals
 from saket_os.visuals.book import load_shelf
+from saket_os.visuals.commands import studio_for
+from saket_os.visuals.pictures import rights
+from saket_os.visuals.plan import Origin
 from tests.test_publishing import Studio, public, settings, studio
+from tests.test_visuals import a_photo
 from tests.world import World
 
 __all__ = ["settings", "studio"]  # fixtures
@@ -214,6 +221,12 @@ def test_a_finished_visual_can_be_shown_in_a_video(told: Studio) -> None:
     assert chosen
     page = told.world.store.files["visuals/2026-12-28/story-1/v1/page-3.png"]
     assert chosen.path.read_bytes() == page
+    assert chosen.basis and chosen.basis.piece == "story-1" and chosen.basis.claims
+    assert chosen.rights is None  # drawn by code
+    photo = rights(Origin.AI, "", "", "", "A model")
+    studio_for(workspace, "2026-12-28").place_photo("story-1", 2, a_photo(), photo)
+    with_photo = _drawn(workspace, wanted("story-1", 2))
+    assert with_photo and with_photo.rights and with_photo.rights.origin is Origin.AI
     assert _drawn(workspace, wanted("desk.mov")) is None  # a file or a name from the inbox
     with pytest.raises(OwnerError, match="no page 9"):
         _drawn(workspace, wanted("story-1", 9))
@@ -222,6 +235,30 @@ def test_a_finished_visual_can_be_shown_in_a_video(told: Studio) -> None:
     assert main(["drafts", "correct", claim, "--withdraw"]) == 0
     with pytest.raises(OwnerError, match="was corrected"):
         _drawn(workspace, wanted("story-1"))
+
+
+def test_a_video_with_a_corrected_fact_is_not_posted(told: Studio) -> None:
+    workspace = told.world.workspace()
+    chosen = _drawn(workspace, argparse.Namespace(file="story-1", page=1, edition=None))
+    assert chosen and chosen.basis
+    basis = chosen.basis
+    talk = Media(name="talk", path="t", checksum="t", seconds=5, width=1, height=1)
+    page = talk.model_copy(update={"name": "story-1", "seconds": 0, "basis": basis})
+    word = Word(text="Hello", start=0, end=1, sure=1)
+    shown = Insert(id="p1", first=1, last=1, place=Place.FULL, media="story-1")
+    versions = [
+        Version(number=number, made=told.world.now(), inserts=inserts)
+        for number, inserts in ((1, []), (2, [shown]))
+    ]
+    project = Project(
+        name="talk", source="talk", language="en", media=[talk, page], words=[word],
+        captions=["Hello"], versions=versions,
+    )  # fmt: skip
+    check_facts(workspace, project, versions[1])
+    assert main(["drafts", "correct", next(iter(basis.claims)), "--withdraw"]) == 0
+    check_facts(told.world.workspace(), project, versions[0])  # it doesn't show the page
+    with pytest.raises(OwnerError, match="A fact in story-1 was corrected"):
+        check_facts(told.world.workspace(), project, versions[1])
 
 
 def test_chosen_practice_visuals_go_to_drive_and_what_is_there_never_changes(
@@ -259,3 +296,12 @@ def test_chosen_practice_visuals_go_to_drive_and_what_is_there_never_changes(
         drive.store.files[f"{place}/{page}"] == told.world.store.files[f"visuals/2026-12-28/{page}"]
     )
     assert len(told.world.model.asked) == asked
+
+    # What the owner changed in Drive isn't replaced by a newer practice version.
+    editable = f"{place}/story-1/visual.json"
+    drive.store.files[editable] += b"\n"
+    studio_for(told.world.workspace(), "2026-12-28").use_hook("story-1", 1)
+    before = dict(drive.store.files)
+    assert copy("story-1") == 1
+    assert "edited in Drive" in capsys.readouterr().err
+    assert drive.store.files == before
