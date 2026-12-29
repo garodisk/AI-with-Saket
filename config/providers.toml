@@ -25,3 +25,8 @@ provider = "openrouter"
 model = "x-ai/grok-4.3"
 auth = "paid_key"
 max_usd_per_run = 0.60
+
+# The words and structure of carousels, diagrams and charts. Code draws them.
+[jobs.design]
+provider = "codex"
+auth = "subscription"

@@ -1,6 +1,6 @@
 ---
 name: saket
-description: Runs Saket OS for its owner from plain words. Use it when they ask for the research report, AI news, a post, script, draft or video, to change or remember something about their content, to see what awaits approval, to schedule or publish, or to ask what something cost or what performed best.
+description: Runs Saket OS for its owner from plain words. Use it when they ask for the research report, AI news, a post, carousel, diagram, chart, script, draft or video, to change or remember something about their content, to see what awaits approval, to schedule or publish, or to ask what something cost or what performed best.
 ---
 
 # Operating Saket OS
@@ -28,6 +28,9 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | The week's drafts | `drafts create`, then `drafts list` |
 | A script for an idea | Find its number in the edition's `ideas.json`, counting from 1. `drafts script <number> --language hinglish` |
 | A change to a draft | `drafts revise <draft> "<what they asked, in their words>"`, then show the new version |
+| A carousel, infographic, diagram, chart, comparison or cover | `visuals make carousel --draft linkedin-2`, or `--idea 3`, or `--about "<what they said>"`. English unless they ask: `--language hinglish`. Then look at the PNG files yourself, and show them where they are. It uses the ChatGPT plan, so it costs nothing more |
+| A change to a visual | `visuals revise carousel-1 "<what they asked>" --page 3`. Name the page whenever they mean one, so that the rest stays |
+| Their photo on a cover | `visuals picture cover-1 <file> --origin own`. For a picture by someone else, ask for its credit, address and licence first |
 | A wrong fact | `drafts correct <claim> --text "…"`, or `--withdraw` |
 | "Remember…", "from now on", "always", "never" | Say the preference back in one sentence and ask if it is right. After a yes: `preferences add "<sentence>"`. If it is only about this draft, revise the draft instead |
 | What is remembered, or to forget it | `preferences list`, `change`, `remove` |

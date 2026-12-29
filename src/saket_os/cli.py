@@ -20,6 +20,7 @@ from saket_os.safe_log import Event, log, log_error
 from saket_os.spending import Account, load_spending_settings
 from saket_os.usage import METER
 from saket_os.video import commands as video
+from saket_os.visuals import commands as visuals
 
 
 def show_edition(_options: argparse.Namespace) -> int:
@@ -54,6 +55,7 @@ def parser() -> argparse.ArgumentParser:
     research.add_commands(commands)
     drafts.add_commands(commands)
     inbox.add_commands(commands)
+    visuals.add_commands(commands)
     video.add_commands(commands)
     publishing.add_commands(commands)
     analytics.add_commands(commands)

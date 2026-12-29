@@ -13,7 +13,15 @@ FILES = "https://www.googleapis.com/drive/v3/files"
 UPLOADS = "https://www.googleapis.com/upload/drive/v3/files"
 FOLDER_TYPE = "application/vnd.google-apps.folder"
 ROOT_MARK = {"saketOs": "root"}
-MEDIA_TYPES = {".md": "text/markdown", ".json": "application/json", ".html": "text/html"}
+MEDIA_TYPES = {
+    ".md": "text/markdown",
+    ".json": "application/json",
+    ".html": "text/html",
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml",
+}
 ALREADY_CREATED = 409
 
 

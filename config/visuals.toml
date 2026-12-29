@@ -1,0 +1,32 @@
+# How carousels, diagrams, charts, covers and the weekly PDF look. Words are in
+# config/prompts/visual.md. The font comes with the program (IBM Plex, SIL Open Font License).
+
+name = "AI with Saket"             # at the foot of every page
+ending = "Follow for one useful AI idea at a time"   # on the last page of a carousel
+most_pages = 9                     # of a carousel
+
+# For pages that carry the content
+[light]
+page = "#F3F6F9"
+panel = "#FFFFFF"
+ink = "#0F172A"
+soft = "#475569"
+line = "#CBD5E1"
+quiet = "#94A3B8"                  # bars that aren't the point
+accent = "#0F766E"
+
+# For covers and endings
+[dark]
+page = "#0F172A"
+panel = "#1B2740"
+ink = "#FFFFFF"
+soft = "#B6C2D1"
+line = "#334155"
+quiet = "#64748B"
+accent = "#2DD4BF"
+
+# In pixels. LinkedIn's document carousel looks best upright.
+[sizes]
+portrait = [1080, 1350]
+square = [1080, 1080]
+wide = [1600, 900]

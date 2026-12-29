@@ -25,6 +25,7 @@ class Workflow(StrEnum):
     RESEARCH = "research"
     DRAFTS = "drafts"
     INBOX = "inbox"
+    VISUALS = "visuals"
     VIDEO = "video"
     PUBLISHING = "publishing"
     ANALYTICS = "analytics"
@@ -75,6 +76,7 @@ NEEDS = {
         {Job.WRITE: Need.ALWAYS, Job.WATCH_VIDEO: Need.OPTIONAL},
         GOOGLE | {Setting.DRIVE_INBOX_FOLDER: Need.OPTIONAL},
     ),
+    Workflow.VISUALS: Needs({Job.DESIGN: Need.ALWAYS}, GOOGLE),
     Workflow.VIDEO: Needs({Job.WRITE: Need.ALWAYS}, {Setting.HEYGEN_API_KEY: Need.OPTIONAL}),
     Workflow.PUBLISHING: Needs(
         {Job.WRITE: Need.OPTIONAL}, GOOGLE | {Setting.BUFFER_API_KEY: Need.ALWAYS}

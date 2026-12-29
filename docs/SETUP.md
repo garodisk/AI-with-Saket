@@ -18,6 +18,8 @@ How to install the project, get each credential, turn on the cloud and move to a
 
 **To push changes,** this computer also has to sign in to GitHub as the repo's owner, with an [SSH key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) or the [GitHub CLI](https://cli.github.com/). Set your Git name and an address you don't mind being public before you commit: every commit is public.
 
+Visuals and the weekly PDF need Google Chrome.
+
 To run live research from this computer you also need [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://learn.chatgpt.com/codex/cli), depending on `config/providers.toml`.
 
 ## Credentials
@@ -30,7 +32,7 @@ To run live research from this computer you also need [Claude Code](https://code
 |---|---|---|
 | `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Research, drafts, inbox and video. Also publishing, to suggest a video's text, and analytics, to propose experiments | Included in a Claude plan |
 | `SAKET_CLAUDE_API_KEY` | The same, instead of the token | Paid per use |
-| `SAKET_CODEX_LOGIN_DIR` | The same, instead of Claude. Mac only | Included in a ChatGPT plan |
+| `SAKET_CODEX_LOGIN_DIR` | The words of visuals. Also writing and web search, if you choose it instead of Claude. Mac only | Included in a ChatGPT plan |
 | `SAKET_CODEX_API_KEY` | The same, instead of Claude | Paid per use |
 | `SAKET_GEMINI_FREE_KEY` | Research: YouTube videos | Free, within limits |
 | `SAKET_GEMINI_PAID_KEY` | The same, instead of the free key | Paid per use |

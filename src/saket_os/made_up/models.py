@@ -59,6 +59,7 @@ from saket_os.video.answers import (
     Visuals,
 )
 from saket_os.video.project import Place, Template
+from saket_os.visuals.plan import Arrow, Item, Layout, Page, Plan
 
 type Material = dict[str, Any]
 type MakeAnswer = Callable[[Material, Request[Any]], BaseModel]
@@ -381,3 +382,51 @@ def _changes(_material: Material, request: Request[Any]) -> Changes:
         lines=[],
     )
     return Changes(changes=[change], cannot_do="")
+
+
+@answers(Plan)
+def _plan(material: Material, request: Request[Any]) -> Plan:
+    if "visual" in material:  # a change: the new words go into the first page asked for
+        pages = [Page.model_validate(page) for page in material["visual"]["pages"]]
+        number = re.search(r"page to change: (\d+)", request.instructions)
+        at = int(number[1]) - 1 if number else 0
+        pages[at] = pages[at].model_copy(update={"heading": "A changed heading"})
+        return Plan(title=material["visual"]["title"], pages=[pages[at]] if number else pages)
+    kind = request.instructions.split("Plan one ")[1].split()[0]
+    claim = material["claims"][0]["id"] if material["claims"] else ""
+
+    def item(name: str, text: str, row: int = 1, value: float = 0, cells: int = 0) -> Item:
+        full = ["A made-up cell"] * cells
+        return Item(name=name, text=text, cells=full, value=value, row=row, important=row == 1)
+
+    def page(layout: Layout, *items: Item, columns: int = 0) -> Page:
+        arrows = [Arrow(from_name="In", to_name="Out", label="then")]
+        return Page(
+            layout=layout,
+            heading=f"A made-up {layout.value}",
+            body="One made-up line",
+            columns=["One way", "Another"][:columns],
+            items=list(items),
+            arrows=arrows if layout is Layout.DIAGRAM else [],
+            claim_ids=[claim] if claim else [],
+            alt_text=f"A made-up {layout.value}",
+        )
+
+    single = {
+        "infographic": page(Layout.POINTS, item("First", "A point"), item("Second", "Another")),
+        "diagram": page(Layout.DIAGRAM, item("In", "It starts"), item("Out", "It ends", row=2)),
+        "chart": page(
+            Layout.CHART, item("One", "4 tools", value=4), item("Two", "2 tools", value=2)
+        ),
+        "comparison": page(
+            Layout.COMPARE, item("Price", "", cells=2), item("Limit", "", cells=2), columns=2
+        ),
+        "cover": page(Layout.COVER),
+    }
+    whole = [
+        page(Layout.COVER),
+        single["infographic"],
+        single["diagram"],
+        page(Layout.CLOSING),
+    ]
+    return Plan(title="A made-up visual", pages=[single[kind]] if kind in single else whole)

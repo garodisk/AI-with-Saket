@@ -200,6 +200,25 @@ You get seven first lines, two of them recommended, what to show, what to say an
 
 `[Your take: …]` marks a place for a personal line. Fill it in or delete it.
 
+### Make a carousel, a diagram or a chart
+
+The kinds are `carousel`, `infographic`, `diagram`, `chart`, `comparison` and `cover`. Google Chrome must be installed.
+
+| You want | Do this |
+|---|---|
+| One for a draft | `uv run saket visuals make carousel --draft linkedin-2 --mode production` |
+| One for an idea of the edition | `… visuals make diagram --idea 3` |
+| One about anything | `… visuals make chart --about "What the three plans cost"`. Its facts still come from the edition |
+| Another shape or language | Add `--size square`, `portrait` or `wide`, and `--language hindi` or `hinglish`. English is usual |
+| A change | `… visuals revise carousel-1 "Say it more simply" --page 3`. Without `--page` it may change any page |
+| To edit it yourself | Change `visual.json` in its folder, then `… visuals render carousel-1` |
+| A photo on a cover | `… visuals picture cover-1 photo.jpg --origin own`. For a licensed one, add `--credit`, `--source-url` and `--licence` |
+| To see what there is | `… visuals list`, `… visuals show carousel-1` |
+
+Each version has a PDF for a LinkedIn document post, a PNG and an SVG of each page, and `about.md` with the alt text to paste. To edit an SVG in a drawing program, install the font from `src/saket_os/visuals/fonts/` first.
+
+Colours and the line at the end of a carousel are in `config/visuals.toml`.
+
 ### Correct a fact
 
 Find the claim's ID in `sources.jsonl`:

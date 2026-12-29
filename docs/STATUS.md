@@ -1,6 +1,6 @@
 # Status
 
-**Now:** all eight phases are on `main`, tested offline. Nothing is scheduled and nothing has been published. On `dev`, the improvements in `plan.md` are under way: research has made its first real edition, and the operator skill is built.
+**Now:** all eight phases are on `main`, tested offline. Nothing is scheduled and nothing has been published. On `dev`, [the next stages](plan.md#the-next-stages) are under way: revisions and the visual engine work with the real services.
 
 ## Next steps
 
@@ -11,8 +11,9 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research reports` must find Muse's report and Grok's. The next ones come on 4 January 2027. What Grok calls its file, and how it writes it, is known only then.
 4. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
-6. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
-7. **The rest of steps 2 and 3 in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
+6. **The weekly PDF, then the newsletter package:** stages 3 and 4 in `plan.md`.
+7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
+8. **The later stages in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
 
 Update this list in the same commit as the work.
 
@@ -31,14 +32,15 @@ Update this list in the same commit as the work.
 |---|---|---|
 | 1. Research edition | **Live-verified** 2026-12-28 | Two editions of the same week on a Mac. Baseline: 12 minutes, 12 stories, 87 claims from 19 sources, no charge. Improved, with every source: 51 minutes, 15 stories, 199 claims from 75 sources, about $1.28. Still needed: the owner's opinion |
 | What it cost: `spending` and `research estimate` | **Live-verified** 2026-12-28 | The month's record is in Drive. X's own count (70 posts) and OpenRouter's ($0.46) equal ours. One small Claude request recorded its model, tokens, time and API price. Still needed: a whole edition recorded as it runs, because the first one was entered afterwards from its own saved counts |
-| 1. Revisions, and a new look at one part | Offline-tested | `test_refresh.py`: nothing else is asked again, an older edition never changes, and an interruption at any point is safe. Still needed: one on the real edition |
+| 1. Revisions, and a new look at one part | **Live-verified** 2026-12-29 | A new look at where the news came from, on the real edition: 5.4 minutes instead of 51, six more sources, 186 claims instead of 154, no charge. The files it didn't touch are the same, and so is the older edition. The other parts are offline-tested |
 | 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
 | 2. Newsletters and posts | Offline-tested | A real edition, and the owner's opinion of the drafts |
+| Visuals: carousels, diagrams, charts | **Live-verified** 2026-12-29 | Two carousels, a diagram, a chart and a table from the real edition, with Codex on the ChatGPT plan: 14 to 33 seconds each, no charge. Changing one page of six left the other five the same. In English, Hindi and Hinglish. Still needed: the owner's opinion, and a photo on a real cover |
 | Plain words: the operator skill and preferences | Offline-tested | Every command it names exists. The owner still has to run a week with it in Claude Code, and once in Codex |
 | 3. Inbox | Offline-tested | A test that a cloud run can see a file sent from the phone, then one real item of each kind |
 | 4. Video from a recording | Offline-tested | Two or three real recordings, one of them in Hinglish, that the owner judges |
 | 4. Video with an AI avatar | Offline-tested | The owner's choice of avatar, and approval of the credits for one test video |
-| 5. Publishing | Offline-tested | A Buffer key, and one approved test post for each channel |
+| 5. Publishing | Offline-tested | One approved test post for each channel |
 | 6. Feedback | Offline-tested | Real posts that are a week old, and a Buffer key that may read results |
 
 ## Services
@@ -62,7 +64,9 @@ Update this list in the same commit as the work.
 | FFmpeg cutting, captions and cards | **Live-verified** 2026-12-28 | Real files on a Mac: sound and picture stayed within 0.05 seconds across nine cuts. HDR and turned recordings were made for the test, not taken with a phone. HDR keeps its brightness when converted |
 | HeyGen, reading through the plan | **Live-verified** 2026-12-28 | Signed in through Codex on a Mac. The private avatars, the cloned voice and the credits left were listed, and no credits were used |
 | HeyGen, ordering a video | Offline-tested | Through the plan: approval of credits. Through the API: a key and money |
-| Buffer: channels, uploads, posts and results | Offline-tested | Needs a key. Its guide and its reference disagree in places: see `BACKLOG.md` |
+| Buffer: reading its channels | **Live-verified** 2026-12-29 | The key works. YouTube, X and Instagram are connected, LinkedIn isn't yet |
+| Google Chrome, PDF and PNG | **Live-verified** 2026-12-29 | On a Mac, about a second a file, without a network. GitHub's runners have it too, which isn't tried yet |
+| Buffer: uploads, posts and results | Offline-tested | An approved test post. Its guide and its reference disagree in places: see `BACKLOG.md` |
 | Drive inbox folder | Offline-tested | The app can see its own folder in the real Drive. Whether it sees a file that a phone or Muse adds is still open: see `BACKLOG.md` |
 | GitHub Actions: research, inbox and analytics | Offline-tested | Can only be tried from `main` |
 

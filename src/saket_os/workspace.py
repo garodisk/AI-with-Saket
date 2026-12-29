@@ -8,6 +8,7 @@ from functools import cache
 from pathlib import Path
 
 from saket_os.alerts import Alerts, NoAlerts
+from saket_os.browser import Chrome, Printer, find_chrome
 from saket_os.credentials import Setting, local_environment, need, x_token
 from saket_os.google import drive_store, gmail_alerts, google_access
 from saket_os.google.reader import LentAccess
@@ -16,6 +17,7 @@ from saket_os.inbox.folder import DriveInbox, Inbox, LocalInbox, MadeUpInbox
 from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
 from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
+from saket_os.made_up.printer import MadeUpPrinter
 from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.made_up.x import MadeUpX
 from saket_os.made_up.youtube import MadeUpYouTube
@@ -60,6 +62,7 @@ class Workspace:
     paid: LocalStore  # orders that cost money, so that no kind of run buys one twice
     account: Callable[[str], Account]  # a paid service's money this month
     now: Callable[[], datetime] = utc_now
+    printer: Callable[[], Printer] = MadeUpPrinter
     meter: Meter = field(default_factory=Meter)
     books: Store | None = None  # where money and use are written down, if not with the rest
     reports: Mapping[str, Callable[[], str]] = field(default_factory=dict)  # their own counts
@@ -123,6 +126,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             LocalStore(DATA / mode),
             LocalStore(DATA),
             account,
+            printer=chrome,
             meter=METER,
             books=books,
             reports=own_counts(environment),
@@ -143,10 +147,15 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         LocalStore(DATA / mode),
         LocalStore(DATA),
         account,
+        printer=chrome,
         meter=METER,
         books=books,
         reports=own_counts(environment),
     )
+
+
+def chrome() -> Chrome:
+    return Chrome(find_chrome())
 
 
 def own_counts(environment: Mapping[str, str]) -> dict[str, Callable[[], str]]:

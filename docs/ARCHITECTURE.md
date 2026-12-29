@@ -41,6 +41,8 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/google/` | Sign-in, Drive and Gmail |
 | `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `outside.py` and `reports.py` (what Grok and Muse report), `shortlist.py` (which headlines are shown), `first_sources.py` (from an article to the page it is about), `steps.py`, `writing.py` |
 | `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
+| `src/saket_os/visuals/` | `plan.py` (what a visual says), `svg.py` (the templates), `making.py` (words, checks, versions), `pictures.py`. The fonts are here too |
+| `src/saket_os/browser.py` | Turns our own pages into PDF and PNG with Chrome, offline |
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
 | `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` (orders, and HeyGen's API), `heygen_plan.py` (HeyGen through the owner's plan) |
@@ -117,6 +119,23 @@ A step never knows which provider it has. `providers/__init__.py` picks one from
 Drafts are written from `sources.jsonl`, not from the report, so a fact reaches a post in one hop. Each version of a draft remembers which claims it used and a fingerprint of what they said. When the owner corrects a claim, its fingerprint changes, and every draft that used it shows as outdated. No model is needed to find them.
 
 > **Learn: provenance.** Keeping track of where each statement came from looks like bookkeeping, but it makes hard questions easy. "Which posts are wrong now?" becomes a comparison of two short strings.
+
+## From claims to a picture
+
+```mermaid
+flowchart LR
+  subject[Draft, idea or own words] --> plan[Model plans the pages]
+  claims[Checked claims] --> plan
+  plan --> checks{Code checks}
+  checks -->|once more| plan
+  checks --> json[visual.json, editable]
+  json --> svg[Code draws SVG]
+  svg --> chrome[Chrome: PNG and PDF]
+```
+
+The model decides what a page says and code decides how it looks. So every page fits one style, a bar can't have the wrong length, and changing one word doesn't redraw the rest differently, as an image model would.
+
+> **Learn: ask a model for data, not for the finished thing.** A picture is hard to check. A small record of headings, numbers and arrows is easy to check, edit and draw again.
 
 ## From a phone to a draft
 
@@ -219,7 +238,8 @@ Logs are public, so `safe_log.log` accepts only numbers, dates, true or false an
 | Google Drive as storage | The owner already reads there, on a phone too | Two writers at once |
 | Our own small REST clients | A few calls each, and easy to test. Google's libraries would add much more code | We need many more calls |
 | Steps in plain Python, no agent framework | The steps are fixed and easy to follow | Steps that must choose their own next step |
-| FFmpeg and Pillow for video | Free, scriptable, and the same result every time. No browser or editing program to install | Animations that need more than sliding text and boxes |
+| FFmpeg and Pillow for video | Free, scriptable, and the same result every time. No editing program to install | Animations that need more than sliding text and boxes |
+| SVG from our own code, and Chrome for PNG and PDF | No drawing program or library. Chrome is on every Mac we use and on GitHub's runners | A look that boxes, lines and text can't give |
 | Settings in TOML, prompts in Markdown | Easy to read, compare and change | |
 
 ## Tools
