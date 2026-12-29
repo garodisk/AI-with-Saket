@@ -18,6 +18,7 @@ x = true
 candidates = 330        # headlines shown to the model that picks the week's events
 events = 15             # events that are read in depth
 sources_per_event = 4
+first_sources_per_event = 2   # pages those sources link to: the maker's own, a paper, a law
 characters_per_source = 12000
 instagram_posts = 40    # from files you put in the inbox
 x_posts = 25            # posts about the chosen events, found by Grok

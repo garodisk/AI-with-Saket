@@ -8,12 +8,11 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 
 1. **The owner reads both editions** and says which is more useful (backlog 22). The improved one is in Drive as `editions/2026-12-28`. Then they decide about the merge to `main`. Merging starts no schedule and publishes nothing: each scheduled job also needs a repository variable set to `on`.
 2. **Compare the X price with the console** (backlog 23), and set the OpenRouter key's own limit to $5. It is $10 now.
-3. **Better sources:** read the maker's own page for each launch (backlog 35).
-4. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research instagram-look` must find Muse's report. The next one comes on 4 January 2027.
-5. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
-6. **HeyGen through MCP** (backlog 33). Check the sign-in, the avatar and the voice. Ask before using any credits.
-7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
-8. **The rest of steps 2 and 3 in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
+3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research instagram-look` must find Muse's report. The next one comes on 4 January 2027.
+4. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
+5. **HeyGen through MCP** (backlog 33). Check the sign-in, the avatar and the voice. Ask before using any credits.
+6. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
+7. **The rest of steps 2 and 3 in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
 
 Update this list in the same commit as the work.
 

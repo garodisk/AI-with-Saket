@@ -12,6 +12,7 @@ One private edition a week, built from public sources. Code decides what is coll
 | `videos` | Code asks YouTube how long the new videos are and which are watched most | Length, live streams, a limit for each channel |
 | `events` | Model groups headlines and posts, and picks the week's events | Every ID exists and is used once |
 | `sources` | Code opens the pages. A model watches the videos | Public addresses only, size limits |
+| `first-sources` | Code collects the links inside the articles. A model picks those that lead to where the news came from: the maker's page, a paper, a law. Code opens them | Only links that an article has, at most `first_sources_per_event`, public addresses only. A page that can't be read isn't a source |
 | `posts` | Model searches X for posts about the chosen events, once | Real post addresses only |
 | `claims-1`, `claims-2`, … | Model lists the facts of one event, each with quoted words | The words are in the source, and so is every figure |
 | `instagram`, `instagram-claims-1`, … , `creators` | Only if the owner brought in a file: model lists what posts did, then writes a part of the report from that | As for other claims. Never mixed with the news |

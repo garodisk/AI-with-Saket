@@ -26,6 +26,10 @@ class Selection(Record):
     events: list[Event]
 
 
+class FirstPages(Record):
+    link_ids: list[str]
+
+
 class VideoNote(Record):
     at: str
     text: str

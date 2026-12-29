@@ -38,6 +38,7 @@ from saket_os.research.collect import (
     collect,
     collected_between,
 )
+from saket_os.research.first_sources import FirstSources, find_first_sources
 from saket_os.research.instagram import forget_old_reports, reports_up_to, sources_of
 from saket_os.research.reports import LABEL, bring_in
 from saket_os.research.settings import ResearchSettings, SourceSettings
@@ -117,6 +118,7 @@ PLACES = {
     SourceKind.VIDEO: "YouTube",
     SourceKind.WEB: "Web search",
     SourceKind.X_POST: "X",
+    SourceKind.ORIGIN: "First sources that the news links to",
 }
 
 
@@ -370,6 +372,15 @@ class Run:
             sources=list(sources.values()),
             events=[[source.id for source in event] for event in events],
             gaps=[*reader.gaps, *video_gaps],
+            links=reader.links,
+        )
+
+    def first(self, chosen: Selection, read: Read) -> FirstSources:
+        workspace, limits = self.workspace, self.settings.limits
+        writer = workspace.provider(Job.WRITE)
+        most, characters = limits.first_sources_per_event, limits.characters_per_source
+        return find_first_sources(
+            writer, workspace.web, chosen, read, most, characters, workspace.now()
         )
 
     def posts(self, chosen: Selection, since: datetime, until: datetime) -> Posts:
@@ -412,13 +423,16 @@ class Run:
         known = about(items, feeds, videos)
         chosen = self.step("events", Selection, lambda: select(writer, items, known, self.settings))
         read = self.step("sources", Read, lambda: self.read(chosen, everything, x.sources, videos))
+        first = self.step("first-sources", FirstSources, lambda: self.first(chosen, read))
         posts = self.step("posts", Posts, lambda: self.posts(chosen, since, until))
         sources = {source.id: source for source in read.sources}
+        sources |= {page.id: page for found in first.pages.values() for page in found}
         sources |= {post.id: post for found in posts.posts.values() for post in found}
         claims, dropped = {}, 0
         for number, (event, names) in enumerate(zip(chosen.events, read.events, strict=True)):
             title = event.title
-            used = [sources[name] for name in names] + posts.posts.get(number, [])
+            used = first.pages.get(number, []) + [sources[name] for name in names]
+            used += posts.posts.get(number, [])
             found = self.step(
                 f"claims-{number + 1}", Claims, lambda t=title, u=used: extract_claims(writer, t, u)
             )
@@ -432,7 +446,7 @@ class Run:
             preferences_text(self.workspace.store),
         )
         if self.prefix != LATE:
-            self.manifest.coverage = self.covered(headlines, x, videos, items, read, posts)
+            self.manifest.coverage = self.covered(headlines, x, videos, items, read, posts, first)
         return material, [*headlines.gaps, *x.gaps, *videos.gaps, *read.gaps, *posts.gaps], dropped
 
     def covered(
@@ -443,13 +457,15 @@ class Run:
         shown: list[Candidate],
         read: Read,
         posts: Posts,
+        first: FirstSources,
     ) -> Coverage:
         """Counted by code from the saved steps, so that no model describes its own work."""
         about_events = [post for found in posts.posts.values() for post in found]
         found = Counter([i.kind for i in headlines.items] + [s.kind for s in x.sources])
-        found.update(post.kind for post in about_events)
+        origins = [page for pages in first.pages.values() for page in pages]
+        found.update(source.kind for source in [*about_events, *origins])
         offered = Counter(item.kind for item in shown)
-        in_depth = Counter(source.kind for source in [*read.sources, *about_events])
+        in_depth = Counter(s.kind for s in [*read.sources, *about_events, *origins])
         looked = [
             Looked(
                 where=PLACES[kind],

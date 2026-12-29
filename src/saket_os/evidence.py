@@ -25,6 +25,7 @@ class SourceKind(StrEnum):
     COMMUNITY = "community"
     VIDEO = "video"
     WEB = "web"
+    ORIGIN = "origin"  # where the news came from: a page that a chosen article links to
     X_POST = "x_post"
     INSTAGRAM = "instagram"  # about how things are presented, never news
     OWNER = "owner"  # the owner's own note or voice memo

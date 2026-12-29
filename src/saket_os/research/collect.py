@@ -175,6 +175,7 @@ def collected_between(
 # When there are too many headlines, original sources are kept first.
 PREFERENCE = {
     SourceKind.OFFICIAL: 0,
+    SourceKind.ORIGIN: 0,
     SourceKind.REPOSITORY: 1,
     SourceKind.RESEARCH: 1,
     SourceKind.VIDEO: 2,

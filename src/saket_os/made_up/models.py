@@ -25,6 +25,7 @@ from saket_os.research.answers import (
     Event,
     Experiment,
     Experiments,
+    FirstPages,
     Format,
     FoundPage,
     FoundPages,
@@ -114,6 +115,11 @@ def _selection(material: Material, _request: Request[Any]) -> Selection:
             for title, ids in groups.items()
         ]
     )
+
+
+@answers(FirstPages)
+def _first_pages(material: Material, _request: Request[Any]) -> FirstPages:
+    return FirstPages(link_ids=[event["links"][0]["id"] for event in material["events"]])
 
 
 @answers(VideoNotes)

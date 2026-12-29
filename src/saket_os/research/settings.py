@@ -39,6 +39,7 @@ class Limits(SettingsModel):
     candidates: Count
     events: Count
     sources_per_event: Count
+    first_sources_per_event: Count
     characters_per_source: Count
     x_posts: Count
     discussions: Count

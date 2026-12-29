@@ -5,6 +5,8 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
 
+from pydantic import Field
+
 from saket_os.asking import ask, instructions
 from saket_os.errors import OwnerError
 from saket_os.evidence import (
@@ -35,7 +37,7 @@ from saket_os.research.answers import (
 from saket_os.research.collect import Candidate, Gap, GapReason
 from saket_os.research.settings import ResearchSettings
 from saket_os.safe_log import log_error
-from saket_os.web import PageError, Web, canonical_url, readable_text
+from saket_os.web import Link, PageError, Web, canonical_url, links_in, readable_text
 
 POST = re.compile(r"^https://x\.com/([A-Za-z0-9_]{1,15})/status/(\d+)$")
 SHORTEST_ARTICLE = 200  # fewer characters than this is a cookie notice or an error page
@@ -47,6 +49,7 @@ class Read(Record):
     sources: list[Source]
     events: list[list[str]]  # the source IDs of each event, in the order they were chosen
     gaps: list[Gap]
+    links: dict[str, list[Link]] = Field(default_factory=dict)  # by the source that has them
 
 
 class Posts(Record):
@@ -172,6 +175,7 @@ class Reader:
     ready: Mapping[str, Source] = field(default_factory=dict)  # posts, whose text we have
     minutes: Mapping[str, float] = field(default_factory=dict)  # of videos, where known
     gaps: list[Gap] = field(default_factory=list)
+    links: dict[str, list[Link]] = field(default_factory=dict)
     videos_watched: int = 0
     minutes_watched: float = 0
 
@@ -184,8 +188,9 @@ class Reader:
         else:
             try:
                 limit = self.settings.limits.characters_per_source
-                text = readable_text(self.web.get(item.url), limit)
-                access = Access.FULL_TEXT
+                page = self.web.get(item.url)
+                text, access = readable_text(page, limit), Access.FULL_TEXT
+                self.links[item.id] = links_in(page)
             except PageError:
                 text = ""
         if len(text) < SHORTEST_ARTICLE and access is Access.FULL_TEXT:

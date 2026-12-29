@@ -23,7 +23,6 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
 | 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube gets a direct publisher of its own, after the first live edition, and is uploaded by hand until then. The publishing settings and guides still describe the earlier choice | One approved test post on each channel, and one private test upload on YouTube |
 | 33 | request | 2026-12-28 | Avatar videos through HeyGen's MCP connection in the product's own Codex sign-in, on the owner's HeyGen plan. Three ways to make a video: a real recording, an avatar that Codex then edits, or a mix with supporting pictures. Each ends in the usual review, revision, approval and publishing. Check the sign-in, avatar and voice first, ask before using credits, and never fall back to the paid API, which stays an option for unattended runs | One short avatar video and one mixed video, each approved before its credits were used |
-| 35 | request | 2026-12-28 | Read each story's first source. The first full edition used news about a launch where the maker's own page was found by web search but not chosen | Most launches in an edition cite the maker's own page |
 | 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
 
@@ -67,5 +66,6 @@ Types: `bug`, `request`, `experiment`, `limit`.
 
 | # | Done | What |
 |---|---|---|
+| 35 | 2026-12-28 | An edition follows the links in the articles it reads to the maker's own page, the paper or the law, at most two for each story. Tried on the stories of the first full edition: six more first sources, for four stories. News sites that don't link to their source, such as some Indian ones, still leave a story without one |
 | 34 | 2026-12-28 | One record of what every service uses, with summaries, an estimate, a comparison with the services' own numbers and a warning at 80%. HeyGen through MCP joins it with 33 |
 | 27 | 2026-12-28 | Dry runs and production share one record of the month's spending in Drive |
