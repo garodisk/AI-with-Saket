@@ -36,7 +36,7 @@ from saket_os.store import save
 from saket_os.video.deliver import note_approvals
 from saket_os.workspace import Workspace, open_workspace
 
-WENT_WRONG = {State.UNCERTAIN, State.REFUSED, State.PREPARED}
+WENT_WRONG = {State.UNCERTAIN, State.REFUSED, State.PREPARED, State.SENDING}
 
 
 def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

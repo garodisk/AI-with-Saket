@@ -81,9 +81,12 @@ def kept_private() -> Generator[list[str]]:
 
 def log_error(error: BaseException) -> None:
     if isinstance(error, OwnerError):
-        if _kept is not None:
-            _kept.append(f"It failed: {error}")
-        print(f"error: {error}", file=sys.stderr)
+        if _kept is None:
+            print(f"error: {error}", file=sys.stderr)
+            return
+        # Some reasons quote a title, a name on a chart or a file. Those are for the owner only.
+        _kept.append(f"It failed: {error}")
+        print("error: the reason is in the email", file=sys.stderr)
         return
     frames = traceback.extract_tb(error.__traceback__)
     ours = [frame for frame in frames if Path(frame.filename).is_relative_to(PACKAGE)]

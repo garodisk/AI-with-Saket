@@ -6,11 +6,12 @@ from datetime import datetime, timedelta
 from pydantic import Field
 
 from saket_os.analytics.settings import Age, AnalyticsSettings, Where
-from saket_os.errors import OwnerError
+from saket_os.errors import MissingError, OwnerError
 from saket_os.evidence import Record
 from saket_os.publishing.buffer import Result
 from saket_os.publishing.posts import About, Post, State, load_queue
 from saket_os.publishing.settings import Route, Send, Service
+from saket_os.safe_log import Event, log, log_error
 from saket_os.store import Store, load, save
 from saket_os.workspace import Workspace
 
@@ -132,8 +133,14 @@ def _straight(
     uploads = [name for name, post in ours.items() if post.public.through is Route.YOUTUBE]
     if not uploads:
         return []
+    try:
+        uploader = workspace.uploader()
+    except MissingError as error:  # what Buffer knows is still worth keeping
+        log(Event.ANALYTICS, youtube_uploads_left_out=len(uploads))
+        log_error(error)
+        return []
     services |= {ours[name].public.destination: Service.YOUTUBE for name in uploads}
-    return [r for r in workspace.uploader().results(uploads) if r.published >= since]
+    return [r for r in uploader.results(uploads) if r.published >= since]
 
 
 def _track_of(post: Post) -> Track | None:

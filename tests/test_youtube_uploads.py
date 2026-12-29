@@ -12,6 +12,7 @@ import pytest
 
 from saket_os.analytics.results import collect
 from saket_os.analytics.settings import load_analytics_settings
+from saket_os.errors import MissingError
 from saket_os.google.commands import run_sign_in
 from saket_os.google.settings import YOUTUBE
 from saket_os.google.sign_in import Access
@@ -304,6 +305,29 @@ def test_what_youtube_is_told_is_what_was_approved() -> None:
 def test_what_youtube_would_not_take_is_said_before(changes: dict[str, Any], reason: str) -> None:
     assert not problems(public(file_checksum="c"))
     assert any(reason in found for found in problems(public(file_checksum="c", **changes)))
+
+
+def test_without_the_sign_in_the_other_posts_are_still_looked_at(
+    studio: Studio, tube: Tube, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    approve(studio)
+    assert studio.run("send") == 0
+
+    def missing() -> YouTubeUploads:
+        raise MissingError("SAKET_YOUTUBE_UPLOAD_TOKEN is missing")
+
+    before = Workspace.__init__
+
+    def without(self: Workspace, *given: Any, **named: Any) -> None:
+        before(self, *given, **named)
+        self.uploader = missing
+
+    monkeypatch.setattr(Workspace, "__init__", without)
+    assert studio.run("check") == 0
+    assert studio.post(NAME).state is State.HANDED_OVER
+    assert f"{NAME} wasn't looked at" in capsys.readouterr().out
+    collect(studio.world.workspace(), load_analytics_settings())  # and Buffer's results are kept
+    assert "youtube_uploads_left_out=1" in capsys.readouterr().out
 
 
 def test_only_youtube_can_be_reached_straight() -> None:

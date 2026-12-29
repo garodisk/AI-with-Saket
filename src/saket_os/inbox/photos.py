@@ -65,10 +65,13 @@ def begin(workspace: Workspace, most: int) -> Picking:
         raise OwnerError(f"Between 1 and {MOST_AT_ONCE} files can be picked at once")
     state = _state(workspace)
     open_one = state.picking
-    if open_one and open_one.most == most and open_one.until > workspace.now():
+    if open_one and open_one.until > workspace.now():
         try:
-            if not workspace.photos().look(open_one).chosen:
+            if workspace.photos().look(open_one).chosen:
+                raise OwnerError("You picked files already. Bring them in first")
+            if open_one.most == most:
                 return open_one
+            workspace.photos().end(open_one)
         except EndedError:
             pass
     state.picking = workspace.photos().begin(most)

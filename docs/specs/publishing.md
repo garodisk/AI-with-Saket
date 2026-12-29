@@ -49,7 +49,7 @@ Instagram, YouTube and X go through Buffer. LinkedIn and Substack are posted by 
 ## Never twice
 
 - The attempt is saved before the request is sent.
-- Only one publish command can change the queue at a time. This covers one Mac: don't publish from two.
+- Only one publish command can change the queue at a time. This covers one computer. Don't send from two Macs, or from a Mac while the cloud sends.
 - An answer that can't be read counts as lost. Only a clear refusal counts as not sent, and an error of Buffer's own isn't one.
 - Buffer has no key that makes repeating safe. So when an answer is lost, the post becomes `uncertain`. The program looks for it among the channel's posts. If it is there, it is marked as sent. If not, the owner looks in Buffer: `saket publish done` says it is there, and `saket publish retry` tries again, with a new approval.
 - **Straight to YouTube** is safer. The address of an upload is saved before the first byte goes out, and YouTube remembers for it what arrived. So after a break the program asks, and sends only the rest. If YouTube has forgotten the upload, the post stays `uncertain`, and the owner looks in YouTube Studio.
@@ -62,4 +62,4 @@ Instagram, YouTube and X go through Buffer. LinkedIn and Substack are posted by 
 
 ## Privacy
 
-Posts, their text and addresses are kept in `publishing/queue.json` in private storage. Sending runs on the Mac, because videos are there. It never runs on a schedule. A dry run can prepare a post but never sends it, so a real post is prepared with `--mode production`.
+Posts, their text and addresses are kept in `publishing/queue.json` in private storage. Sending runs on the Mac, or in the cloud's job `send` for one named post with its code. A video goes straight to YouTube, and is prepared for it, on the Mac only. It never runs on a schedule. A dry run can prepare a post but never sends it, so a real post is prepared with `--mode production`.

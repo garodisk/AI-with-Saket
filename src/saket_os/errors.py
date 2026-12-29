@@ -5,6 +5,10 @@ class OwnerError(Exception):
     """
 
 
+class MissingError(OwnerError):
+    """A credential that this command needs isn't set here."""
+
+
 class ServiceError(OwnerError):
     """An outside service refused a request or couldn't be reached."""
 

@@ -355,6 +355,8 @@ def run_add(options: argparse.Namespace) -> int:
     if chosen.inbox:
         mark_used(workspace, [chosen.inbox], project.name)
     log(Event.VIDEO, project=PublicId(project.name), files=len(project.media))
+    if workspace.mode is RunMode.PRODUCTION and any(v.rendered for v in project.versions):
+        _deliver(workspace, project)  # the next change may be asked for on another computer
     return 0
 
 

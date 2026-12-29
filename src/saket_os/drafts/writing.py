@@ -31,7 +31,6 @@ from saket_os.evidence import (
     without_links,
     without_loose_figures,
 )
-from saket_os.feedback import liked_texts
 from saket_os.preferences import owners_voice
 from saket_os.providers import Provider, Request
 from saket_os.research.answers import Audience, Idea, Language
@@ -99,6 +98,7 @@ class DraftWriter:
     book: Book
     now: Callable[[], datetime]
     notes: str = ""  # the owner's own words
+    liked: Sequence[str] = ()  # earlier drafts, as examples of tone
     dropped: int = 0  # paragraphs left out because a check failed twice
 
     # What must hold for any draft
@@ -154,7 +154,7 @@ class DraftWriter:
         return as_material(
             claims=list(self.material.claims.values()),
             examples_of_the_owners_writing=samples.decode()[:8000] if samples else "",
-            earlier_drafts_the_owner_liked=liked_texts(self.store),
+            earlier_drafts_the_owner_liked=self.liked,
             owners_notes=self.notes,
             **more,
         )

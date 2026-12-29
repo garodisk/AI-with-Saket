@@ -77,6 +77,8 @@ def checked(words: Sequence[str], parser: Parser) -> list[str]:
         raise OwnerError("That command has a mistake. Try it with --help first") from None
     if any(options.get(name) for name in COSTS_MONEY):
         raise OwnerError("Nothing that costs money can be started in the cloud")
+    if job_for(words) == "send" and not (options.get("post") and options.get("code")):
+        raise OwnerError("Name one post and its code, so that your yes is for that post only")
     for name in NAMES_FILES:
         given = options.get(name) or []
         for file in map(str, given if isinstance(given, list) else [given]):

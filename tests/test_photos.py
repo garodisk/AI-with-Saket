@@ -178,9 +178,14 @@ CLIP = picked("IMG_1.mov", PickKind.VIDEO)
 
 
 def test_what_was_picked_lands_on_its_shelf_once(phone: World, tmp_path: Path) -> None:
-    album = Album(CLIP, picked("IMG_2.jpg"))
+    album = Album(CLIP, picked("IMG_2.jpg"), asked_before=2)
     work = signed_in(phone, album)
     assert begin(work, 3).link == begin(work, 3).link
+    begin(work, 2)
+    assert album.ended == 1  # Google is told that the first link is over
+    album.ended = 0
+    with pytest.raises(OwnerError, match="picked files already"):
+        begin(work, 3)
     done = bring_in(work)
     assert [handled.state for handled in done.new] == [
         State.WAITING_FOR_VIDEO,

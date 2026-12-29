@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-from saket_os.errors import OwnerError
+from saket_os.errors import MissingError, OwnerError
 from saket_os.settings import Auth, JobSettings, ProviderName
 
 ENV_FILE = Path(".env")
@@ -87,7 +87,7 @@ def local_environment(process: Mapping[str, str], env_file: Path = ENV_FILE) -> 
 def need(setting: Setting, environment: Mapping[str, str], reason: str) -> str:
     value = environment.get(setting, "").strip()
     if not value:
-        raise OwnerError(f"{setting} is missing. {reason}. docs/SETUP.md says how to get it")
+        raise MissingError(f"{setting} is missing. {reason}. docs/SETUP.md says how to get it")
     return value
 
 

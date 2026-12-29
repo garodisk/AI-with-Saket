@@ -77,6 +77,8 @@ def test_every_option_that_spends_is_known() -> None:
         ("video add talk pyproject.toml", "name in the inbox"),
         ("video new ../secret.mov", "name in the inbox"),
         ("newsletter revise my private words here", "has a mistake"),
+        ("publish send", "one post and its code"),
+        ("publish send x-1", "one post and its code"),
     ],
 )
 def test_what_the_cloud_refuses(
@@ -142,6 +144,21 @@ def test_a_failure_is_told_and_the_owners_words_stay_out_of_the_log(
         "Saket OS: a command failed",
     ]
     assert "belongs to the job send" in world.mail.sent[-1][1]
+
+
+def test_a_reason_that_quotes_something_goes_by_email_only(
+    world: World, github: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fails(_options: argparse.Namespace) -> int:
+        raise OwnerError('The bar "Secret plan" must show its own value')
+
+    monkeypatch.setattr(drafts, "run_list", fails)
+    world.mail.sent.clear()
+    assert github("content", "drafts list") == 1
+    said = capsys.readouterr()
+    assert "Secret plan" not in said.out + said.err
+    assert "the reason is in the email" in said.err
+    assert 'The bar "Secret plan"' in world.mail.sent[-1][1]
 
 
 def test_nobody_runs_it_elsewhere(capsys: pytest.CaptureFixture[str]) -> None:

@@ -22,7 +22,7 @@ from saket_os.video.changes import ChangeError
 from saket_os.video.deliver import Manifest, manifest_path, note_approvals, opened
 from saket_os.video.ffmpeg import look_at, run
 from saket_os.video.plan import first_version, length_cuts, version_timeline
-from saket_os.video.project import Cut, CutReason, Media, Transition, Version, load_project
+from saket_os.video.project import Cut, CutReason, Media, Project, Transition, Version, load_project
 from saket_os.video.render import Render, review_file
 from saket_os.video.settings import VideoSettings
 from saket_os.video.takes import (
@@ -310,6 +310,8 @@ def test_a_project_goes_to_drive_and_can_be_edited_on_another_computer(
     assert main(["video", "add", "talk", str(clip), *licensed]) == 1  # without its page
     licensed += ["--source-url", "https://example.com/pic"]
     assert main(["video", "add", "talk", str(clip), *licensed]) == 0
+    there = load(world.store, "videos/talk/project.json", Project)
+    assert there and "pic" in {media.name for media in there.media}  # for a change from elsewhere
     show = change(Action.SHOW_FILE, first=26, last=30, file="pic")
     world.model.answers[Changes] = Changes(changes=[show], cannot_do="")
     assert main(["video", "revise", "talk", "show my picture"]) == 0

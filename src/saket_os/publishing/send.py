@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from saket_os.errors import OwnerError, ServiceError, UncertainError
+from saket_os.errors import MissingError, OwnerError, ServiceError, UncertainError
 from saket_os.publishing.buffer import (
     BufferState,
     Channel,
@@ -30,6 +30,7 @@ from saket_os.publishing.posts import (
 )
 from saket_os.publishing.prepare import check_origin, is_open
 from saket_os.publishing.settings import PublishingSettings, Route, Send
+from saket_os.safe_log import show_private
 from saket_os.settings import RunMode
 from saket_os.store import checksum
 from saket_os.workspace import Workspace
@@ -207,7 +208,7 @@ class Sender:
             return
         try:
             video = self.workspace.uploader().finished(post.upload.address, post.upload.size)
-        except ServiceError:
+        except (ServiceError, MissingError):
             return  # the session is over or nobody answers, so the owner looks in YouTube Studio
         if video:
             post.state, post.buffer_id = State.HANDED_OVER, video
@@ -232,7 +233,11 @@ class Sender:
             if post.state is not State.HANDED_OVER:
                 continue
             straight = post.public.through is Route.YOUTUBE
-            there = self.workspace.uploader() if straight else self.publisher
+            try:
+                there = self.workspace.uploader() if straight else self.publisher
+            except MissingError:
+                show_private(f"{post.id} wasn't looked at. That needs the sign-in to YouTube")
+                continue
             seen = there.look(post.buffer_id)
             match seen.state:
                 case BufferState.PUBLISHED:

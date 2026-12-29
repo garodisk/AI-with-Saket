@@ -7,9 +7,11 @@ import pytest
 from saket_os.cli import main
 from saket_os.drafts import commands as drafts
 from saket_os.drafts.book import load_book, read_text
-from saket_os.feedback import Verdict, commands, liked_texts, load_feedback
+from saket_os.feedback import Verdict, commands, load_feedback
+from saket_os.feedback.examples import liked_texts
 from saket_os.newsletter import commands as newsletter
 from saket_os.preferences import load_preferences
+from saket_os.research.ledger import correct
 from saket_os.visuals import commands as visuals
 from tests.test_drafts import MONDAY, world
 from tests.world import World
@@ -55,6 +57,13 @@ def test_liked_drafts_become_examples_until_the_owner_thinks_again(desk: World) 
     given = json.loads(desk.model.asked[-1].evidence)
     assert given["earlier_drafts_the_owner_liked"] == [liked]
     assert main(["feedback", "add", "linkedin-1", "on second thought", "--disliked"]) == 0
+    assert liked_texts(desk.store) == []
+
+
+def test_a_liked_draft_with_a_corrected_fact_is_no_example(desk: World) -> None:
+    assert main(["feedback", "add", "linkedin-1", "--liked"]) == 0
+    draft = load_book(desk.store, MONDAY).find("linkedin-1")
+    correct(desk.workspace(), MONDAY, next(iter(draft.latest.claims)), "")
     assert liked_texts(desk.store) == []
 
 

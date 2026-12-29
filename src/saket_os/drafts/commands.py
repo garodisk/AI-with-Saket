@@ -9,6 +9,7 @@ from saket_os.drafts.writing import SAMPLES, DraftWriter
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
 from saket_os.feedback import asked_for
+from saket_os.feedback.examples import liked_texts
 from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.options import add_mode
 from saket_os.research.answers import Ideas, Language
@@ -71,6 +72,7 @@ def writer_for(workspace: Workspace, edition: str) -> DraftWriter:
         book,
         workspace.now,
         "\n".join(own),
+        liked_texts(workspace.store),
     )
 
 

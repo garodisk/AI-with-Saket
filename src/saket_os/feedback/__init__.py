@@ -12,8 +12,6 @@ from saket_os.evidence import Record
 from saket_os.store import Store, load, save
 
 PATH = "feedback.json"
-MOST_EXAMPLES = 3
-LONGEST_EXAMPLE = 3000
 
 
 class Verdict(StrEnum):
@@ -52,16 +50,3 @@ def asked_for(store: Store, at: datetime, batch: str, piece: str, version: int, 
         at=at, batch=batch, piece=piece, version=version, verdict=Verdict.CHANGE, words=words
     )
     note(store, said)
-
-
-def liked_texts(store: Store) -> list[str]:
-    """The newest drafts they liked, as they were then. A later "disliked" takes one out."""
-    last: dict[tuple[str, str, int], Said] = {}
-    for said in load_feedback(store).said:
-        if said.verdict is not Verdict.CHANGE:
-            key = (said.batch, said.piece, said.version)
-            last.pop(key, None)
-            last[key] = said
-    liked = [said.file for said in last.values() if said.verdict is Verdict.LIKED and said.file]
-    found = [store.read(file) for file in reversed(liked)]
-    return [text.decode()[:LONGEST_EXAMPLE] for text in found if text][:MOST_EXAMPLES]
