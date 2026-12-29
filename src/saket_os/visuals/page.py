@@ -3,6 +3,7 @@
 import base64
 from collections.abc import Sequence
 from functools import cache
+from html import escape
 
 from saket_os.visuals.svg import DEVANAGARI, FONTS, HINDI, LATIN, STYLES, WEIGHTS
 
@@ -23,15 +24,18 @@ def font_faces(family: str) -> str:
 
 def sheet(svgs: Sequence[str], width: int, height: int) -> str:
     """One page for each picture, in exactly its size."""
-    fonts = font_faces(LATIN)
-    if any(DEVANAGARI.search(svg) for svg in svgs):
-        fonts += font_faces(HINDI)
     style = (
-        f"{fonts}@page{{size:{width}px {height}px;margin:0}}"
+        f"@page{{size:{width}px {height}px;margin:0}}"
         "html,body{margin:0;padding:0}svg{display:block;break-after:page}svg:last-child{break-after:auto}"
     )
     body = "".join(svgs)
+    return with_fonts(body, "", style)
+
+
+def with_fonts(body: str, title: str, style: str) -> str:
+    """A whole page that needs nothing from outside. Hindi letters are added if it has any."""
+    fonts = font_faces(LATIN) + (font_faces(HINDI) if DEVANAGARI.search(body) else "")
     return (
-        f'<!doctype html><html lang="en"><head><meta charset="utf-8"><style>{style}</style></head>'
-        f"<body>{body}</body></html>"
+        f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{escape(title)}</title>'
+        f"<style>{fonts}{style}</style></head><body>{body}</body></html>"
     )

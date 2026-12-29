@@ -95,7 +95,7 @@ The report ends with a table, for each kind of source: how much was found, shown
 - The eight files are `research.md`, `executive-summary.md`, `sources.jsonl`, `ideas.json`, `learning.md`, `experiments.md`, `trends.md` and `newsletter.md`. `manifest.json` holds coverage, gaps, usage, cost, checksums and what was sent. `state/` holds each finished step.
 - **Again after an interruption:** a finished step is read back, not paid for again.
 - **Again after delivery:** nothing happens, unless a report came late. `--new-revision` makes another whole edition for the same week, in a folder ending in `-r2`.
-- **From practice to Drive:** `research to-drive` copies a finished practice edition. The first of a week becomes that week's edition and sends its one alert. A later one becomes a revision there, without an alert.
+- **From practice to Drive:** `research to-drive` copies a finished practice edition. The first of a week becomes that week's edition and sends its one email. A later one becomes a revision there, without an email. The PDF is made again there.
 - **Early editions:** if an edition was made before Monday 21:00, the evening run adds `late-additions.md` with what happened since, and its sources in `late-sources.jsonl`. If nothing since then could be supported, the next edition covers that time instead. It leaves the eight files alone and sends no second alert.
 - **The owner's edits:** a file that no longer matches what was delivered is never overwritten.
 - **No supported claim:** no edition and no files. The next run looks again from the start.
@@ -116,9 +116,21 @@ A finished edition is never changed by the program. What renews it becomes a new
 
 A source that is down, empty, switched off, without a credential, out of credit or too short to cover the period is listed in the summary, the report and the trends. It never stops the edition. Only the writing provider and storage can.
 
-## Alerts
+## The weekly PDF
 
-- One per edition, sent after all eight files are saved: the week, a link and the number of gaps. No report content.
+`this-week-in-ai-private-<edition>.pdf` is the edition as one document to read, in its folder next to the eight files. It is private: it holds what people said on X and Instagram, and the owner's ideas.
+
+- **What is in it:** the five highlights, the summary, a reading list, the whole report, what was said on X, Instagram and YouTube, experiments, learning, ideas, what is missing, and what it cost. Every citation is a link.
+- **The reading list** is chosen by the model from the sources the edition read, in three groups: first, next, and when there is time. Each entry says what the owner can do after reading it. A figure in it must be in a claim of that source. If the model can't answer, the sources with the most claims are listed instead.
+- **From the files as they are.** `research pdf` makes it again with the owner's edits, without a model unless the reading list is missing.
+- **Never in the way:** if it can't be made, the edition is delivered without it, and the email says so.
+- It is made with Chrome on the same computer, without a network.
+
+## Emails
+
+- One per edition, to the owner's own address, sent after everything is saved. Its subject is "This Week in AI", with the date. It holds the five highlights, a link to the private folder, the number of gaps, the cost and the PDF.
+- A PDF over 17 MB isn't attached. The link leads to it.
+- A revision sends none. `research pdf --email` sends the edition that counts when the owner asks.
 - It is recorded before it is sent. If the answer is lost, it counts as sent, so an alert can be missed but never repeated. A clear refusal is tried again by the next run.
 - An edition that fails sends one alert that names the kind of problem. On Monday only the later run does. A failed collection shows as failed on GitHub and sends nothing, because the next one covers it.
 

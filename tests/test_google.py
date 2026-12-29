@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 from saket_os import workspace
+from saket_os.alerts import Attachment
 from saket_os.errors import OwnerError, UncertainError
 from saket_os.google.commands import run_sign_in, save_refresh_token
 from saket_os.google.drive import FOLDER_TYPE, DriveStore
@@ -253,6 +254,17 @@ def test_the_alert_goes_to_the_fixed_address_once() -> None:
     assert message["To"] == "owner@example.com"
     assert message["Subject"] == "Ready"
     assert len(service.requests) == 2
+
+
+def test_an_email_can_carry_a_pdf() -> None:
+    service = Service(httpx.Response(200, json=TOKEN), httpx.Response(200, json={"id": "m"}))
+    alerts = GmailAlerts(access(service.http), service.http, "owner@example.com")
+    alerts.send("Ready — today", "Read it", Attachment("week.pdf", b"%PDF made-up"))
+    message = message_from_bytes(base64.urlsafe_b64decode(service.sent()["raw"]))
+    text, pdf = [part for part in message.walk() if not part.is_multipart()]
+    assert "Read it" in str(text.get_payload())
+    assert (pdf.get_content_type(), pdf.get_filename()) == ("application/pdf", "week.pdf")
+    assert pdf.get_payload(decode=True) == b"%PDF made-up"
 
 
 def test_signing_in_saves_only_the_token_and_shows_nothing(

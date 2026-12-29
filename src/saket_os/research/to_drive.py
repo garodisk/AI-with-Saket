@@ -18,6 +18,8 @@ from saket_os.settings import RunMode
 from saket_os.store import Store, load, save
 from saket_os.workspace import Workspace
 
+SKIPPED = ("manifest.json", "state")
+
 
 def to_drive(
     practice: Store,
@@ -53,17 +55,21 @@ def to_drive(
                 "edition": next_revision(workspace, week) if present else week,
                 "mode": RunMode.PRODUCTION,
                 "alert": None,
+                "pdf": "",
                 "based_on": same.edition if same else "",
             }
         )
         old, new = f"{FOLDER}/{name}", f"{FOLDER}/{there.edition}"
-        files = [file for file in practice.names(old) if file not in ("manifest.json", "state")]
-        for file in [*files, *(f"state/{step}" for step in practice.names(f"{old}/state"))]:
+        names = [f for f in practice.names(old) if f not in SKIPPED and not f.endswith(".pdf")]
+        for file in [*names, *(f"state/{step}" for step in practice.names(f"{old}/state"))]:
             workspace.store.write(f"{new}/{file}", practice.read(f"{old}/{file}") or b"")
         save(workspace.store, manifest_path(there.edition), there)  # last: from here on it exists
         use(workspace, there)
         write_history(workspace)
     # If only the alert was missing, the files may have been edited in Drive since. They stay.
+    run = Run(workspace, settings, sources, there, began=workspace.now())
+    if not there.pdf:
+        run.make_pdf()
     if there.edition == week:
-        Run(workspace, settings, sources, there, began=workspace.now()).alert()
+        run.alert()
     return there

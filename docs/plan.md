@@ -228,7 +228,7 @@ Agreed on 2026-12-29, in this order, on `dev`. Each ends with tests, `STATUS.md`
 |---|---|---|---|
 | 1 | (Built) Versions, and a new look at one part. Reports by Grok and Muse | Saved steps, checksums, `-r2` editions, Muse's report | No finished edition is changed any more, one pointer and a history, `research refresh`. X from Grok's report, with paid searches off |
 | 2 | Visual engine (built) | Cards for videos | Templates for carousels, diagrams, charts, comparisons and covers, as SVG, PNG and PDF, with their source, credits and alt text |
-| 3 | Private weekly PDF | Drive and a plain alert | One designed PDF in the edition's folder, sent by email with five highlights |
+| 3 | Private weekly PDF (built) | Drive and a plain alert | One designed PDF in the edition's folder, sent by email with five highlights |
 | 4 | Newsletter package | One Markdown draft for each place | `my-take.md`, preview text, a deep dive, HTML, a LinkedIn and a Substack version, images, and changes to one section only |
 | 5 | Gemini images | Spending limits and records | A paid key of its own with $5 a month, for covers and illustrations |
 | 6 | Channel rules and YouTube | Buffer, and approval of exact content | What each channel takes, images on posts, YouTube directly |

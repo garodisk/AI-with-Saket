@@ -3,6 +3,7 @@
 A batch is a research edition or one item from the inbox. Both keep their evidence the same way.
 """
 
+from collections.abc import Callable
 from datetime import datetime
 
 from pydantic import Field
@@ -53,14 +54,22 @@ def batch_material(store: Store, batch: str, private: bool = False) -> Material:
 
     What came from the owner's bookmarks is left out, unless `private` asks for it.
     """
+
+    def wanted(line: LedgerLine) -> bool:
+        # How others present things is inspiration for the owner, never a fact for a draft.
+        return line.kind != SourceKind.INSTAGRAM and (
+            private or line.access != Access.PRIVATE_EXPORT
+        )
+
+    return _read(store, batch, wanted)
+
+
+def _read(store: Store, batch: str, wanted: Callable[[LedgerLine], bool]) -> Material:
     content = store.read(f"{home(batch)}/sources.jsonl")
     if content is None:
         raise OwnerError(f"{batch} has no sources.jsonl")
     every = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
-    # How others present things is inspiration for the owner, never a fact for a draft.
-    lines = [line for line in every if line.kind != SourceKind.INSTAGRAM]
-    if not private:
-        lines = [line for line in lines if line.access != Access.PRIVATE_EXPORT]
+    lines = [line for line in every if wanted(line)]
     claims = [
         Claim(
             id=claim.id,
@@ -91,6 +100,11 @@ def batch_material(store: Store, batch: str, private: bool = False) -> Material:
         for line in lines
     }
     return Material(corrected(store, batch, claims), sources)
+
+
+def private_material(store: Store, batch: str) -> Material:
+    """Everything in the file, with Instagram and the owner's bookmarks. For the owner only."""
+    return _read(store, batch, lambda _line: True)
 
 
 def corrected(store: Store, batch: str, claims: list[Claim]) -> dict[str, Claim]:

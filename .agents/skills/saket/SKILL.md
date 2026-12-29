@@ -20,9 +20,10 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 |---|---|
 | This week's report | `research run`. If the week already has one, say so and offer `--new-revision`. Then read `executive-summary.md` in the edition's folder and tell them the main points, the gaps and the cost |
 | One part of the week renewed: X, Instagram, YouTube, the news since then, or where the news came from | `research refresh x`, or `instagram`, `youtube`, `news`, `first-sources`. It makes a new edition next to the old one. Then offer `drafts create` for the newsletter. X itself is only searched with `--paid`: show the amount from `--estimate` and ask first |
+| The week as one PDF, or by email again | `research pdf`. With `--email` it goes to their own address, so only when they ask for the email. It is private: never offer it as the newsletter |
 | Which versions there are, or to go back | `research versions`, `research use <edition>` |
 | Whether Grok's or Muse's report has come | `research reports`. If it is late, `research run` again adds it |
-| A practice edition in Drive | `research to-drive <edition>`, without `--mode`. It also sends the alert email |
+| A practice edition in Drive | `research to-drive <edition>`, without `--mode`. It also sends them the email with the PDF, if it is the week's first |
 | What is new in the last day or two | `research latest --hours 48`. Pick the 5 to 8 that matter to them, say why, and link each. These are headlines, not checked claims: say so |
 | A link or a thought turned into a post | `inbox draft "<link, or their exact words>"`. It prints a name. Then `drafts list --edition <name>` and `drafts show linkedin-1 --edition <name>` |
 | The week's drafts | `drafts create`, then `drafts list` |

@@ -80,6 +80,7 @@ class Manifest(Record):
     usage: dict[str, UsageLine] = Field(default_factory=dict)
     files: dict[str, str] = Field(default_factory=dict)  # name and checksum, as delivered
     kept_edits: list[str] = Field(default_factory=list)
+    pdf: str = ""  # its name, once it is made. It is made from the files, so it isn't one of them
     alert: AlertRecord | None = None
     failure_alert: AlertRecord | None = None
     late: Late | None = None

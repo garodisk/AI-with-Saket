@@ -124,7 +124,7 @@ def test_only_the_last_try_sends_an_alert_about_a_failure(
     del world.model.answers[Report]
     assert main(["research", "run"]) == 0
     assert [subject for subject, _ in world.mail.sent][1:] == [
-        "Research edition 2026-12-28 is ready"
+        "This Week in AI — December 28, 2026"
     ]
 
 

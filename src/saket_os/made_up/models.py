@@ -47,6 +47,7 @@ from saket_os.research.answers import (
     VideoNote,
     VideoNotes,
 )
+from saket_os.research.reading import Priority, Reading, ReadingList
 from saket_os.video.answers import (
     Action,
     Aside,
@@ -430,3 +431,16 @@ def _plan(material: Material, request: Request[Any]) -> Plan:
         page(Layout.CLOSING),
     ]
     return Plan(title="A made-up visual", pages=[single[kind]] if kind in single else whole)
+
+
+@answers(ReadingList)
+def _reading(material: Material, _request: Request[Any]) -> ReadingList:
+    skipped = {"x_post", "instagram", "owner"}
+    ids = [source["id"] for source in material["sources"] if source["kind"] not in skipped]
+    order = [Priority.FIRST, Priority.NEXT, Priority.LATER]
+    return ReadingList(
+        items=[
+            Reading(source_id=name, priority=order[min(n, 2)], why="A made-up reason to read it")
+            for n, name in enumerate(ids[:8])
+        ]
+    )

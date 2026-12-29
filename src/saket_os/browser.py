@@ -21,6 +21,7 @@ PLACES = (
 )
 NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
 LONGEST_SECONDS = 120
+PDF = ("--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=out.pdf")
 AT_ONCE = 4
 
 
@@ -44,7 +45,7 @@ class Chrome:
     program: str
 
     def pdf(self, page: str) -> bytes:
-        return self._run(page, "out.pdf", ["--no-pdf-header-footer", "--print-to-pdf=out.pdf"])
+        return self._run(page, "out.pdf", PDF)
 
     def pngs(self, pages: Sequence[str], width: int, height: int) -> list[bytes]:
         options = [f"--window-size={width},{height}", "--screenshot=out.png", "--hide-scrollbars"]

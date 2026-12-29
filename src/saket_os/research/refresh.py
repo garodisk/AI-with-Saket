@@ -337,6 +337,7 @@ def refresh(
         )
     work.write(parts)
     manifest.refreshed = [part.component for part in parts]
+    run.make_pdf()
     run.delivered()
     return manifest
 

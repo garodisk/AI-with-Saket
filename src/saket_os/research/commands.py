@@ -16,6 +16,7 @@ from saket_os.publishing.outdated import withdraw_outdated
 from saket_os.research.collect import collect, collected_between
 from saket_os.research.edition import (
     Outcome,
+    Run,
     report_failure,
     revision_name,
     run_edition,
@@ -44,7 +45,7 @@ from saket_os.research.versions import (
 )
 from saket_os.research.x_discovery import best_posts, discover, forget_old, numbers_line
 from saket_os.research.youtube import ChosenVideos
-from saket_os.safe_log import Event, log, show_private
+from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import RunMode, load_provider_settings
 from saket_os.spending import load_spending_settings, show_used
 from saket_os.workspace import Workspace, open_workspace
@@ -117,6 +118,12 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     )
     drive.add_argument("edition", help="the name of its folder, such as 2026-12-28")
     drive.set_defaults(run=run_to_drive)
+
+    pdf = actions.add_parser("pdf", help="make an edition's private PDF again, and email it")
+    add_mode(pdf)
+    pdf.add_argument("--edition", help="its name. The one that counts if left out")
+    pdf.add_argument("--email", action="store_true", help="also send it to your own address")
+    pdf.set_defaults(run=run_pdf)
 
     x = actions.add_parser("x", help="search X now, and show the best posts at this computer")
     add_mode(x)
@@ -298,6 +305,21 @@ def run_use(options: argparse.Namespace) -> int:
     write_history(workspace)
     withdraw_outdated(workspace)
     _log(Outcome.ALREADY_DELIVERED, manifest)
+    return 0
+
+
+def run_pdf(options: argparse.Namespace) -> int:
+    """From the files as they are now, with the owner's edits. The email goes to the owner only."""
+    workspace = open_workspace(options.mode)
+    if options.email and workspace.mode is not RunMode.PRODUCTION:
+        raise OwnerError("An email needs --mode production")
+    manifest = finished(workspace, options.edition)
+    run = Run(workspace, load_research_settings(), load_sources(), manifest, began=workspace.now())
+    run.write_pdf()
+    if options.email:
+        workspace.alerts.send(*run.letter())
+    log(Event.EDITION, name=PublicId(manifest.edition), pdf=True, emailed=options.email)
+    show_private(f"Open it: {workspace.store.link(run.folder)}/{manifest.pdf}")
     return 0
 
 

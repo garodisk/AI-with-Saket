@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from saket_os.alerts import Attachment
 from saket_os.editions import NEW_YORK
 from saket_os.inbox.folder import MadeUpInbox
 from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
@@ -60,12 +61,14 @@ class MemoryStore:
 @dataclass
 class Mailbox:
     sent: list[tuple[str, str]] = field(default_factory=list)
+    attached: list[Attachment | None] = field(default_factory=list)
     error: Exception | None = None
 
-    def send(self, subject: str, body: str) -> None:
+    def send(self, subject: str, body: str, attachment: Attachment | None = None) -> None:
         if self.error:
             raise self.error
         self.sent.append((subject, body))
+        self.attached.append(attachment)
 
 
 @dataclass

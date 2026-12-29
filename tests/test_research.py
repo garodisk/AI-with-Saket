@@ -58,6 +58,7 @@ from saket_os.research.edition import (
     report_failure,
     run_edition,
 )
+from saket_os.research.reading import ReadingList
 from saket_os.research.settings import (
     Feed,
     SourceSettings,
@@ -307,13 +308,17 @@ def test_an_edition_has_eight_files_whose_sources_all_exist() -> None:
     assert manifest.until.astimezone(UTC) == datetime(2026, 12, 29, 2, tzinfo=UTC)
 
 
-def test_the_alert_has_a_link_and_no_report_text() -> None:
+def test_the_email_has_the_highlights_a_link_and_the_pdf() -> None:
     world = World()
     run(world)
     [(subject, body)] = world.mail.sent
+    [pdf] = world.mail.attached
+    assert subject == "This Week in AI — December 28, 2026"
     assert f"https://drive.test/{FOLDER}" in body
-    for word in ("Lantern", "PaperKite", "assistant"):
-        assert word not in subject + body
+    assert "\n5. " in body
+    assert pdf
+    assert pdf.name == "this-week-in-ai-private-2026-12-28.pdf"
+    assert pdf.content == world.store.files[f"{FOLDER}/{pdf.name}"]
 
 
 def test_a_second_run_does_nothing() -> None:
@@ -357,7 +362,9 @@ def test_finished_steps_are_not_paid_for_twice() -> None:
     del world.model.answers[Newsletter]
     asked = len(world.model.asked)
     run(world)
-    assert [request.output for request in world.model.asked[asked:]] == [Newsletter]
+    # Only what was missing, and the reading list that follows it.
+    outputs = [request.output for request in world.model.asked[asked:]]
+    assert outputs == [Newsletter, ReadingList]
 
 
 def test_an_alert_that_may_have_been_sent_is_never_sent_again() -> None:

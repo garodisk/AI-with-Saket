@@ -66,6 +66,12 @@ Open `data/dry-run/editions/<Monday's date>/`:
 
 In the cloud, open **Actions**, **Research**, **Run workflow**. It works from the GitHub app on a phone too. The email links to the Drive folder.
 
+### Read it as one PDF
+
+Each edition also has `this-week-in-ai-private-<edition>.pdf` in its folder: the highlights, a reading list in order, the whole report, X, Instagram and YouTube, experiments, learning, ideas and costs. The weekly email has it attached. Keep it to yourself: it isn't the newsletter.
+
+After you edit a file, `uv run saket research pdf --mode production` makes the PDF again. Add `--email` to have it sent to your own address.
+
 ### Look again at a part of it
 
 You don't have to make a week again because one source was missing or late:
@@ -87,7 +93,7 @@ A newsletter that you had approved needs a new approval when its research was re
 
 ### Move a practice edition to Drive
 
-`uv run saket research to-drive 2026-12-28-r2` copies a finished dry-run edition to your Drive. The first one of a week becomes that week's edition and sends the usual email. A later one is added next to it as a revision.
+`uv run saket research to-drive 2026-12-28-r2` copies a finished dry-run edition to your Drive. The first one of a week becomes that week's edition and sends the usual email with the PDF. A later one is added next to it as a revision.
 
 ### See what is new today
 

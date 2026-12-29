@@ -3,15 +3,15 @@
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from itertools import batched
 
 from pydantic import BaseModel, Field
 
-from saket_os.alerts import AlertRecord, send_once
-from saket_os.costs import charged, collected_before, cost_lines, usd, warnings
+from saket_os.alerts import AlertRecord, Attachment, send_once
+from saket_os.costs import NAMES, charged, collected_before, cost_lines, usd, warnings
 from saket_os.decisions import accepted_decisions
 from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
@@ -38,6 +38,7 @@ from saket_os.research.collect import (
     collected_between,
 )
 from saket_os.research.first_sources import FirstSources, find_first_sources
+from saket_os.research.ledger import private_material
 from saket_os.research.outside import (
     EVERY,
     INSTAGRAM,
@@ -47,6 +48,7 @@ from saket_os.research.outside import (
     reports_up_to,
     sources_of,
 )
+from saket_os.research.reading import ReadingList, by_count, choose, readable
 from saket_os.research.reports import Brought, bring_in
 from saket_os.research.settings import ResearchSettings, SourceSettings
 from saket_os.research.shortlist import about, shortlist
@@ -75,6 +77,7 @@ from saket_os.research.versions import (
     use,
     write_history,
 )
+from saket_os.research.weekly import TITLE, Weekly, highlights, in_words, pdf_name
 from saket_os.research.writing import (
     FILES,
     Coverage,
@@ -99,14 +102,17 @@ from saket_os.research.x_discovery import (
 )
 from saket_os.research.x_ranking import Ranked
 from saket_os.research.youtube import ChosenVideos, choose_videos
+from saket_os.safe_log import log_error
 from saket_os.settings import Job
 from saket_os.store import Delivered, checksum, deliver, load, save
 from saket_os.usage import merged
+from saket_os.visuals.settings import load_visual_settings
 from saket_os.workspace import Workspace
 
 THEMES_FROM_EDITIONS = 4
 LATE = "late"  # the steps of what is added on Monday evening to an early edition
 LEAD_LENGTH = 600
+MOST_ATTACHED = 17_000_000  # Gmail takes 25 MB, and an attachment grows by a third on the way
 
 
 class Outcome(StrEnum):
@@ -617,9 +623,63 @@ class Run:
         coverage = manifest.coverage.model_copy(update={"notes": notes, "cost": spent.lines})
         files = edition_files(drafted, material, manifest.gaps, coverage, instagram)
         self.deliver(files, FILES, "sources.jsonl")
+        self.make_pdf()
         self.alert()
         self.delivered()
         return Outcome.DELIVERED
+
+    def make_pdf(self) -> None:
+        """The private PDF, from the files as they are now. An edition is still one without it."""
+        try:
+            self.write_pdf()
+        except Exception as error:
+            log_error(error)
+
+    def write_pdf(self) -> None:
+        workspace, store = self.workspace, self.workspace.store
+        name = self.manifest.edition
+        files = {f: (store.read(f"{self.folder}/{f}") or b"").decode() for f in FILES}
+        # The same evidence as the files, with the owner's corrections. Instagram's is there too.
+        evidence = private_material(store, name)
+        wanted = replace(evidence, preferences=preferences_text(store))
+        page = Weekly(
+            manifest=self.manifest,
+            files=files,
+            material=evidence,
+            reading=self.reading(wanted),
+            spent=[
+                f"{NAMES.get(a.service, a.service)}: {usd(a.spent)} charged this month, of the "
+                f"{usd(a.limit)} you allow."
+                for a in workspace.accounts()
+            ],
+            look=load_visual_settings(),
+        ).page()
+        content = workspace.printer().pdf(page)
+        self.manifest.pdf = pdf_name(name)
+        store.write(f"{self.folder}/{self.manifest.pdf}", content)
+        self.remember()
+
+    def reading(self, material: Material) -> ReadingList:
+        """Chosen once. If no model can be asked, the most cited originals take its place."""
+
+        def work() -> ReadingList:
+            earlier = self._reading_before(material)
+            return earlier or choose(lambda: self.workspace.provider(Job.WRITE), material)
+
+        try:
+            return self.step("reading", ReadingList, work)
+        except OwnerError:
+            return by_count(material)
+
+    def _reading_before(self, material: Material) -> ReadingList | None:
+        """The list of the edition this one renews, if there is nothing new to read since."""
+        base = load_manifest(self.workspace, self.manifest.based_on or self.manifest.edition)
+        if base is None or base.edition == self.manifest.edition:
+            return None
+        store, folder = self.workspace.store, f"{FOLDER}/{base.edition}"
+        if readable(private_material(store, base.edition)) != readable(material):
+            return None
+        return load(store, f"{folder}/state/{base.steps}-reading.json", ReadingList)
 
     def delivered(self) -> None:
         use(self.workspace, self.manifest)  # first: only a delivered edition can count anyway
@@ -645,27 +705,39 @@ class Run:
                     save(store, f"{folder}/{name}", found.model_copy(update=nothing))
 
     def alert(self) -> None:
+        """The week's one email about its edition."""
+
         def remember(record: AlertRecord | None) -> None:
             self.manifest.alert = record
             self.remember()
 
-        manifest = self.manifest
-        body = (
-            f"The edition for the week of {manifest.edition} is ready.\n\n"
-            f"Open it: {self.workspace.store.link(self.folder)}\n\n"
-            f"Coverage gaps: {len(manifest.gaps)}. The summary lists them.\n"
-        )
+        if self.manifest.alert is None:
+            subject, body, pdf = self.letter()
+            now = self.workspace.now()
+            send_once(self.workspace.alerts, subject, body, None, remember, now, pdf)
+
+    def letter(self) -> tuple[str, str, Attachment | None]:
+        """What the owner gets by email: five highlights, a link and the PDF."""
+        manifest, store = self.manifest, self.workspace.store
+        summary = (store.read(f"{self.folder}/executive-summary.md") or b"").decode()
+        best = highlights(summary)[:5]
+        content = store.read(f"{self.folder}/{manifest.pdf}") if manifest.pdf else None
+        attached = content is not None and len(content) <= MOST_ATTACHED
+        parts = ["\n\n".join(f"{n}. {h.title}\n   {h.point}" for n, h in enumerate(best, 1))]
+        parts.append(f"Everything is in your private folder:\n{store.link(self.folder)}")
+        if attached:
+            parts.append("The whole edition is attached as a PDF.")
+        elif content:
+            parts.append(f"The PDF is too large to attach. It is in the folder: {manifest.pdf}")
+        else:
+            parts.append("The PDF couldn't be made this time. The files are complete.")
+        notes = [f"Coverage gaps: {len(manifest.gaps)}. The PDF and the summary list them."]
         if manifest.services:
-            body += f"Charged for it: {usd(charged(manifest.services))}.\n"
-        body += "".join(f"{warning}\n" for warning in warnings(self.workspace.accounts()))
-        send_once(
-            self.workspace.alerts,
-            f"Research edition {manifest.edition} is ready",
-            body,
-            manifest.alert,
-            remember,
-            self.workspace.now(),
-        )
+            notes.append(f"Charged for it: {usd(charged(manifest.services))}.")
+        notes += warnings(self.workspace.accounts())
+        body = "\n\n".join([*filter(None, parts), "\n".join(notes)]) + "\n"
+        pdf = Attachment(manifest.pdf, content) if content and attached else None
+        return f"{TITLE} — {in_words(manifest.edition)}", body, pdf
 
     def finish_late(self, late: Late) -> Outcome:
         """Adds what happened between an early edition and Monday evening, in its own file.
