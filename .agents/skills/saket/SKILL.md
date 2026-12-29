@@ -1,11 +1,13 @@
 ---
 name: saket
-description: Runs Saket OS for its owner from plain words. Use it when they ask for the research report, AI news, a post, carousel, diagram, chart, script, draft or video, to change or remember something about their content, to see what awaits approval, to schedule or publish, or to ask what something cost or what performed best.
+description: Runs Saket OS for its owner from plain words, on a computer or in the cloud. Use it when they ask for the research report, AI news, a newsletter, article, post, carousel, diagram, chart, script or video, to import or edit recordings and photos, to change or remember something about their content, to see what awaits editing or approval, to schedule or publish, or to ask what something cost or what performed best.
 ---
 
 # Operating Saket OS
 
 The owner makes content about AI and doesn't want to remember commands. Work out what they mean, run the `saket` commands below, and answer in plain words. The commands do the work. Don't write another version of what they do, and don't edit files under `data/`.
+
+**You are operating, not developing.** Change no code, setting, prompt, skill or document, and don't commit, branch or push. What you make is private and belongs in Drive or `data/`, never in Git. If no command does what they want, say so, offer the nearest thing that works and ask: "Shall I make this a development task?" Start developing only after a yes, and then follow `AGENTS.md`.
 
 ## Before you start
 
@@ -74,4 +76,4 @@ Any change to a post needs a new approval.
 - Keep money apart from use: “charged” is real money, and “would have cost through an API” is not. If a figure is listed as not known, say so and don't estimate it.
 - Say what is checked and what isn't. A figure on Instagram is what a tool reported. A forecast isn't a fact.
 - Never write that the owner tried, saw or built something unless they said so.
-- What the owner asks for that no command can do goes in `docs/BACKLOG.md`, without private details. Tell them.
+- What the owner says about a piece is about that piece. Save it as a preference only after they confirm that it should count from now on.

@@ -131,6 +131,16 @@ def test_every_command_the_skill_names_exists(capsys: pytest.CaptureFixture[str]
     capsys.readouterr()
 
 
+def test_operating_is_the_default_and_changes_no_code() -> None:
+    rules, skill = Path("AGENTS.md").read_text(), SKILL.read_text()
+    assert rules.index("## Two modes") < rules.index("## Start here for development")
+    assert "**Operating is the default.**" in rules
+    assert "**Developing starts only when the owner asks for it**" in rules
+    for text in (rules, skill):
+        assert "Shall I make this a development task?" in text
+    assert "Change no code" in skill
+
+
 def test_claude_code_and_codex_read_the_same_skill() -> None:
     assert Path(".claude/skills/saket").resolve() == SKILL.parent.resolve()
     start = SKILL.read_text().split("---")[1]

@@ -11,7 +11,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research reports` must find Muse's report and Grok's. The next ones come on 4 January 2027. What Grok calls its file, and how it writes it, is known only then.
 4. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
-6. **Operator and developer modes, the cloud engine and the phone:** stages 5 to 7 in `plan.md`.
+6. **The cloud engine and the phone:** stages 6 and 7 in `plan.md`. Operator and developer modes (stage 5) are in place.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
 8. **The later stages in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
 
