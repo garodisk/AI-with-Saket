@@ -49,7 +49,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` (orders, and HeyGen's API), `heygen_plan.py` (HeyGen through the owner's plan) |
 | `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `pictures.py` (carousels and documents), `send.py`, `buffer.py`, `by_hand.py` |
 | `src/saket_os/analytics/` | `results.py` (numbers at the same ages), `report.py`, `experiments.py` |
-| `.agents/skills/saket/` | How an agent runs all of this from plain words. `.claude/skills/saket` is a link to it, so both tools read one file |
+| `.agents/skills/` | How an agent runs all of this from plain words. `saket` has the common rules and says which of eight others to read, such as `saket-video`. `.claude/skills/` has links to them, so both tools read the same files |
 | `src/saket_os/research/versions.py`, `refresh.py`, `to_drive.py` | Which editions exist and which one counts, a new one from an old one, and the move from practice to Drive |
 | `src/saket_os/research/weekly.py`, `reading.py` | The private weekly PDF, and the reading list in it. Its look is `config/weekly-pdf.css` |
 | `src/saket_os/markdown.py` | Our own Markdown as safe HTML |

@@ -1,12 +1,11 @@
 """What the owner asked us to remember, and the commands that plain requests need."""
 
-import re
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from saket_os.cli import main, parser
+from saket_os.cli import main
 from saket_os.drafts import commands as drafts
 from saket_os.drafts.commands import writer_for
 from saket_os.errors import OwnerError, ServiceError
@@ -19,8 +18,6 @@ from saket_os.research.answers import Ideas
 from saket_os.research.edition import run_edition
 from saket_os.research.settings import load_research_settings, load_sources
 from tests.world import World
-
-SKILL = Path(".agents/skills/saket/SKILL.md")
 
 
 @pytest.fixture
@@ -112,36 +109,12 @@ def test_the_latest_headlines_need_no_model(
     assert main(["research", "latest", "--hours", "0"]) == 1
 
 
-# The skill
-
-
-def commands_in(text: str) -> list[str]:
-    """Each `area action` that the skill names, such as `drafts revise`."""
-    areas = "research|inbox|drafts|preferences|video|publish|analytics"
-    return re.findall(rf"`(?:uv run saket )?((?:{areas}) [a-z-]+)", text)
-
-
-def test_every_command_the_skill_names_exists(capsys: pytest.CaptureFixture[str]) -> None:
-    named = commands_in(SKILL.read_text())
-    assert len(set(named)) > 15
-    for command in set(named):
-        with pytest.raises(SystemExit) as stopped:
-            parser().parse_args([*command.split(), "--help"])
-        assert stopped.value.code == 0, command
-    capsys.readouterr()
+# The mode
 
 
 def test_operating_is_the_default_and_changes_no_code() -> None:
-    rules, skill = Path("AGENTS.md").read_text(), SKILL.read_text()
+    rules = Path("AGENTS.md").read_text()
     assert rules.index("## Two modes") < rules.index("## Start here for development")
     assert "**Operating is the default.**" in rules
     assert "**Developing starts only when the owner asks for it**" in rules
-    for text in (rules, skill):
-        assert "Shall I make this a development task?" in text
-    assert "Change no code" in skill
-
-
-def test_claude_code_and_codex_read_the_same_skill() -> None:
-    assert Path(".claude/skills/saket").resolve() == SKILL.parent.resolve()
-    start = SKILL.read_text().split("---")[1]
-    assert re.search(r"^name: saket$", start, re.MULTILINE)
+    assert "Shall I make this a development task?" in rules

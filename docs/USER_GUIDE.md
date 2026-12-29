@@ -12,7 +12,7 @@ You don't have to remember any command below. Open this folder in Claude Code or
 - "Edit my latest recording into a 40-second Reel"
 - "Show me everything that waits for my approval" or "What did best last month?"
 
-Both tools read the same instructions, `.agents/skills/saket/SKILL.md`, and run the commands in this guide for you. In Claude Code you can also start with `/saket`. They show you the exact post, channel and time and ask for a yes before anything is published, and show the price before anything that costs money.
+Both tools read the same instructions in `.agents/skills/`: `saket` first, then the one for the job, such as `saket-story-carousel`. They run the commands in this guide for you. In Claude Code you can also start with `/saket`. They show you the exact post, channel and time and ask for a yes before anything is published, and show the price before anything that costs money.
 
 ### What it remembers
 
