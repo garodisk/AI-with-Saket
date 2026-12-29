@@ -18,6 +18,7 @@ Read `../saket/SKILL.md` first, if you haven't in this conversation: it says whi
 | "Include my personal take" | Ask what it is, if they haven't said. `visuals revise story-1 "Add my view: <their exact words>"`. Never write one for them |
 | "Create a Hinglish version" | `visuals adapt story-1 --language hinglish`. It makes a new one |
 | "Make this a more technical LinkedIn document" | `visuals adapt story-1 --for linkedin --look technical` |
+| A practice carousel in Drive, for the phone | `visuals to-drive <edition> story-1`, without `--mode`. It prints the link |
 | Their photo on a slide | `visuals picture story-1 <file or inbox name> --origin own --page 2` |
 
 **Before you show one**

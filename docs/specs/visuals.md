@@ -27,6 +27,7 @@ Colours, sizes, the name at the foot and the last line of a carousel are in `con
 - `visuals revise … --page 3` changes that page only: the program keeps the others as they were, whatever the model answers. A page whose drawing is the same isn't made again.
 - After editing `visual.json`, `visuals render` draws it. The owner's own words and figures aren't refused.
 - If a claim is corrected, the visuals that used it show as outdated.
+- `visuals to-drive` copies practice visuals, all or the named ones, to the same edition in Drive. No model is asked, and a version that is there is never changed.
 
 ## Pictures
 

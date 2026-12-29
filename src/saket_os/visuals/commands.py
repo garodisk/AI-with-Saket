@@ -27,6 +27,7 @@ from saket_os.visuals.pictures import rights, taken_in
 from saket_os.visuals.plan import Arc, Kind, Origin, Size, Story, Visual
 from saket_os.visuals.settings import load_visual_settings
 from saket_os.visuals.story import StoryStudio
+from saket_os.visuals.to_drive import copy_visuals, same_edition
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -60,6 +61,10 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     make.add_argument("--audience", type=Audience, choices=list(Audience))
     ideas = action("ideas", "show the week's best stories for carousels", run_ideas, False)
     ideas.add_argument("--again", action="store_true", help="find new ones in the same research")
+    drive = actions.add_parser("to-drive", help="copy practice visuals to Drive")
+    drive.add_argument("edition", help="the practice edition, such as 2026-12-28-r2")
+    drive.add_argument("visuals", nargs="*", help="such as story-1. All of them if left out")
+    drive.set_defaults(run=run_to_drive)
     revise = action("revise", "make a new version, as you ask in plain words", run_revise)
     revise.add_argument("request")
     revise.add_argument("--page", type=int, help="change only this page")
@@ -155,6 +160,20 @@ def run_ideas(options: argparse.Namespace) -> int:
         found = find_ideas(workspace, batch)
     log(Event.VISUAL, edition=PublicId(batch), carousel_ideas=len(found.ideas))
     show_private(ideas_as_text(workspace.store, batch))
+    return 0
+
+
+def run_to_drive(options: argparse.Namespace) -> int:
+    practice = open_workspace(RunMode.DRY_RUN).store
+    workspace = open_workspace(RunMode.PRODUCTION)
+    edition = same_edition(practice, workspace, options.edition)
+    copy_visuals(practice, workspace.store, options.edition, edition, options.visuals)
+    shelf = load_shelf(workspace.store, edition)
+    names = options.visuals or [made.id for made in shelf.visuals]
+    log(Event.VISUAL, edition=PublicId(edition), in_drive=len(names))
+    for name in names:
+        place = version_place(edition, name, shelf.find(name).latest.number)
+        show_private(f"{name}: {workspace.store.link(place)}")
     return 0
 
 

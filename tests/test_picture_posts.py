@@ -15,10 +15,14 @@ from saket_os.publishing.buffer import post_input
 from saket_os.publishing.pictures import how_many, opening_of
 from saket_os.publishing.posts import Picture, Post, Queue, State, load_queue, problems
 from saket_os.publishing.settings import PublishingSettings, Service
-from saket_os.store import checksum
+from saket_os.research.versions import load_manifest, manifest_path
+from saket_os.settings import RunMode
+from saket_os.store import checksum, save
 from saket_os.video.commands import _drawn
 from saket_os.visuals import commands as visuals
+from saket_os.visuals.book import load_shelf
 from tests.test_publishing import Studio, public, settings, studio
+from tests.world import World
 
 __all__ = ["settings", "studio"]  # fixtures
 
@@ -218,3 +222,40 @@ def test_a_finished_visual_can_be_shown_in_a_video(told: Studio) -> None:
     assert main(["drafts", "correct", claim, "--withdraw"]) == 0
     with pytest.raises(OwnerError, match="was corrected"):
         _drawn(workspace, wanted("story-1"))
+
+
+def test_chosen_practice_visuals_go_to_drive_and_what_is_there_never_changes(
+    told: Studio, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["visuals", "make", "story", "--idea", "1"]) == 0  # story-2
+    drive = World()
+    manifest = load_manifest(told.world.workspace(), "2026-12-28")
+    assert manifest
+    there = manifest.model_copy(update={"edition": "2026-12-28-r2"})
+    save(drive.store, manifest_path("2026-12-28-r2"), there)
+    spaces = {RunMode.DRY_RUN: told.world.workspace(), RunMode.PRODUCTION: drive.workspace()}
+    monkeypatch.setattr(visuals, "open_workspace", spaces.__getitem__)
+    asked = len(told.world.model.asked)
+
+    def copy(*names: str) -> int:
+        return main(["visuals", "to-drive", "2026-12-28", *names])
+
+    assert copy("story-9") == 1
+    assert not [name for name in drive.store.files if name.startswith("visuals/")]
+    assert copy("story-2") == 0
+    assert "story-2: " in capsys.readouterr().out
+    place = "visuals/2026-12-28-r2"
+    assert not [name for name in drive.store.files if name.startswith(f"{place}/story-1/")]
+    assert [made.id for made in load_shelf(drive.store, "2026-12-28-r2").visuals] == ["story-2"]
+    before = dict(drive.store.files)
+    assert copy("story-1") == 0
+    assert [made.id for made in load_shelf(drive.store, "2026-12-28-r2").visuals] == [
+        "story-1",
+        "story-2",
+    ]
+    assert all(drive.store.files[n] == before[n] for n in before if "/story-2/" in n)
+    page = "story-1/v1/page-1.png"
+    assert (
+        drive.store.files[f"{place}/{page}"] == told.world.store.files[f"visuals/2026-12-28/{page}"]
+    )
+    assert len(told.world.model.asked) == asked

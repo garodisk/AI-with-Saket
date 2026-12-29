@@ -263,6 +263,7 @@ A story for Instagram: a hook, one beat on each slide, drawn scenes and a last l
 | One of the other openings on the first slide | `… visuals hook story-1 2` |
 | Other colours, with the same words and pictures | `… visuals look story-1 cinematic`, or `--tone cream --page 2` for one slide |
 | The same story in another language, or for LinkedIn | `… visuals adapt story-1 --language hinglish`, `… visuals adapt story-1 --for linkedin` |
+| To put practice carousels or charts in Drive | `uv run saket visuals to-drive 2026-12-28 story-1`, after `research to-drive`. All of them if you name none |
 | Your photo on a slide | `… visuals picture story-1 photo.jpg --origin own --page 2` |
 
 Read `storyboard.md` first: it has the story, the other openings, the caption, and what no source clearly supports.
