@@ -1,8 +1,11 @@
 """Made-up speech, recordings and avatars, for offline runs."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from PIL import Image
+
+from saket_os.google.photos import Picked, Picking, PickKind, Readiness
 from saket_os.inbox.folder import CLIPS
 from saket_os.speech import Transcript, evenly_timed
 from saket_os.video.avatar import Look, Progress
@@ -43,6 +46,34 @@ def made_up_recording(path: Path, seconds: float = 13, size: str = "540x960") ->
         path.parent,
     )
     return path
+
+
+class MadeUpPhotos:
+    """Two files that somebody picked: a recording and a photo."""
+
+    def begin(self, most: int) -> Picking:
+        until = datetime.now(UTC) + timedelta(days=1)
+        link = "https://photos.google.com/made-up-picker"
+        return Picking(id="made-up", link=link, until=until, most=most)
+
+    def look(self, picking: Picking) -> Picking:
+        return picking.model_copy(update={"chosen": True})
+
+    def picked(self, picking: Picking) -> list[Picked]:
+        def one(name: str, kind: PickKind) -> Picked:
+            taken = datetime(2026, 12, 27, 15, tzinfo=UTC)
+            return Picked(name, name, kind, taken, 540, 960, Readiness.READY, address=name)
+
+        return [one("made-up.mp4", PickKind.VIDEO), one("made-up.jpg", PickKind.PHOTO)]
+
+    def fetch(self, picking: Picking, item: Picked, to: Path) -> None:
+        if item.kind is PickKind.VIDEO:
+            made_up_recording(to, seconds=2)
+        else:
+            Image.new("RGB", (540, 960), "teal").save(to)
+
+    def end(self, picking: Picking) -> None:
+        return
 
 
 class MadeUpAvatars:

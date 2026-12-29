@@ -10,11 +10,13 @@ from pathlib import Path
 from saket_os.alerts import Alerts, NoAlerts
 from saket_os.browser import Chrome, Printer, find_chrome
 from saket_os.credentials import Setting, local_environment, need, x_token
-from saket_os.google import drive_store, gmail_alerts, google_access
+from saket_os.google import drive_store, gmail_alerts, google_access, photo_picker
+from saket_os.google.photos import PhotoPicker
 from saket_os.google.reader import LentAccess
+from saket_os.google.settings import DriveAccess, load_google_settings
 from saket_os.http import Http
 from saket_os.inbox.folder import DriveInbox, Inbox, LocalInbox, MadeUpInbox
-from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
+from saket_os.made_up.media import MadeUpAvatars, MadeUpPhotos, MadeUpSpeech
 from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.printer import MadeUpPrinter
@@ -63,6 +65,7 @@ class Workspace:
     account: Callable[[str], Account]  # a paid service's money this month
     now: Callable[[], datetime] = utc_now
     printer: Callable[[], Printer] = MadeUpPrinter
+    photos: Callable[[], PhotoPicker] = MadeUpPhotos
     meter: Meter = field(default_factory=Meter)
     books: Store | None = None  # where money and use are written down, if not with the rest
     reports: Mapping[str, Callable[[], str]] = field(default_factory=dict)  # their own counts
@@ -127,6 +130,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             LocalStore(DATA),
             account,
             printer=chrome,
+            photos=lambda: photo_picker(environment),
             meter=METER,
             books=books,
             reports=own_counts(environment),
@@ -148,6 +152,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         LocalStore(DATA),
         account,
         printer=chrome,
+        photos=lambda: photo_picker(environment),
         meter=METER,
         books=books,
         reports=own_counts(environment),
@@ -205,7 +210,12 @@ def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:
     # Another folder only if the owner names one. Ours needs no setting, and we can always see it.
     folder = environment.get(Setting.DRIVE_INBOX_FOLDER, "").strip()
     folder = folder or drive_store(environment).folder(DROP_FOLDER)
-    return DriveInbox(google_access(environment), Http("Google Drive"), folder)
+    own, http = google_access(environment), Http("Google Drive")
+    if load_google_settings().drive_access is DriveAccess.SHARED_INBOX:
+        why = "The inbox is read through it, because config/google.toml says shared_inbox"
+        reader = LentAccess(need(Setting.RESEARCH_READER, environment, why), Http("Google sign-in"))
+        return DriveInbox(reader, http, folder, shelves=True, writer=own)
+    return DriveInbox(own, http, folder, shelves=True)
 
 
 def shared_reports(environment: Mapping[str, str]) -> DriveInbox | None:

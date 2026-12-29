@@ -12,7 +12,7 @@ Everything is in `drafts/<edition>/newsletter/`:
 |---|---|
 | `newsletter.md` | The master. The owner may edit it. Marks such as `<!-- story-1 -->` divide it into parts |
 | `my-take.md` | What the owner thinks, in their own words, under a heading for each part, with questions to help |
-| `v1/`, `v2/`… | Finished versions, never changed: the Substack and LinkedIn texts, a page to paste and a preview of each, `email.md`, numbered pictures and `how-to-publish.md` |
+| `v1/`, `v2/`… | Finished versions, never changed: the Substack and LinkedIn texts, a page to paste and a preview of each, as a web page and as a PDF for a phone, `email.md`, numbered pictures and `how-to-publish.md` |
 
 The parts are the email's subjects and preview, title, opening, stories, a deep dive, the owner's perspective, recommendations and closing. Substack and LinkedIn have their own opening and closing. The rest is the same. Lengths and the headings are in `config/drafts.toml`.
 
@@ -29,6 +29,7 @@ The parts are the email's subjects and preview, title, opening, stories, a deep 
 - A part that the owner rewrote by hand isn't replaced by a new take. The command says so.
 - A new version is made only if something changed. Edits in a finished version stay there, and the command names them: the master is the place to edit.
 - A corrected claim marks the issue as outdated, and the command names the part, until that part is revised.
+- `newsletter to-drive` copies a practice issue to the same edition in Drive: all versions, the visuals with theirs, and no model. It stops if the issue was edited in Drive, or if Drive has another one.
 - When an edition is renewed, the owner's perspective moves to the new issue.
 
 ## Pictures

@@ -88,7 +88,7 @@ def names(world: World) -> dict[str, str]:
 
 
 def test_each_kind_of_thing_reaches_the_right_place_without_an_edition(world: World) -> None:
-    assert handle(world) == {State.DRAFTED: 3, State.WAITING_FOR_VIDEO: 1, State.UNSUPPORTED: 1}
+    assert handle(world) == {State.DRAFTED: 3, State.WAITING_FOR_VIDEO: 1, State.READY_TO_USE: 1}
     for name in ("idea.txt", "read later.txt", "walk.m4a"):
         drafts = world.store.names(f"drafts/{names(world)[name]}")
         assert {"linkedin-1-v1.txt", "x-1-v1.txt", "x-2-v1.txt", "script-1-v1.md"} <= set(drafts)

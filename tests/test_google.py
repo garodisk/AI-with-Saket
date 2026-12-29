@@ -282,6 +282,42 @@ def test_signing_in_saves_only_the_token_and_shows_nothing(
     assert env_file.read_text().count("REFRESH_TOKEN") == 1
 
 
+def test_google_photos_has_a_sign_in_of_its_own(tmp_path: Path) -> None:
+    env_file, asked = tmp_path / "local", []
+    env_file.write_text(
+        "SAKET_GOOGLE_CLIENT_ID=c\nSAKET_GOOGLE_CLIENT_SECRET=s\nSAKET_GOOGLE_REFRESH_TOKEN=drive\n"
+    )
+
+    def ask(_client: str, _secret: str, scopes: list[str], *_: object) -> str:
+        asked.extend(scopes)
+        return "photos"
+
+    run_sign_in(argparse.Namespace(photos=True), ask, env_file)
+    assert [scope.rsplit("/", 1)[-1] for scope in asked] == ["photospicker.mediaitems.readonly"]
+    saved = env_file.read_text()
+    assert "SAKET_GOOGLE_PHOTOS_TOKEN=photos" in saved
+    assert "SAKET_GOOGLE_REFRESH_TOKEN=drive" in saved
+
+
+def test_a_large_file_goes_to_drive_in_pieces_and_replaces_itself(tmp_path: Path) -> None:
+    file = tmp_path / "talk.mp4"
+    file.write_bytes(b"0123456789")
+    session = "https://upload.test/secret-session"
+    service = Service(
+        httpx.Response(200, json=TOKEN),
+        httpx.Response(200, json={"files": [{"id": "root", "name": "Saket OS"}]}),
+        httpx.Response(200, json={"files": [{"id": "old", "name": "talk.mp4"}]}),
+        httpx.Response(200, headers={"Location": session}),
+        httpx.Response(200, json={"id": "old"}),
+    )
+    drive = DriveStore(access(service.http), service.http, "Saket OS")
+    drive.write_file("talk.mp4", file)
+    begun, sent = service.requests[-2:]
+    assert (begun.method, begun.url.path[-4:]) == ("PATCH", "/old")
+    assert begun.headers["X-Upload-Content-Type"] == "video/mp4"
+    assert (sent.headers["Content-Range"], sent.content) == ("bytes 0-9/10", b"0123456789")
+
+
 def test_signing_in_on_github_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     with pytest.raises(OwnerError, match="your own computer"):

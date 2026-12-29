@@ -45,6 +45,14 @@ class MemoryStore:
         self.files[path] = content
         self.written.append(path)
 
+    def write_file(self, path: str, file: Path) -> None:
+        self.write(path, file.read_bytes())
+
+    def fetch_file(self, path: str, to: Path) -> bool:
+        if path in self.files:
+            to.write_bytes(self.files[path])
+        return path in self.files
+
     def names(self, folder: str) -> list[str]:
         inside = [
             name.removeprefix(f"{folder}/") for name in self.files if name.startswith(f"{folder}/")

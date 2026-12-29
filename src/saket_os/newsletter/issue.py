@@ -28,7 +28,9 @@ def desk_for(workspace: Workspace, edition: str) -> Desk:
         book,
         workspace.now,
     )
-    return Desk(workspace.store, edition, writer, load_visual_settings(), workspace.now)
+    return Desk(
+        workspace.store, edition, writer, load_visual_settings(), workspace.now, workspace.printer
+    )
 
 
 def write_issue(workspace: Workspace, desk: Desk) -> None:

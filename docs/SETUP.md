@@ -101,11 +101,21 @@ You make a small private Google app that only you use. Google changes these page
 6. Run `uv run saket google sign-in`. Your browser opens. Tick every permission: files this app creates, and sending email. The program writes `SAKET_GOOGLE_REFRESH_TOKEN` into `.env` itself.
 7. Run `uv run saket google test`. A `connection-test` folder appears in Drive under "Saket OS", and one email arrives.
 
+### Google Photos
+
+Lets you pick videos and photos for the program. It uses the same Google app, and no billing.
+
+1. In the [same project](https://console.cloud.google.com/apis/library/photospicker.googleapis.com), turn on the **Google Photos Picker API**. It isn't the "Google Picker API", which is for Drive.
+2. On the consent screen, under **Data access**, add the scope `https://www.googleapis.com/auth/photospicker.mediaitems.readonly`.
+3. Run `uv run saket google sign-in --photos`, choose the account that has your photos, and allow the one permission. Google may warn that the app isn't verified: it is your own. The program writes `SAKET_GOOGLE_PHOTOS_TOKEN` into `.env` itself.
+4. Run `uv run saket photos pick --most 1 --mode dry-run`, choose one photo, and then `uv run saket photos import --mode dry-run`. It lands in `data/inbox/pictures/`.
+
 ### The phone inbox
 
-1. Run `uv run saket inbox folder --mode production`. It makes the folder `drop-here` under "Saket OS" in Drive and shows its address. To use another folder, put its ID, the part of its address after `folders/`, in `SAKET_DRIVE_INBOX_FOLDER`.
+1. Run `uv run saket inbox folder --mode production`. It makes the folder `drop-here` under "Saket OS" in Drive, with a folder for each kind of file, and shows their addresses. To use another folder, put its ID, the part of its address after `folders/`, in `SAKET_DRIVE_INBOX_FOLDER`.
 2. Share a small text file to it from your phone, wait a moment, and run `uv run saket inbox look --mode production`.
-3. If the folder or the file can't be seen, the narrow permission isn't enough. Set `drive_access = "read_drive"` in `config/google.toml`, run `uv run saket google sign-in` again, tick the new permission, and update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. The program can then read all of your Drive, though it only opens this folder. You can also stay with the narrow one and use `data/inbox/` on your Mac.
+3. If the file can't be seen, the narrow permission isn't enough. **Best:** set up the [research folder](#the-research-folder)'s reader, share `drop-here` with it as **Viewer**, and set `drive_access = "shared_inbox"` in `config/google.toml`. It can read that folder and nothing else.
+4. Without the reader, set `drive_access = "read_drive"` in `config/google.toml`, run `uv run saket google sign-in` again, tick the new permission, and update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. The program can then read all of your Drive, though it only opens this folder. You can also stay with the narrow one and use `data/inbox/` on your Mac.
 
 ### The research folder
 

@@ -8,10 +8,12 @@ from saket_os.errors import OwnerError
 from saket_os.newsletter.desk import Desk, folder
 from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.newsletter.master import PERSPECTIVE, heading_of
+from saket_os.newsletter.to_drive import newsletter_to_drive
 from saket_os.options import add_mode
 from saket_os.providers import ProviderError
 from saket_os.research.ledger import chosen_batch, home
 from saket_os.safe_log import Event, PublicId, log, log_error, show_private
+from saket_os.settings import RunMode
 from saket_os.visuals.book import Made
 from saket_os.visuals.commands import studio_for
 from saket_os.visuals.plan import Kind, Size
@@ -51,6 +53,11 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     draw.add_argument("--shows", default="", help="what it should show")
     action("pack", "make the files again after you changed newsletter.md", run_pack)
     action("show", "list its parts, and where the files are", run_show)
+    drive = actions.add_parser(
+        "to-drive", help="copy a practice newsletter and its pictures to Drive"
+    )
+    drive.add_argument("edition", help="the practice edition's name, such as 2026-12-28")
+    drive.set_defaults(run=run_to_drive)
 
 
 def _desk(options: argparse.Namespace) -> tuple[Workspace, Desk]:
@@ -136,6 +143,15 @@ def run_illustrate(options: argparse.Namespace) -> int:
 
 def run_pack(options: argparse.Namespace) -> int:
     return _done(*_desk(options))
+
+
+def run_to_drive(options: argparse.Namespace) -> int:
+    practice = open_workspace(RunMode.DRY_RUN).store
+    workspace = open_workspace(RunMode.PRODUCTION)
+    edition = newsletter_to_drive(practice, workspace, options.edition)
+    log(Event.NEWSLETTER, edition=PublicId(edition), in_drive=True)
+    show_private(f"Open it: {workspace.store.link(folder(edition))}")
+    return 0
 
 
 def run_show(options: argparse.Namespace) -> int:

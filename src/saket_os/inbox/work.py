@@ -64,6 +64,7 @@ class State(StrEnum):
     DRAFTED = "drafted"
     WAITING_FOR_VIDEO = "waiting_for_video"
     IN_VIDEO = "in_video"  # `saket video new` took it over
+    READY_TO_USE = "ready_to_use"  # a picture, for a post, a visual or a video
     SAVED_FOR_RESEARCH = "saved_for_research"  # the next edition reads it
     NOTHING_TO_USE = "nothing_to_use"  # no opinion and no readable source
     UNSUPPORTED = "unsupported"
@@ -77,6 +78,8 @@ class Handled(Record):
     attempts: int
     at: datetime
     alert: AlertRecord | None = None
+    used_in: list[str] = Field(default_factory=list)  # what was made with it
+    remark: str = ""  # where it came from, if that matters
 
 
 class Log(Record):
@@ -122,7 +125,7 @@ class Handler:
         done: Counter[State] = Counter()
         for key, item in order[: self.settings.most_items_per_run]:
             earlier = log.items.get(key)
-            name = earlier.id if earlier else self._name(item, now)
+            name = earlier.id if earlier else self.name_of(item, now)
             attempts = earlier.attempts + 1 if earlier else 1
             # Saved first, so that something that stops the whole program can't do it for ever.
             handled = Handled(id=name, item=item, state=State.FAILED, attempts=attempts, at=now)
@@ -174,7 +177,7 @@ class Handler:
         )
 
     @staticmethod
-    def _name(item: Item, now: datetime) -> str:
+    def name_of(item: Item, now: datetime) -> str:
         day = now.astimezone(NEW_YORK).date()
         return f"{INBOX}-{day}-{checksum(item.fingerprint.encode())[:8]}"
 
@@ -210,6 +213,8 @@ class Handler:
     def handle(self, name: str, item: Item) -> State:
         if item.kind is Kind.CLIP:
             return State.WAITING_FOR_VIDEO
+        if item.kind is Kind.PICTURE:
+            return State.READY_TO_USE
         if item.kind is Kind.UNSUPPORTED or (item.kind is Kind.REPORT and is_practice(item.name)):
             return State.UNSUPPORTED
         store = self.workspace.store

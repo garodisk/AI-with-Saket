@@ -108,6 +108,17 @@ class Canvas:
         )
         return top + size * LINE * len(lines)
 
+    def tag(self, x: float, y: float, label: str, turned: bool) -> None:
+        """A small label on a line, with the line hidden behind it."""
+        half = width_of(label, "regular", 23) / 2 + 8
+        x = x if turned else min(x, self.width - half - 12)
+        if turned:
+            self.parts.append(f'<g transform="rotate(90 {x:.1f} {y:.1f})">')
+        self.rect(x - half, y - 17, 2 * half, 34, self.colours.page, 6)
+        self.lines(x, y - 15, [label], "regular", 23, self.colours.soft, "middle")
+        if turned:
+            self.parts.append("</g>")
+
     def fit(
         self, text: str, font: str, width: float, height: float, size: float, least: float
     ) -> tuple[float, list[str]]:
@@ -410,47 +421,71 @@ class _Page:
         order = sorted(rows)
         steps = {item.name: n for n, row in enumerate(order) for item in rows[row]}
         lanes = [a for a in self.page.arrows if _needs_lane(a, steps)]
-        tag = max([width_of(a.label, "regular", 23) for a in self.page.arrows], default=0)
+        ends = [{row[0].name for row in rows.values()}, {row[-1].name for row in rows.values()}]
+        # On the first side only if both boxes are at that edge, and not both at the other.
+        early = [
+            a
+            for a in lanes
+            if {a.from_name, a.to_name} <= ends[0] and not {a.from_name, a.to_name} <= ends[1]
+        ]
+        lanes = [a for a in lanes if a not in early]
+        tag = max([_tag(a) for a in self.page.arrows], default=0)
         flow = _Flow(canvas.width > canvas.height)
         if flow.sideways:
             start, long, first, room = MARGIN, self.inner, top, self.bottom - 24 - top
             gap, thick = max(80.0, tag + 60), 230.0
         else:
             start, long, first, room = top, self.bottom - 24 - top, MARGIN, self.inner
-            gap, thick = min(110.0, long / len(order) * 0.42), room
-        room -= 46 * len(lanes) + (12 if lanes else 0)
+            gap, thick = min(110.0, long / len(order) * 0.33), room
+        before_all = 46 * len(early) + (12 if early else 0)
+        first += before_all
+        room -= before_all + 46 * len(lanes) + (12 if lanes else 0)
         size = (long - gap * (len(order) - 1)) / len(order)
         size = size if flow.sideways else min(size, 220)
         boxes: dict[str, _Box] = {}
         for n, row in enumerate(order):
             items = rows[row]
-            each = min((room - 36 * (len(items) - 1)) / len(items), thick)
-            before = (room - each * len(items) - 36 * (len(items) - 1)) / 2
+            names = {item.name for item in items}
+            level = [_tag(a) for a in self.page.arrows if {a.from_name, a.to_name} <= names]
+            beside = 36.0
+            if any(level):
+                beside = 90.0 if flow.sideways else max(level) + 52
+            each = min((room - beside * (len(items) - 1)) / len(items), thick)
+            before = (room - each * len(items) - beside * (len(items) - 1)) / 2
             for k, item in enumerate(items):
-                across = first + before + k * (each + 36)
+                across = first + before + k * (each + beside)
                 boxes[item.name] = _Box(start + n * (size + gap), across, size, each)
         labels = []
         for arrow in self.page.arrows:
             if arrow.from_name in boxes and arrow.to_name in boxes:
-                lane = first + room + 46 * (lanes.index(arrow) + 1) if arrow in lanes else None
-                points, place = _route(boxes[arrow.from_name], boxes[arrow.to_name], lane)
+                one, other = boxes[arrow.from_name], boxes[arrow.to_name]
+                if arrow in early:
+                    lane = first - 12 - 46 * early.index(arrow) - 23
+                    a, b = one.along + one.long * 0.65, other.along + other.long * 0.35
+                    points = [(a, one.across), (a, lane), (b, lane), (b, other.across - 4)]
+                    place = ((a + b) / 2, lane)
+                elif arrow in lanes:
+                    lane = first + room + 12 + 46 * lanes.index(arrow) + 23
+                    points, place = _beside(one, other, lane, gap, list(boxes.values()))
+                else:
+                    points, place = _route(one, other)
                 canvas.path("M" + "L".join(flow.at(*point) for point in points), c.soft, arrow=True)
-                labels.append((*flow.place(*place), re.sub(r"\s+", " ", arrow.label).strip()))
+                label = re.sub(r"\s+", " ", arrow.label).strip()
+                # Along a line at the side, so that it takes no room from the boxes.
+                turned = arrow in [*lanes, *early] and not flow.sideways
+                labels.append((*flow.place(*place), label, turned))
         for item in self.page.items:
             self.box(item, *flow.rect(boxes[item.name]))
-        for x, y, label in labels:  # last, so that no box or line covers them
+        for x, y, label, turned in labels:  # last, so that no box or line covers them
             if label:
-                half = width_of(label, "regular", 23) / 2 + 8
-                x = min(x, canvas.width - half - 12)
-                canvas.rect(x - half, y - 17, 2 * half, 34, c.page, 6)
-                canvas.lines(x, y - 15, [label], "regular", 23, c.soft, "middle")
+                canvas.tag(x, y, label, turned)
 
     def box(self, item: Item, x: float, y: float, w: float, h: float) -> None:
-        canvas, c, room = self.canvas, self.canvas.colours, h - 32
+        canvas, c, room = self.canvas, self.canvas.colours, h - 24
         canvas.rect(x, y, w, h, c.panel, 16, c.accent if item.important else c.line)
-        share = 0.5 if item.text.strip() else 1
+        share = 0.53 if item.text.strip() else 1
         name = canvas.fit(item.name, "semibold", w - 44, room * share, 38, 22)
-        text = canvas.fit(item.text, "regular", w - 44, room * 0.5, 30, 20)
+        text = canvas.fit(item.text, "regular", w - 44, room * 0.47, 30, 20)
         if not item.text.strip():
             text = (0.0, [])
         tall = LINE * (name[0] * len(name[1]) + text[0] * len(text[1]))
@@ -488,15 +523,47 @@ def _needs_lane(arrow: Arrow, steps: dict[str, int]) -> bool:
     return one is not None and other is not None and other - one not in (0, 1)
 
 
-def _route(
-    one: _Box, other: _Box, lane: float | None
+def _tag(arrow: Arrow) -> float:
+    return width_of(arrow.label, "regular", 23) if arrow.label.strip() else 0
+
+
+def _beside(
+    one: _Box, other: _Box, lane: float, gap: float, boxes: Sequence[_Box]
 ) -> tuple[list[tuple[float, float]], tuple[float, float]]:
+    """The way along the edge. A box with neighbours on that side is left through the space
+    between two rows, so that the line never runs behind another box."""
+    back = other.along < one.along
+
+    def outermost(box: _Box) -> bool:
+        return all(b.along != box.along or b.across <= box.across for b in boxes)
+
+    if outermost(one):
+        a = one.along + one.long * 0.65
+        start = [(a, one.across + one.wide), (a, lane)]
+    else:
+        edge, a = (
+            (one.along, one.along - gap * 0.3)
+            if back
+            else (one.along + one.long, one.along + one.long + gap * 0.3)
+        )
+        middle = one.across + one.wide * 0.75
+        start = [(edge, middle), (a, middle), (a, lane)]
+    if outermost(other):
+        b = other.along + other.long * 0.35
+        end = [(b, lane), (b, other.across + other.wide + 4)]
+    else:
+        edge, b = (
+            (other.along + other.long + 4, other.along + other.long + gap * 0.3)
+            if back
+            else (other.along - 4, other.along - gap * 0.3)
+        )
+        middle = other.across + other.wide * 0.25
+        end = [(b, lane), (b, middle), (edge, middle)]
+    return [*start, *end], ((a + b) / 2, lane)
+
+
+def _route(one: _Box, other: _Box) -> tuple[list[tuple[float, float]], tuple[float, float]]:
     """The corners of the arrow, and the place of its label."""
-    if lane is not None:
-        a, b = one.along + one.long * 0.65, other.along + other.long * 0.35
-        end = other.across + other.wide + 4
-        corners = [(a, one.across + one.wide), (a, lane), (b, lane), (b, end)]
-        return corners, ((a + b) / 2, lane)
     if one.along == other.along:
         middle = one.along + one.long / 2
         after = other.across > one.across

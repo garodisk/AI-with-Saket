@@ -12,6 +12,7 @@ from datetime import datetime
 
 from pydantic import Field
 
+from saket_os.browser import Printer
 from saket_os.drafts.book import FOLDER as DRAFTS
 from saket_os.drafts.book import Kind, fingerprint
 from saket_os.drafts.writing import NEWSLETTERS
@@ -52,6 +53,7 @@ TAKE_NOTE = """# What I think
 Write under any heading, in your own words, or tell the program. Rough notes are fine.
 A paragraph that starts with > is used word for word. Lines with "Question:" are only there to
 help you. Nothing here is published by itself."""
+PREVIEW = "-preview.pdf"
 AUDIENCES = {
     Kind.SUBSTACK: Audience.GENERAL,
     Kind.LINKEDIN_NEWSLETTER: Audience.PROFESSIONALS,
@@ -98,6 +100,7 @@ class Desk:
     writer: IssueWriter
     look: VisualSettings
     now: Callable[[], datetime]
+    printer: Callable[[], Printer] | None = None  # for previews that open on a phone
     left_alone: list[str] = field(default_factory=list)  # parts the owner changed by hand
     _record: Issued | None = None
 
@@ -389,6 +392,11 @@ class Desk:
         number = versions[-1].number + 1 if versions else 1
         for name, content in files.items():
             self.store.write(f"{self.home}/v{number}/{name}", content)
+        if self.printer:  # not among the checksums: the same page never prints to the same bytes
+            for place in PLACES.values():
+                page = files[f"{place}-preview.html"].decode()
+                pdf = self.printer().pdf(page)
+                self.store.write(f"{self.home}/v{number}/{place}{PREVIEW}", pdf)
         passages, claims = self._evidence(parts, [picture.made for picture in shown.values()])
         for kind in PLACES:
             name = f"v{number}/{PLACES[kind]}.md"

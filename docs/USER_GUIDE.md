@@ -200,8 +200,9 @@ Once the [schedule is on](SETUP.md#turn-on-the-cloud), this happens by itself in
 | Another picture | `… newsletter illustrate deep-dive diagram --shows "how the two checks connect"` |
 | To edit it yourself | Change `newsletter.md` or `my-take.md`. Then `… newsletter pack`, or `… newsletter take` for `my-take.md` |
 | The names of the parts, and where the files are | `… newsletter show` |
+| To put a practice issue in Drive, with every version and picture | `uv run saket newsletter to-drive 2026-12-28`, after `research to-drive` |
 
-Open `substack-preview.html` or `linkedin-preview.html` in the newest `v…` folder to see it as a reader would. Yellow marks a place that waits for your words. If you don't want that part this week, delete it from `newsletter.md`.
+Open `substack-preview.html` or `linkedin-preview.html` in the newest `v…` folder to see it as a reader would. On a phone, open the PDF with the same name. Yellow marks a place that waits for your words. If you don't want that part this week, delete it from `newsletter.md`.
 
 To publish, follow `how-to-publish.md` in the same folder: it has the title, the subject, the page to paste and where each numbered picture goes. The system never sends it to subscribers.
 
@@ -280,7 +281,24 @@ Share it to `Saket OS/drop-here` in the Google Drive app. `uv run saket inbox fo
 | A link worth a post | A text file or a Google Doc with only the link |
 | A thought | A text file or a Google Doc. Add links for any facts |
 | A voice memo | The recording. English, Hindi or a mix |
-| A clip | The video. It waits for [video](#4-video) |
+| A clip or a photo | The file. A clip waits for [video](#4-video), and a photo is ready to use |
+
+The folder has `videos`, `pictures`, `voice` and `ideas` inside. Use them if you like: files outside them work too.
+
+### Choose from Google Photos
+
+[Set it up](SETUP.md#google-photos) once. Then:
+
+1. `uv run saket photos pick --most 3 --mode production` prints a link. Open it on your iPhone or anywhere else, with the same Google account, and choose your videos and photos.
+2. `uv run saket photos import --mode production` copies them to `drop-here`. Add `--wait` to let it wait while you choose.
+
+The program sees only what you pick, and can't change your library. A file you picked before isn't fetched again. **Photos gives videos as its own copy, "high quality" but not the original file.** Photos come as you took them, without the place. For the best quality, share the recording from your phone to Drive instead.
+
+| You want | Do this |
+|---|---|
+| To see your recordings and photos | `uv run saket inbox media --mode production` |
+| Only recordings that await editing | Add `--awaiting` |
+| To add a file from this computer or a chat | `uv run saket inbox add talk.mov --mode production` |
 
 To practise without Google, put files into `data/inbox/` and use `--mode dry-run`. On a Mac, voice memos need the [speech model](#4-video).
 

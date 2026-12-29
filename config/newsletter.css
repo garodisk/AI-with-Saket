@@ -17,4 +17,5 @@ figure { margin: 26px 0; }
 img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
 blockquote { margin: 0 0 20px; padding-left: 18px; border-left: 3px solid var(--accent); }
 mark { background: #FDE68A; padding: 2px 4px; }
+@media print { body { background: none; } main { padding: 0; max-width: none; } }
 @media (max-width: 600px) { main { padding: 32px 20px; } aside { padding: 14px 20px; } h1 { font-size: 31px; } }

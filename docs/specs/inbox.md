@@ -10,7 +10,7 @@ Anything the owner sends from a phone becomes a draft, with no research edition 
 | `dry-run` | The folder `data/inbox/` on this computer |
 | `production` | The Drive folder `drop-here` under "Saket OS", which the program makes. `SAKET_DRIVE_INBOX_FOLDER` can name another |
 
-The program only reads the inbox. It never changes, moves or deletes what is in it.
+The folder has shelves: `videos`, `pictures`, `voice` and `ideas`. Files directly in it work too, and no other folder inside it is opened. The program adds files that the owner picked or gave it. It never changes, moves or deletes what is there.
 
 ## What happens to each thing
 
@@ -20,6 +20,7 @@ The program only reads the inbox. It never changes, moves or deletes what is in 
 | A note, with or without links | The note is split into opinions, experiences and facts. Drafts keep the owner's view |
 | A voice memo | Turned into text on the machine that runs the program, then treated as a note |
 | A video clip | Waits for the video workflow. It isn't downloaded |
+| A picture | Ready for a visual, a post or a video. iPhone photos (HEIC) work: a JPEG copy is made when one is used |
 | A file named `instagram-research…`, as Markdown, text or JSON | Saved for the [research edition](research.md#instagram) of its week. No draft is written and no model is asked |
 | Anything else | Listed as unsupported |
 
@@ -37,6 +38,17 @@ The program only reads the inbox. It never changes, moves or deletes what is in 
 - One item that fails doesn't stop the others. It is tried again in later runs, three times in all. If a service is down or a plan's limit is reached, the run stops and that doesn't count as a try.
 - After a run that finished something, one alert says how many items are ready. It contains none of their text.
 - An item's name is `inbox-` with its date and eight letters. The commands in [drafts.md](drafts.md) accept that name in place of an edition's, so its drafts can be revised and its claims corrected.
+
+## Google Photos
+
+`saket photos pick` makes a link with Google's Picker, and `saket photos import` copies what was chosen to the inbox.
+
+- **Permission:** a sign-in of its own that only reads what the owner picks. It can't list, change or delete anything in the library. The sign-in is sent only to Google's own addresses.
+- **Once:** a file is known by Google's ID, or by its name, time and size, and then isn't fetched. One with content that is already in the inbox isn't kept twice.
+- **Quality:** photos come as they were taken, without their place. Videos come as Google's own copy, because the Picker offers no original. The item says so.
+- **Breaks:** each file is written down when it is finished, so the next import carries on. A video that Google is still preparing keeps the link open. An address that ran out is renewed, and a link that ended is explained.
+
+`saket inbox add` puts a file from the computer or a chat in the same place. `saket inbox media` lists recordings and pictures, and what each was used in.
 
 ## In the cloud
 

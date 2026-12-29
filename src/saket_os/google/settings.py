@@ -6,11 +6,13 @@ from saket_os.settings import CONFIG, SettingsModel, load_settings
 GOOGLE_FILE = CONFIG / "google.toml"
 DRIVE_FILES = "https://www.googleapis.com/auth/drive.file"
 DRIVE_READ = "https://www.googleapis.com/auth/drive.readonly"
+PHOTOS_PICKED = "https://www.googleapis.com/auth/photospicker.mediaitems.readonly"
 GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send"
 
 
 class DriveAccess(StrEnum):
     APP_FILES = "app_files"
+    SHARED_INBOX = "shared_inbox"  # the inbox alone is read, through the research reader
     READ_DRIVE = "read_drive"
 
 

@@ -25,12 +25,14 @@ from saket_os.newsletter.answers import (
 from saket_os.newsletter.desk import Desk
 from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.newsletter.master import PERSPECTIVE, read_parts, with_picture
+from saket_os.newsletter.to_drive import newsletter_to_drive
 from saket_os.providers import Request
 from saket_os.publishing.posts import Queue
 from saket_os.publishing.prepare import Wanted, prepare
 from saket_os.publishing.settings import load_publishing_settings
 from saket_os.research.ledger import batch_material, correct
 from saket_os.research.versions import FOLDER, load_manifest, manifest_path
+from saket_os.settings import RunMode
 from saket_os.store import save
 from saket_os.visuals import commands as visual_commands
 from saket_os.visuals.plan import Plan
@@ -89,6 +91,8 @@ def test_one_issue_becomes_a_package_for_each_place(world: World, run: Run) -> N
         "linkedin.md",
         "linkedin-paste.html",
         "linkedin-preview.html",
+        "substack-preview.pdf",
+        "linkedin-preview.pdf",
         "email.md",
         "how-to-publish.md",
         "images/1-cover-1.png",
@@ -485,3 +489,73 @@ def test_the_commands_explain_themselves(
         writer_for(world.workspace(), MONDAY).revise("substack", "Shorter")
     with pytest.raises(OwnerError, match="not from an inbox item"):
         desk_for(world.workspace(), "inbox-2026-12-28-abc")
+
+
+# To Drive
+
+
+def in_drive(world: World, name: str = MONDAY) -> World:
+    """Another Drive that has the same edition, under this name."""
+    drive = World()
+    manifest = load_manifest(world.workspace(), MONDAY)
+    assert manifest
+    save(drive.store, manifest_path(name), manifest.model_copy(update={"edition": name}))
+    return drive
+
+
+def test_a_practice_newsletter_moves_to_drive_with_every_version_and_picture(
+    world: World, run: Run
+) -> None:
+    run("make")
+    drive, name = in_drive(world, f"{MONDAY}-r2"), f"{MONDAY}-r2"
+    there = f"drafts/{name}/newsletter"
+    asked = len(world.model.asked)
+    assert newsletter_to_drive(world.store, drive.workspace(), MONDAY) == name
+    assert len(world.model.asked) == asked
+    for file in [n for n in world.store.files if n.startswith((f"{HOME}/v1/", "visuals/"))]:
+        moved = file.replace(MONDAY, name, 1)
+        if not file.endswith("visuals.json"):
+            assert drive.store.files[moved] == world.store.files[file]
+    assert {d.id for d in load_book(drive.store, name).drafts} == {
+        "substack",
+        "linkedin-newsletter",
+    }
+    assert f'"batch": "{name}"' in drive.store.text(f"{there}/newsletter.json")
+
+    before = dict(drive.store.files)
+    drive.store.write(f"{there}/my-take.md", b"typed in Drive")
+    run("take", "I would check who gets told.", "--exact")
+    newsletter_to_drive(world.store, drive.workspace(), MONDAY)
+    assert drive.store.files[f"{there}/my-take.md"] == b"typed in Drive"
+    assert "who gets told" in drive.store.text(f"{there}/v2/substack.md")
+    assert all(drive.store.files[n] == before[n] for n in before if "/v1/" in n)
+
+
+def test_what_the_owner_changed_in_drive_is_not_replaced(world: World, run: Run) -> None:
+    run("make")
+    drive = in_drive(world)
+    newsletter_to_drive(world.store, drive.workspace(), MONDAY)
+    path = f"{HOME}/newsletter.md"
+    drive.store.files[path] += b"\nMy own last line.\n"
+    before = dict(drive.store.files)
+    with pytest.raises(OwnerError, match="edited in Drive"):
+        newsletter_to_drive(world.store, drive.workspace(), MONDAY)
+    assert drive.store.files == before
+    with pytest.raises(OwnerError, match="edition in Drive first"):
+        newsletter_to_drive(world.store, World().workspace(), MONDAY)
+    with pytest.raises(OwnerError, match="no finished practice"):
+        newsletter_to_drive(World().store, drive.workspace(), MONDAY)
+
+
+def test_the_command_copies_from_practice_to_drive(
+    world: World, run: Run, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run("make")
+    drive = in_drive(world)
+    monkeypatch.setattr(
+        commands,
+        "open_workspace",
+        lambda mode: (world if mode is RunMode.DRY_RUN else drive).workspace(),
+    )
+    assert run("to-drive", MONDAY) == 0
+    assert f"https://drive.test/{HOME}" in capsys.readouterr().out

@@ -13,6 +13,8 @@ import truststore
 from saket_os.errors import ServiceError, UncertainError
 
 TRY_AGAIN = {429, 500, 502, 503, 504}
+PIECE = 32 * 256 * 1024  # Google takes uploads in multiples of 256 KiB
+CARRY_ON = 308  # "Resume Incomplete", in Google's uploads
 LONGEST_WAIT_SECONDS = 60.0
 
 
@@ -98,14 +100,29 @@ class Http:
         return body
 
     def download(self, url: str, to: Path, **options: Any) -> None:
-        """Saves a file piece by piece, so that a long video doesn't have to fit in memory."""
+        """Saves a file piece by piece, so that a long video doesn't have to fit in memory.
+
+        After a break it asks for the rest, if the service can tell that the file is the same one.
+        """
         unfinished = to.with_name(f"{to.name}.part")
+        unfinished.unlink(missing_ok=True)
+        same, headers = "", dict(options.pop("headers", {}))
         for attempt in range(1, self.attempts + 1):
             status = None
+            there = unfinished.stat().st_size if unfinished.exists() else 0
+            rest = {"Range": f"bytes={there}-", "If-Range": same} if there and same else {}
             try:
-                with self.client.stream("GET", url, **options) as response:
+                with self.client.stream("GET", url, headers=headers | rest, **options) as response:
                     if response.is_success:
-                        with unfinished.open("wb") as file:
+                        begins = response.headers.get("Content-Range", "")
+                        goes_on = response.status_code == 206 and begins.startswith(
+                            f"bytes {there}-"
+                        )
+                        if response.status_code == 206 and not goes_on:
+                            raise ServiceError(self.service, "sent the wrong part of a file")
+                        tag = response.headers.get("ETag", "")
+                        same = "" if tag.startswith("W/") else tag
+                        with unfinished.open("ab" if goes_on else "wb") as file:
                             for piece in response.iter_bytes():
                                 file.write(piece)
                         unfinished.replace(to)
@@ -117,6 +134,43 @@ class Http:
                 raise ServiceError(self.service, "couldn't send a file", status)
             self.sleep(2.0**attempt)
 
+    def upload(self, session: str, file: Path, headers: Callable[[], Mapping[str, str]]) -> Any:
+        """Sends a file to a Google upload session, and carries on where a break left it.
+
+        The session's address is a key of its own, so it is never shown.
+        """
+        total, sent, failures, asking = file.stat().st_size, 0, 0, False
+        with file.open("rb") as content:
+            while True:
+                content.seek(sent)
+                piece = b"" if asking else content.read(PIECE)
+                part = f"{sent}-{sent + len(piece) - 1}" if piece else "*"
+                try:
+                    response = self.client.put(
+                        session,
+                        content=piece,
+                        headers={**headers(), "Content-Range": f"bytes {part}/{total}"},
+                    )
+                    status = response.status_code
+                except httpx.HTTPError:
+                    status = None
+                if status in (200, 201):
+                    return response.json()
+                if status == CARRY_ON:
+                    arrived = _arrived(response)
+                    moved, sent, asking = arrived > sent, arrived, False
+                    if moved:
+                        failures = 0
+                        continue
+                elif status is not None and status not in TRY_AGAIN:
+                    raise ServiceError(self.service, "refused a file", status)
+                else:
+                    asking = True  # what arrived isn't known, so the next request asks
+                failures += 1
+                if failures >= self.attempts:
+                    raise ServiceError(self.service, "couldn't take a whole file", status)
+                self._pause(2.0**failures)
+
     def _pause(self, seconds: float) -> None:
         self.repeats += 1
         self.sleep(seconds)
@@ -125,6 +179,12 @@ class Http:
         asked = response.headers.get("Retry-After", "")
         wait = float(asked) if asked.isdigit() else 2.0**attempt
         return min(wait, LONGEST_WAIT_SECONDS)
+
+
+def _arrived(response: httpx.Response) -> int:
+    """How much the service has: "bytes=0-524287" is 524288 bytes, and nothing means none."""
+    _, _, last = response.headers.get("Range", "").rpartition("-")
+    return int(last) + 1 if last.isdigit() else 0
 
 
 def bearer(token: str) -> Mapping[str, str]:

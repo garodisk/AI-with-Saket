@@ -35,6 +35,7 @@ class Event(StrEnum):
     GOOGLE = "google"
     DRAFT = "draft"
     INBOX = "inbox"
+    PHOTOS = "photos"
     VIDEO = "video"
     PUBLISH = "publish"
     ANALYTICS = "analytics"

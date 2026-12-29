@@ -38,13 +38,13 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/store.py` | Private files, on this computer or in Drive, behind one interface |
 | `src/saket_os/web.py`, `http.py` | Untrusted pages, and services we have an account with |
 | `src/saket_os/alerts.py`, `safe_log.py`, `errors.py` | At most one alert, and logs a stranger may read |
-| `src/saket_os/google/` | Sign-in, Drive and Gmail |
+| `src/saket_os/google/` | Sign-in, Drive, Gmail and `photos.py` (what the owner picks in Google Photos) |
 | `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `outside.py` and `reports.py` (what Grok and Muse report), `shortlist.py` (which headlines are shown), `first_sources.py` (from an article to the page it is about), `steps.py`, `writing.py` |
 | `src/saket_os/drafts/` | Posts and scripts, and the record of every draft's versions |
-| `src/saket_os/newsletter/` | `master.py` (the two files the owner edits), `writing.py` (words and checks), `desk.py` (parts and versions), `package.py` (what each place gets) |
+| `src/saket_os/newsletter/` | `master.py` (the two files the owner edits), `writing.py` (words and checks), `desk.py` (parts and versions), `package.py` (what each place gets), `to_drive.py` |
 | `src/saket_os/visuals/` | `plan.py` (what a visual says), `svg.py` (the templates), `making.py` (words, checks, versions), `pictures.py`. The fonts are here too |
 | `src/saket_os/browser.py` | Turns our own pages into PDF and PNG with Chrome, offline |
-| `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
+| `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone. `library.py` (recordings and pictures) and `photos.py` (bringing in what was picked) |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
 | `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` (orders, and HeyGen's API), `heygen_plan.py` (HeyGen through the owner's plan) |
 | `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `send.py`, `buffer.py`, `by_hand.py` |

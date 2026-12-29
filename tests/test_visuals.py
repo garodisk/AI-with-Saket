@@ -287,6 +287,45 @@ def test_a_diagram_joins_its_boxes_without_crossing_them(size: Size) -> None:
                 assert not through
 
 
+def label_place(svg: ET.Element, label: str) -> tuple[float, float, float, float]:
+    """The left, top, right and bottom of a label's own background, as it is seen."""
+    for group in [*svg.iter(f"{{{NAME}}}g"), svg]:
+        parts = list(group)
+        for back, words in pairwise(parts):
+            if words.tag.endswith("text") and "".join(words.itertext()) == label:
+                x, y, w, h = (float(back.attrib[k]) for k in ("x", "y", "width", "height"))
+                if "rotate" in group.get("transform", ""):
+                    middle, half = (x + w / 2, y + h / 2), (h / 2, w / 2)
+                    x, y, w, h = middle[0] - half[0], middle[1] - half[1], h, w
+                return x, y, x + w, y + h
+    raise AssertionError(f"{label} isn't there")
+
+
+@pytest.mark.parametrize("size", [Size.SQUARE, Size.PORTRAIT])
+def test_no_label_covers_a_box_or_leaves_the_page(size: Size) -> None:
+    """What went wrong once: a label between neighbours, and one on a line back to the start."""
+    boxes = [an_item("Traces", "What it did"), an_item("Tasks", "With a snapshot")]
+    boxes += [an_item("Copy", row=2), an_item("Prompt", row=3), an_item("Train", row=3)]
+    boxes += [an_item("Replay", row=4), an_item("Test", row=5)]
+    pairs = ["Traces Tasks", "Tasks Copy", "Copy Prompt", "Prompt Replay", "Train Replay"]
+    arrows = [an_arrow(*pair.split()) for pair in [*pairs, "Replay Test"]]
+    arrows += [an_arrow("Prompt", "Train", "If needed"), an_arrow("Test", "Traces", "New alerts")]
+    arrows += [an_arrow("Tasks", "Test", "Skip ahead")]
+    [svg] = drawn(a_page(Layout.DIAGRAM, *boxes, arrows=arrows), size=size)
+    width, _ = load_visual_settings().sizes[size]
+    frames = [
+        [float(r.attrib[key]) for key in ("x", "y", "width", "height")]
+        for r in svg.iter(f"{{{NAME}}}rect")
+        if r.get("rx") == "16"
+    ]
+    for label in ("If needed", "New alerts", "Skip ahead"):
+        left, top, right, bottom = label_place(svg, label)
+        assert left > 0
+        assert right < width
+        for x, y, w, h in frames:
+            assert right <= x or left >= x + w or bottom <= y or top >= y + h
+
+
 def test_a_table_and_a_statement_are_drawn_whole() -> None:
     rows = [an_item("Price", cells=["Free", "Paid"]), an_item("Limit", cells=["5", "None"])]
     table, words = drawn(
@@ -421,7 +460,7 @@ def test_a_picture_comes_in_small_and_without_the_cameras_notes() -> None:
     with Image.open(BytesIO(taken_in(a_photo()))) as picture:
         assert picture.size == (2160, 1080)
         assert not picture.getexif()
-    with pytest.raises(OwnerError, match="PNG or JPEG"):
+    with pytest.raises(OwnerError, match="can be read"):
         taken_in(b"not a picture")
     with pytest.raises(OwnerError, match="40 MB"):
         taken_in(b"x" * 40_000_001)

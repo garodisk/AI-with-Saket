@@ -2,10 +2,11 @@
 
 import json
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, Protocol
 
-from saket_os.google.sign_in import Access
 from saket_os.http import Http
 from saket_os.store import path_parts
 
@@ -21,17 +22,62 @@ MEDIA_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".svg": "image/svg+xml",
+    ".srt": "application/x-subrip",
+    ".csv": "text/csv",
+    ".mp4": "video/mp4",
+    ".m4v": "video/x-m4v",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".heic": "image/heic",
+    ".heif": "image/heif",
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
 }
 ALREADY_CREATED = 409
+
+
+class SignedIn(Protocol):
+    def headers(self) -> dict[str, str]: ...
+
+
+def media_type(name: str, otherwise: str = "text/plain") -> str:
+    return MEDIA_TYPES.get(Path(name).suffix.lower(), otherwise)
 
 
 def quoted(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
+def send_file(
+    access: SignedIn,
+    http: Http,
+    file: Path,
+    about: Mapping[str, Any],
+    found: str | None = None,
+    fields: str = "id",
+) -> dict[str, Any]:
+    """Uploads a file of any size, new or in place of the one that was found."""
+    kind = str(about.get("mimeType") or media_type(str(about["name"]), "application/octet-stream"))
+    begun = http.send(
+        "PATCH" if found else "POST",
+        f"{UPLOADS}/{found}" if found else UPLOADS,
+        params={"uploadType": "resumable", "fields": fields},
+        headers={
+            **access.headers(),
+            "X-Upload-Content-Type": kind,
+            "X-Upload-Content-Length": str(file.stat().st_size),
+        },
+        json={} if found else dict(about),
+    )
+    return http.upload(begun.headers["Location"], file, access.headers)
+
+
 @dataclass
 class DriveStore:
-    access: Access
+    access: SignedIn
     http: Http
     folder_name: str
     _ids: dict[str, str] = field(default_factory=dict)
@@ -47,7 +93,7 @@ class DriveStore:
     def write(self, path: str, content: bytes) -> None:
         parts = path_parts(path)
         found = self._find(parts)
-        kind = MEDIA_TYPES.get("." + parts[-1].rsplit(".", 1)[-1], "text/plain")
+        kind = media_type(parts[-1])
         if found:
             self._send(
                 "PATCH",
@@ -59,6 +105,21 @@ class DriveStore:
             return
         parent = self._folder(parts[:-1])
         self._ids["/".join(parts)] = self._create(parts[-1], parent, kind, content)
+
+    def write_file(self, path: str, file: Path) -> None:
+        parts = path_parts(path)
+        found = self._find(parts)
+        about = {"name": parts[-1], "parents": [self._folder(parts[:-1])]}
+        sent = send_file(self.access, self.http, file, about, found)
+        self._ids["/".join(parts)] = sent["id"]
+
+    def fetch_file(self, path: str, to: Path) -> bool:
+        found = self._find(path_parts(path))
+        if found is None:
+            return False
+        url, headers = f"{FILES}/{found}", self.access.headers()
+        self.http.download(url, to, headers=headers, params={"alt": "media"})
+        return True
 
     def names(self, folder: str) -> list[str]:
         found = self._find(path_parts(folder))

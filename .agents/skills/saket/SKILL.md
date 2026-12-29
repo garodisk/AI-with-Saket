@@ -32,6 +32,7 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | The newsletter | `newsletter make`. Show them `substack-preview.html`, the title and the subject, and ask for their view: read them the questions in `my-take.md` |
 | What they think, for the newsletter | `newsletter take "<their exact words>"`, with `--on story-2` for one story and `--exact` if they want it word for word. Never write a view for them. Show the result and ask if it is what they meant |
 | A change to the newsletter | `newsletter show` lists the parts. `newsletter revise <part> "<what they asked>"`, one part at a time. Another picture: `newsletter illustrate <part> diagram` |
+| A practice newsletter in Drive | `newsletter to-drive <edition>`, without `--mode`. For a phone, link the PDF preview |
 | To publish the newsletter | It is done by hand: `how-to-publish.md` in its newest folder has the steps |
 | A script for an idea | Find its number in the edition's `ideas.json`, counting from 1. `drafts script <number> --language hinglish` |
 | A change to a draft | `drafts revise <draft> "<what they asked, in their words>"`, then show the new version |
@@ -41,7 +42,10 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | A wrong fact | `drafts correct <claim> --text "…"`, or `--withdraw` |
 | "Remember…", "from now on", "always", "never" | Say the preference back in one sentence and ask if it is right. After a yes: `preferences add "<sentence>"`. If it is only about this draft, revise the draft instead |
 | What is remembered, or to forget it | `preferences list`, `change`, `remove` |
-| A recording edited | Find the file, usually the newest in Movies or Downloads, and name it to them before you use it. `video new <file>`, then `video revise <project> "make it about 40 seconds"`. Show where the files are and what was cut |
+| To import from Google Photos: "let me select three recordings" | `photos pick --most 3` and give them the link to open on their phone. Then `photos import --wait`, in the background. Tell them that videos from Photos are Google's copy, and that sharing to Drive keeps the original |
+| Their recordings or photos, or what awaits editing | `inbox media`, with `--awaiting` for the last. Refer to a file by its name there |
+| A file they attached or that is on the computer | `inbox add <file>`, so that it is kept in Drive |
+| A recording edited | Take the one they name from `inbox media`, or a file on the computer. Say which one, with its length and time, and get a yes before you use it. Don't look through folders for others. `video new <file>`, then `video revise <project> "make it about 40 seconds"`. Show where the files are and what was cut |
 | A video with their avatar | `video avatar <script>` shows the words and the estimate in credits. Show both and ask. Only after a yes to that number: the same with `--approve-credits <number>`. `video avatar --choices` lists the avatars, voices and credits left |
 | What awaits approval | `publish list`, and `drafts list` for what isn't a post yet. Group it: needs approval, approved, sent, needs a look |
 | Something published or scheduled | See below |

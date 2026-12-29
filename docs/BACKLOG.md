@@ -31,6 +31,9 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | # | Added | Limit |
 |---|---|---|
 | 36 | 2026-12-29 | `research refresh first-sources` opens the articles again to find their links, for editions made before links were kept |
+| 37 | 2026-12-29 | Google Photos gives a video only as Google's own copy, not the original. The Picker offers nothing else. For full quality, share the recording to Drive |
+| 38 | 2026-12-29 | A recording that came from Photos and the same one from Drive are two different files, so they aren't recognized as copies |
+| 39 | 2026-12-29 | `newsletter to-drive` takes about five minutes, because it copies about 150 small files one after another |
 | 28 | 2026-12-28 | Search words on X are English, so posts in Hindi script are rarely found. Grok's search covers some |
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
@@ -41,7 +44,6 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 13 | 2026-12-28 | Captions follow the times the speech model gives, which can be a tenth of a second off |
 | 14 | 2026-12-28 | A landscape recording is cropped to its middle. It doesn't follow the speaker |
 | 15 | 2026-12-28 | More than about a second without words is always shortened, also when something is being shown silently. `review.md` lists it, and `longest_pause` in `config/video.toml` changes it for every video |
-| 16 | 2026-12-28 | HEIC photos can't be shown in a video. Save them as JPEG |
 | 17 | 2026-12-28 | Buffer's guide and reference disagree: whether a new post must say `needsApproval` and `assets`, and whether posts are sorted by one rule or a list. We send the first two and don't sort. The first test draft settles it |
 | 18 | 2026-12-28 | A video over 100 MB can't be sent, because it goes to Buffer in one piece. That is about ten minutes at our quality |
 | 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |

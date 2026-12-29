@@ -35,10 +35,11 @@ Update this list in the same commit as the work.
 | 1. Revisions, and a new look at one part | **Live-verified** 2026-12-29 | A new look at where the news came from, on the real edition: 5.4 minutes instead of 51, six more sources, 186 claims instead of 154, no charge. The files it didn't touch are the same, and so is the older edition. The other parts are offline-tested |
 | 1. The weekly PDF | **Live-verified** 2026-12-29, on a Mac | 50 pages from the real edition in 20 seconds, with the reading list by Claude on the plan, no charge. Still needed: the email with it attached, and the owner's opinion |
 | 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
-| 2. The newsletter | **Live-verified** 2026-12-29, up to a finished package | One issue from the real edition in 1:49 minutes with a cover and three pictures, by Claude and Codex on the plans, no charge. Tried on a copy: rough words became a perspective that adds nothing, an exact sentence stayed exact, and changing one story in 10 seconds left the others the same. Still needed: the owner's opinion, and one issue published by hand |
+| 2. The newsletter | **Live-verified** 2026-12-29, up to a finished package | One issue from the real edition in 1:49 minutes with a cover and three pictures, by Claude and Codex on the plans, no charge. Tried on a copy: rough words became a perspective that adds nothing, an exact sentence stayed exact, and changing one story in 10 seconds left the others the same. Both versions and every picture were copied to Drive, and all files there have the same checksums. Still needed: the owner's opinion, and one issue published by hand |
 | 2. Posts and scripts | Offline-tested | A real edition, and the owner's opinion of the drafts |
 | Visuals: carousels, diagrams, charts | **Live-verified** 2026-12-29 | Two carousels, a diagram, a chart and a table from the real edition, with Codex on the ChatGPT plan: 14 to 33 seconds each, no charge. Changing one page of six left the other five the same. In English, Hindi and Hinglish. Still needed: the owner's opinion, and a photo on a real cover |
 | Plain words: the operator skill and preferences | Offline-tested | Every command it names exists. The owner still has to run a week with it in Claude Code, and once in Codex |
+| 3. Recordings and photos from Google Photos | Offline-tested | The owner turns on the Picker API and signs in. Then one real photo and one real video |
 | 3. Inbox | Offline-tested | A test that a cloud run can see a file sent from the phone, then one real item of each kind |
 | 4. Video from a recording | Offline-tested | Two or three real recordings, one of them in Hinglish, that the owner judges |
 | 4. Video with an AI avatar | Offline-tested | The owner's choice of avatar, and approval of the credits for one test video |
@@ -69,6 +70,7 @@ Update this list in the same commit as the work.
 | Buffer: reading its channels | **Live-verified** 2026-12-29 | The key works. YouTube, X and Instagram are connected, LinkedIn isn't yet |
 | Google Chrome, PDF and PNG | **Live-verified** 2026-12-29 | On a Mac, about a second a file, without a network. GitHub's runners have it too, which isn't tried yet |
 | Buffer: uploads, posts and results | Offline-tested | An approved test post. Its guide and its reference disagree in places: see `BACKLOG.md` |
+| Drive, large files | **Live-verified** 2026-12-29, small ones only | A file sent in a resumable upload came back the same. A break in the middle is offline-tested |
 | Drive inbox folder | Offline-tested | The app can see its own folder in the real Drive. Whether it sees a file that a phone or Muse adds is still open: see `BACKLOG.md` |
 | GitHub Actions: research, inbox and analytics | Offline-tested | Can only be tried from `main` |
 

@@ -26,6 +26,7 @@ class Access:
     refresh_token: str = field(repr=False)
     http: Http
     clock: Callable[[], float] = time.monotonic
+    again: str = "saket google sign-in"  # the command that renews it
     _token: str = field(default="", repr=False)
     _until: float = 0
 
@@ -48,7 +49,7 @@ class Access:
         )
         if not response.is_success:
             raise OwnerError(
-                "The Google sign-in has expired or was removed. Run `saket google sign-in` again, "
+                f"The Google sign-in has expired or was removed. Run `{self.again}` again, "
                 "and update the secret on GitHub"
             )
         answer = response.json()
