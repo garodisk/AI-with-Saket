@@ -24,6 +24,7 @@ LONGEST_PART = 3000
 KEPT_DAYS = 14  # as far back as an edition may look. Then only the report's name is kept
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 PRACTICE = re.compile(r"(?<![a-z])test(?![a-z])", re.IGNORECASE)
+SLIDES = re.compile(r"\bcarousel\b|\bslides?\b\W*\d", re.IGNORECASE)
 ESCAPED = re.compile(r"\\([*_{}\[\]()#+\-.!~|>&=`])")  # how Google writes a Doc as Markdown
 
 
@@ -215,13 +216,24 @@ def _as_lines(entry: Any) -> str:
     return "\n".join(f"{key}: {value}" for key, value in entry.items() if value not in (None, ""))
 
 
+def _is(about: About, url: str, text: str) -> str:
+    """A Reel or a carousel, if the address or the notes say so. The two are never compared."""
+    if about is INSTAGRAM and "/reel/" in url:
+        return "Instagram Reel"
+    if about is INSTAGRAM and SLIDES.search(text):
+        return "Instagram carousel"
+    return about.post_is
+
+
 def _source(about: About, url: str, text: str, received: datetime, private: bool) -> Source:
     handle = HANDLE.search(text) if url else None
     author = url.split("/")[3] if url and about is X else handle[1] if handle else ""
     return Source(
         id=source_id(url) if url else f"s-{checksum(text.encode())[:10]}",
         url=canonical_url(url) if url else "",
-        title=f"{about.post_is} by @{author}" if author else f"Notes about {about.publisher}",
+        title=f"{_is(about, url, text)} by @{author}"
+        if author
+        else f"Notes about {about.publisher}",
         publisher=about.publisher,
         author=f"@{author}" if author else "",
         published=None,

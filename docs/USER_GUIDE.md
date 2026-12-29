@@ -59,6 +59,7 @@ Open `data/dry-run/editions/<Monday's date>/`:
 | `executive-summary.md` | Start here. Five minutes, with what is missing at the end |
 | `research.md` | The depth behind it, with doubts listed at the end |
 | `ideas.json` | 20 to 30 ideas, and a shortlist of five |
+| `carousel-ideas.md` | 5 to 10 stories for carousels, the strongest first |
 | `newsletter.md` | The base for the newsletter |
 | `learning.md`, `experiments.md`, `trends.md` | What to study, try and watch |
 | `sources.jsonl` | The proof: every source, its claims and the exact words |
@@ -254,7 +255,9 @@ A story for Instagram: a hook, one beat on each slide, drawn scenes and a last l
 
 | You want | Command |
 |---|---|
-| A story | `uv run saket visuals make story --idea 3 --look warm --slides 6 --mode production`. Also `--draft`, `--about`, `--language hinglish`, `--audience professionals` |
+| The week's best stories | `uv run saket visuals ideas --mode production`. `--again` finds new ones in the same research |
+| A story from one of them | `… visuals make story --carousel 2`. It brings its own look, length and language, and you can still add `--look warm` and the like |
+| A story from anything else | `uv run saket visuals make story --idea 3 --look warm --slides 6 --mode production`. Also `--draft`, `--about`, `--language hinglish`, `--audience professionals` |
 | One slide or picture changed | `… visuals revise story-1 "A window with rain instead" --page 3` |
 | Other openings or another caption | `… visuals reword story-1 "Make the openings more relatable"` |
 | One of the other openings on the first slide | `… visuals hook story-1 2` |

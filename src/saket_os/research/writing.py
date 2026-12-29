@@ -1,4 +1,4 @@
-"""Turns checked claims into the edition's eight files."""
+"""Turns checked claims into the edition's files."""
 
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -25,6 +25,8 @@ from saket_os.evidence import (
 )
 from saket_os.providers import Provider, Request
 from saket_os.research.answers import (
+    CarouselIdea,
+    CarouselIdeas,
     Experiments,
     Ideas,
     Learning,
@@ -36,12 +38,16 @@ from saket_os.research.answers import (
 )
 from saket_os.research.collect import Gap
 from saket_os.research.settings import Writing
+from saket_os.visuals.plan import Arc
 
+CAROUSEL_IDEAS, CAROUSEL_IDEAS_DATA = "carousel-ideas.md", "carousel-ideas.json"
 FILES = (
     "research.md",
     "executive-summary.md",
     "sources.jsonl",
     "ideas.json",
+    CAROUSEL_IDEAS,
+    CAROUSEL_IDEAS_DATA,
     "learning.md",
     "experiments.md",
     "trends.md",
@@ -49,6 +55,7 @@ FILES = (
 )
 
 
+MOST_HOOK = 14  # words. The prompt asks for less
 CREATORS_HEADING = "## How creators present AI on Instagram"
 LIMITS_HEADING = "## Limits and doubts about these claims"
 COVERED_HEADING = "## What this week's research covered"
@@ -99,6 +106,7 @@ class Drafted(Record):
     learning: Learning
     experiments: Experiments
     ideas: Ideas
+    carousels: CarouselIdeas
     newsletter: Newsletter
     creators: Report | None = None  # how things are presented on Instagram. Not news
 
@@ -117,6 +125,14 @@ class Coverage(Record):
     looked: list[Looked] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
     cost: list[str] = Field(default_factory=list)
+
+
+def presentation(instagram: Material) -> list[str]:
+    """What posts on Instagram did, with whether it was a Reel or a carousel."""
+    return [
+        f"{instagram.sources[claim.source_id].title}: {claim.text}"
+        for claim in instagram.claims.values()
+    ]
 
 
 def citations(drafted: Drafted, claims: Mapping[str, Claim]) -> set[str]:
@@ -322,6 +338,48 @@ class Writer:
             reason_for_shortfall=reason,
         )
 
+    def carousels(
+        self, looks: Mapping[str, str], presentation: Sequence[str] = ()
+    ) -> CarouselIdeas:
+        """The best first. `presentation` is how others tell things, as for the other ideas."""
+        least, most = self.limits.carousel_ideas
+
+        def wrong(idea: CarouselIdea) -> list[str]:
+            found = self._unknown(idea.claim_ids)
+            if not idea.claim_ids:
+                found.append("It rests on no claim")
+            if len(idea.hooks) != 3 or any(not 2 <= words(h) <= MOST_HOOK for h in idea.hooks):
+                found.append(f"It needs three openings of at most {MOST_HOOK} words")
+            if not 4 <= idea.slides <= 12 or len(idea.beats) != idea.slides:
+                found.append("It has 4 to 12 slides, with one beat for each")
+            if idea.look not in looks:
+                found.append(f"There is no look {idea.look!r}")
+            return found
+
+        def problems(answer: CarouselIdeas) -> list[str]:
+            found = [f"{i.title!r}: {'. '.join(p)}" for i in answer.ideas if (p := wrong(i))]
+            if len(answer.ideas) < least and not answer.reason_for_shortfall.strip():
+                found.append(f"There are fewer than {least} ideas and no reason is given")
+            return found
+
+        decisions = "\n".join(f"  - {text}" for text in self.material.accepted) or "  - None now."
+        answer = self._ask(
+            "carousel_ideas",
+            CarouselIdeas,
+            problems,
+            least=least,
+            most=most,
+            arcs=", ".join(Arc),
+            looks="; ".join(f"`{name}` ({about})" for name, about in looks.items()),
+            decisions=decisions,
+            more={"presentation": list(presentation)},
+        )
+        kept = [idea for idea in answer.ideas if not wrong(idea)][:most]
+        reason = answer.reason_for_shortfall.strip()
+        if len(kept) < least and not reason:
+            reason = "The evidence supported fewer ideas than usual."
+        return CarouselIdeas(ideas=kept, reason_for_shortfall=reason)
+
     def newsletter(self) -> Newsletter:
         least, most = self.limits.newsletter_words
 
@@ -499,8 +557,43 @@ def experiments_file(experiments: Experiments, material: Material) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def carousel_files(carousels: CarouselIdeas, material: Material) -> dict[str, str]:
+    return {
+        CAROUSEL_IDEAS: carousels_file(carousels, material),
+        CAROUSEL_IDEAS_DATA: carousels.model_dump_json(indent=2) + "\n",
+    }
+
+
 def ideas_file(ideas: Ideas) -> str:
     return ideas.model_dump_json(indent=2) + "\n"
+
+
+def carousels_file(carousels: CarouselIdeas, material: Material) -> str:
+    """To read. The program reads the same ideas from carousel-ideas.json."""
+    parts = [
+        "# Carousel ideas",
+        "The strongest first. Choose one by its number. How well any of them will do is unknown.",
+    ]
+    if carousels.reason_for_shortfall:
+        parts.append(carousels.reason_for_shortfall)
+    for number, idea in enumerate(carousels.ideas, start=1):
+        hooks = "\n".join(f"  {n}. {hook}" for n, hook in enumerate(idea.hooks, start=1))
+        beats = "\n".join(f"{n}. {beat}" for n, beat in enumerate(idea.beats, start=1))
+        rests = Passage(text="**Rests on:**", claim_ids=idea.claim_ids)
+        parts += [
+            f"## {number}. {idea.title}",
+            f"- **Openings:**\n{hooks}\n"
+            f"- **For:** {idea.audience.value}, in {idea.language.value}. {idea.tone}\n"
+            f"- **Appeal:** {idea.appeal}\n"
+            f"- **Why save, share or swipe:** {idea.why_share}\n"
+            f"- **Story:** {idea.arc.value.replace('_', ' ')}, {idea.slides} slides, "
+            f"look: {idea.look}",
+            beats,
+            cited(rests, material),
+        ]
+        if idea.ask_owner:
+            parts.append(f"**You could add:** {idea.ask_owner}")
+    return "\n\n".join(parts) + "\n"
 
 
 def newsletter_file(newsletter: Newsletter, material: Material) -> str:
@@ -581,6 +674,7 @@ def edition_files(
         "executive-summary.md": summary_file(drafted.summary, material, gaps),
         "sources.jsonl": ledger,
         "ideas.json": ideas_file(drafted.ideas),
+        **carousel_files(drafted.carousels, material.public),
         "learning.md": learning_file(drafted.learning, material),
         "experiments.md": experiments_file(drafted.experiments, material),
         "trends.md": trends_file(drafted.trends, material, gaps),

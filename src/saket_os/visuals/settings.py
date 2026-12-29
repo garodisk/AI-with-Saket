@@ -70,5 +70,9 @@ class VisualSettings(SettingsModel):
         return between[(number - 2) % len(between)]
 
 
+def looks_in_words() -> dict[str, str]:
+    return {name: look.about for name, look in load_visual_settings().looks.items()}
+
+
 def load_visual_settings(path: Path = VISUALS_FILE) -> VisualSettings:
     return load_settings(path, VisualSettings)

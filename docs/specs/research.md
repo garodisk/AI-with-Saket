@@ -78,7 +78,15 @@ This program never opens Instagram. It reads what [another tool](#reports-by-oth
 
 - Each post becomes one source, by its address. Text that isn't about one post is kept without a link, section by section.
 - They go only into the report's part "How creators present AI on Instagram". No claim in the rest of the report, the other files or later drafts may rest on them. No script, footage or design is copied.
-- They help in two other places, without being evidence. The web search gets them as leads, so that news they mention is found at its primary source. The ideas step gets what was learned about presentation, to choose an opening or a format.
+- They help in two other places, without being evidence. The web search gets them as leads, so that news they mention is found at its primary source. The two ideas steps get what was learned about presentation, to choose an opening or a format.
+- Reels and carousels are told apart by their address and their notes, and are never compared with each other. Saves, shares and reach that the tool couldn't see stay unknown.
+
+## Carousel ideas
+
+- 5 to 10, the strongest first, from the public claims. Fewer, with the reason, if the evidence has fewer.
+- Each has three openings, readers, language, tone, appeal, why somebody would save or share it, the kind of story, a beat for each slide, a look and its claims. An idea without a claim that exists is left out.
+- Nothing says how well one will do, because nobody knows.
+- `visuals ideas` shows them. For an edition from before there were any, or with `--again`, it makes a list from the claims that are there and keeps it under `visuals/<edition>/`. The edition doesn't change, and nothing is researched again.
 
 ## Facts, opinions and forecasts
 
@@ -92,11 +100,11 @@ The report ends with a table, for each kind of source: how much was found, shown
 ## The edition
 
 - Its ID is its Monday in New York. A scheduled run covers up to Monday 21:00, and a run started by hand covers up to that moment. It starts where the last delivered edition ended, or seven days earlier for the first, and never more than fourteen.
-- The eight files are `research.md`, `executive-summary.md`, `sources.jsonl`, `ideas.json`, `learning.md`, `experiments.md`, `trends.md` and `newsletter.md`. `manifest.json` holds coverage, gaps, usage, cost, checksums and what was sent. `state/` holds each finished step.
+- Its files are `research.md`, `executive-summary.md`, `sources.jsonl`, `ideas.json`, `carousel-ideas.md` with the same as `carousel-ideas.json`, `learning.md`, `experiments.md`, `trends.md` and `newsletter.md`. `manifest.json` holds coverage, gaps, usage, cost, checksums and what was sent. `state/` holds each finished step.
 - **Again after an interruption:** a finished step is read back, not paid for again.
 - **Again after delivery:** nothing happens, unless a report came late. `--new-revision` makes another whole edition for the same week, in a folder ending in `-r2`.
 - **From practice to Drive:** `research to-drive` copies a finished practice edition. The first of a week becomes that week's edition and sends its one email. A later one becomes a revision there, without an email. The PDF is made again there.
-- **Early editions:** if an edition was made before Monday 21:00, the evening run adds `late-additions.md` with what happened since, and its sources in `late-sources.jsonl`. If nothing since then could be supported, the next edition covers that time instead. It leaves the eight files alone and sends no second alert.
+- **Early editions:** if an edition was made before Monday 21:00, the evening run adds `late-additions.md` with what happened since, and its sources in `late-sources.jsonl`. If nothing since then could be supported, the next edition covers that time instead. It leaves the edition's files alone and sends no second alert.
 - **The owner's edits:** a file that no longer matches what was delivered is never overwritten.
 - **No supported claim:** no edition and no files. The next run looks again from the start.
 
@@ -105,7 +113,7 @@ The report ends with a table, for each kind of source: how much was found, shown
 A finished edition is never changed by the program. What renews it becomes a new edition next to it, such as `2026-12-28-r3`.
 
 - **A part at a time:** `research refresh` looks again at one or more of `news` (since the edition ended), `first-sources` (for its stories), `youtube`, `x` and `instagram`. Nothing else is collected or read again.
-- **What is written again:** the new claims join `sources.jsonl`, and a dated section joins `research.md`. The summary, trends, ideas and newsletter are written again from all claims. After Instagram alone, only the ideas are, because nothing else may rest on it. `learning.md` and `experiments.md` are copied.
+- **What is written again:** the new claims join `sources.jsonl`, and a dated section joins `research.md`. The summary, trends, ideas and newsletter are written again from all claims. After Instagram alone, only the ideas are, for carousels too, because nothing else may rest on it. `learning.md` and `experiments.md` are copied.
 - **The owner's work:** `research.md` keeps their edits, and corrected or withdrawn claims stay so. Edits in a file that is written again stay in the older edition, and the manifest and the command name them.
 - **Which one counts:** `editions/latest.json` names one edition for each week, the newest until the owner chooses another with `research use`. Drafts and posts are made from that one. `editions/history.md` lists every edition: what it came from, what was looked at, its claims, gaps and cost.
 - **Approvals:** if the newsletter was written again, posts made from the older one lose their approval. Other posts keep it. Going back with `research use` makes them valid again, but not approved.
@@ -118,9 +126,9 @@ A source that is down, empty, switched off, without a credential, out of credit 
 
 ## The weekly PDF
 
-`this-week-in-ai-private-<edition>.pdf` is the edition as one document to read, in its folder next to the eight files. It is private: it holds what people said on X and Instagram, and the owner's ideas.
+`this-week-in-ai-private-<edition>.pdf` is the edition as one document to read, in its folder next to the other files. It is private: it holds what people said on X and Instagram, and the owner's ideas.
 
-- **What is in it:** the five highlights, the summary, a reading list, the whole report, what was said on X, Instagram and YouTube, experiments, learning, ideas, what is missing, and what it cost. Every citation is a link.
+- **What is in it:** the five highlights, the summary, a reading list, the whole report, what was said on X, Instagram and YouTube, experiments, learning, ideas, stories for carousels, what is missing, and what it cost. Every citation is a link.
 - **The reading list** is chosen by the model from the sources the edition read, in three groups: first, next, and when there is time. Each entry says what the owner can do after reading it. A figure in it must be in a claim of that source. If the model can't answer, the sources with the most claims are listed instead.
 - **From the files as they are.** `research pdf` makes it again with the owner's edits, without a model unless the reading list is missing.
 - **Never in the way:** if it can't be made, the edition is delivered without it, and the email says so.

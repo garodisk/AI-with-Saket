@@ -54,6 +54,7 @@ class Writing(SettingsModel):
     developments_max: Count
     newsletter_words: Range
     ideas: Range
+    carousel_ideas: Range
     idea_shortlist: Count
 
 

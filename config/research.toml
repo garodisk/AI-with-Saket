@@ -43,6 +43,7 @@ summary_words_max = 1200    # about five minutes
 developments_max = 5
 newsletter_words = [600, 900]
 ideas = [20, 30]
+carousel_ideas = [5, 10]
 idea_shortlist = 5
 
 [x]

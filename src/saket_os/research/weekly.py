@@ -18,6 +18,7 @@ from saket_os.research.answers import Idea, Ideas
 from saket_os.research.reading import Priority, ReadingList, in_order
 from saket_os.research.versions import Manifest
 from saket_os.research.writing import (
+    CAROUSEL_IDEAS,
     COST_HEADING,
     COVERED_HEADING,
     CREATORS_HEADING,
@@ -129,6 +130,7 @@ class Weekly:
             ("experiments", "Experiments to try", _typeset(_without(self.files["experiments.md"]))),
             ("learning", "Worth learning", _typeset(_without(self.files["learning.md"]))),
             ("ideas", "Content opportunities", self.ideas()),
+            *self.carousels(),
             ("doubts", "Limits, gaps and cost", self.behind()),
             ("sources", "Every source", self.every_source()),
         ]
@@ -219,6 +221,11 @@ class Weekly:
         best = f'<h2>The strongest</h2><ol class="reading-items">{picks}</ol>' if picks else ""
         why = f"<p>{escape(found.reason_for_shortfall)}</p>" if found.reason_for_shortfall else ""
         return f"{best}<h2>All {len(found.ideas)}, by their number</h2>{why}{every}"
+
+    def carousels(self) -> list[tuple[str, str, str]]:
+        """Editions from before there were any have no such part."""
+        text = self.files.get(CAROUSEL_IDEAS, "")
+        return [("carousels", "Stories for carousels", _typeset(_without(text)))] if text else []
 
     def behind(self) -> str:
         parts = dict(_parts(self.files["research.md"]))

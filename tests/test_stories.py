@@ -8,12 +8,13 @@ import pytest
 from saket_os.cli import main
 from saket_os.errors import OwnerError
 from saket_os.providers import Request
-from saket_os.research.answers import Language
+from saket_os.research.answers import CarouselIdeas, Language
 from saket_os.research.edition import run_edition
 from saket_os.research.settings import load_research_settings
 from saket_os.visuals import commands
 from saket_os.visuals.book import load_shelf
 from saket_os.visuals.commands import studio_for
+from saket_os.visuals.ideas import find_ideas, load_ideas
 from saket_os.visuals.pictures import rights
 from saket_os.visuals.plan import (
     Arc,
@@ -353,6 +354,61 @@ def test_a_picture_can_hold_only_path_data() -> None:
         some_art('M0 0"/><script>')
     [svg] = draw_story(a_story(a_page(Layout.FULL, art=some_art())), SETTINGS).svgs
     assert SETTINGS.paints["teal"] in svg
+
+
+# The ideas for them
+
+
+def test_an_edition_brings_ideas_and_a_story_can_start_from_one(
+    world: World, command: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = world.store.text(f"editions/{MONDAY}/carousel-ideas.md")
+    assert "## 5. A made-up story, five" in text
+    assert "1. The desk was empty by noon" in text
+    assert "](https://" in text
+    before = len(world.model.asked)
+    assert command("ideas") == 0
+    assert "A made-up story, two" in capsys.readouterr().out
+    assert len(world.model.asked) == before  # they were there already
+    assert command("make", "story", "--carousel", "2") == 0
+    story = saved(world, 1).story or pytest.fail()
+    assert (story.look, story.arc) == ("warm", Arc.DISCOVERY)
+    assert command("make", "story", "--carousel", "9") != 0
+
+
+def test_a_new_list_leaves_the_edition_alone(world: World, command: Callable[..., int]) -> None:
+    edition = {n: c for n, c in world.store.files.items() if n.startswith("editions/")}
+    world.model.answers[CarouselIdeas] = lambda request: made_up(CarouselIdeas, request).model_copy(
+        update={"ideas": made_up(CarouselIdeas, request).ideas[:1]}
+    )
+    assert command("ideas", "--again") == 0
+    assert edition == {n: c for n, c in world.store.files.items() if n.startswith("editions/")}
+    found = load_ideas(world.store, MONDAY) or pytest.fail()
+    assert len(found.ideas) == 1
+    assert found.reason_for_shortfall
+    assert "no reason is given" in world.model.asked[-1].instructions
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"claim_ids": []},
+        {"claim_ids": ["c-1"]},
+        {"hooks": ["Only one hook"]},
+        {"hooks": ["word " * 20] * 3},
+        {"slides": 7},
+        {"look": "neon"},
+    ],
+)
+def test_an_idea_that_does_not_hold_is_left_out(world: World, change: dict[str, Any]) -> None:
+    def answer(request: Request[Any]) -> CarouselIdeas:
+        ideas = made_up(CarouselIdeas, request)
+        ideas.ideas[0] = ideas.ideas[0].model_copy(update=change)
+        return ideas
+
+    world.model.answers[CarouselIdeas] = answer
+    found = find_ideas(world.workspace(), MONDAY)
+    assert [idea.title[-3:] for idea in found.ideas] == ["two", "ree", "our", "ive"]
 
 
 # The commands

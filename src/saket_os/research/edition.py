@@ -20,6 +20,7 @@ from saket_os.inbox.settings import load_inbox_settings
 from saket_os.preferences import preferences_text
 from saket_os.providers import Provider, Usage
 from saket_os.research.answers import (
+    CarouselIdeas,
     Experiments,
     Ideas,
     Learning,
@@ -89,6 +90,7 @@ from saket_os.research.writing import (
     edition_files,
     file_problems,
     ledger_file,
+    presentation,
     summary_file,
 )
 from saket_os.research.x_discovery import (
@@ -106,7 +108,7 @@ from saket_os.safe_log import log_error
 from saket_os.settings import Job
 from saket_os.store import Delivered, checksum, deliver, load, save
 from saket_os.usage import merged
-from saket_os.visuals.settings import load_visual_settings
+from saket_os.visuals.settings import load_visual_settings, looks_in_words
 from saket_os.workspace import Workspace
 
 THEMES_FROM_EDITIONS = 4
@@ -562,6 +564,11 @@ class Run:
             learning=self.step("learning", Learning, writer.learning),
             experiments=self.step("experiments", Experiments, writer.experiments),
             ideas=self.step("ideas", Ideas, lambda: writer.ideas(learned)),
+            carousels=self.step(
+                "carousels",
+                CarouselIdeas,
+                lambda: public.carousels(looks_in_words(), presentation(instagram)),
+            ),
             newsletter=self.step("newsletter", Newsletter, public.newsletter),
         )
 

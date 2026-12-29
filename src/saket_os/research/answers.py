@@ -3,6 +3,7 @@
 from enum import StrEnum
 
 from saket_os.evidence import Confidence, Nature, Passage, Record
+from saket_os.visuals.plan import Arc
 
 
 class FoundPage(Record):
@@ -187,6 +188,27 @@ class Pick(Record):
 class Ideas(Record):
     ideas: list[Idea]
     shortlist: list[Pick]
+    reason_for_shortfall: str
+
+
+class CarouselIdea(Record):
+    title: str
+    hooks: list[str]
+    audience: Audience
+    language: Language
+    tone: str
+    appeal: str
+    why_share: str
+    arc: Arc
+    slides: int
+    beats: list[str]
+    look: str
+    claim_ids: list[str]
+    ask_owner: str  # what only the owner could add
+
+
+class CarouselIdeas(Record):
+    ideas: list[CarouselIdea]  # the strongest first
     reason_for_shortfall: str
 
 

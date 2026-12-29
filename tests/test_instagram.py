@@ -72,6 +72,23 @@ def test_each_post_becomes_one_source_and_the_rest_stays_without_a_link() -> Non
     assert "open with the result" in found[""].text
 
 
+def test_a_carousel_is_told_apart_from_a_reel() -> None:
+    text = """# Carousels
+## 1. The empty desk
+- Link: https://www.instagram.com/p/CCC333/
+- Creator: @third
+- Slides: 7, all opened
+- Saves: not visible
+## 2. A photo
+- Link: https://www.instagram.com/p/DDD444/
+- Creator: @fourth
+"""
+    found = {s.author: s.title for s in sources_in(export(f"{MARKDOWN}\n{text}"), INSTAGRAM)}
+    assert found["@another"] == "Instagram Reel by @another"
+    assert found["@third"] == "Instagram carousel by @third"
+    assert found["@fourth"] == "Instagram post by @fourth"
+
+
 def test_long_notes_about_the_whole_week_are_split_and_nothing_is_cut() -> None:
     ideas = "\n".join(f"{number}. Idea {number} " + "x" * 300 for number in range(1, 16))
     text = f"# Week\n\n## Summary\n1. Launches led.\n\n## Opportunities\n{ideas}\n"

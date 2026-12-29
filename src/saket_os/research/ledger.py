@@ -12,7 +12,7 @@ from pydantic import Field
 from saket_os.errors import OwnerError
 from saket_os.evidence import Access, Claim, Confidence, Nature, Record, Source, SourceKind
 from saket_os.research.versions import FOLDER, latest_delivered, load_manifest
-from saket_os.research.writing import LedgerLine, Material
+from saket_os.research.writing import LedgerLine, Material, presentation
 from saket_os.store import Store, load, save
 from saket_os.workspace import Workspace
 
@@ -63,6 +63,12 @@ def batch_material(store: Store, batch: str, private: bool = False) -> Material:
         )
 
     return _read(store, batch, wanted)
+
+
+def presentation_of(store: Store, batch: str) -> list[str]:
+    """What the batch learned from how others present things. Never a fact."""
+    found = _read(store, batch, lambda line: line.kind == SourceKind.INSTAGRAM)
+    return presentation(found)
 
 
 def _read(store: Store, batch: str, wanted: Callable[[LedgerLine], bool]) -> Material:

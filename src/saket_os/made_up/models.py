@@ -29,6 +29,8 @@ from saket_os.providers.base import ProviderError, Request, Result, Usage
 from saket_os.publishing.answers import PostText
 from saket_os.research.answers import (
     Audience,
+    CarouselIdea,
+    CarouselIdeas,
     ClaimFound,
     ClaimList,
     Concept,
@@ -288,6 +290,28 @@ def _ideas(material: Material, _request: Request[Any]) -> Ideas:
     ]
     picks = [Pick(title=idea.title, why="It is easy to show") for idea in ideas[:5]]
     return Ideas(ideas=ideas, shortlist=picks, reason_for_shortfall="The week is made up.")
+
+
+@answers(CarouselIdeas)
+def _carousels(material: Material, _request: Request[Any]) -> CarouselIdeas:
+    idea = CarouselIdea(
+        title="A made-up story",
+        hooks=["The desk was empty by noon", "Everybody blamed the tool", "What did we miss?"],
+        audience=Audience.GENERAL,
+        language=Language.ENGLISH,
+        tone="calm and curious",
+        appeal="Relief that the answer is simple",
+        why_share="It helps a friend with the same problem",
+        arc=Arc.DISCOVERY,
+        slides=6,
+        beats=["hook", "situation", "turn", "reason", "insight", "takeaway"],
+        look="warm",
+        claim_ids=[_claims(material)[0]["id"]],
+        ask_owner="",
+    )
+    names = ["one", "two", "three", "four", "five"]
+    ideas = [idea.model_copy(update={"title": f"A made-up story, {name}"}) for name in names]
+    return CarouselIdeas(ideas=ideas, reason_for_shortfall="")
 
 
 @answers(Newsletter)

@@ -18,6 +18,7 @@ from saket_os.publishing.prepare import Wanted, check_origin, prepare
 from saket_os.publishing.settings import load_publishing_settings
 from saket_os.research import commands
 from saket_os.research.answers import (
+    CarouselIdeas,
     ClaimList,
     Discussions,
     FoundPages,
@@ -193,7 +194,7 @@ def test_a_new_look_at_x_repeats_nothing_else_and_leaves_the_old_edition_alone()
     manifest = again(world, Component.X)
     assert files_of(world, WEEK) == before
     asked = {request.output for request in world.model.asked}  # no choosing, learning or videos
-    assert asked == {ClaimList, Report, Ideas, Summary, Trends, Newsletter}
+    assert asked == {ClaimList, Report, Ideas, CarouselIdeas, Summary, Trends, Newsletter}
     assert (manifest.edition, manifest.based_on) == (SECOND, WEEK)
     assert "X report" not in {gap.source for gap in manifest.gaps}
     for file in ("learning.md", "experiments.md"):
@@ -214,8 +215,14 @@ def test_only_the_ideas_rest_on_instagram() -> None:
     world.reports.files[MUSE] = MARKDOWN
     manifest = again(world, Component.INSTAGRAM)
     asked = {request.output for request in world.model.asked}
-    assert asked == {ClaimList, Report, Ideas}
-    assert manifest.rewritten == ["research.md", "sources.jsonl", "ideas.json"]
+    assert asked == {ClaimList, Report, Ideas, CarouselIdeas}
+    assert manifest.rewritten == [
+        "research.md",
+        "sources.jsonl",
+        "ideas.json",
+        "carousel-ideas.md",
+        "carousel-ideas.json",
+    ]
     ideas = next(r for r in world.model.asked if r.output is Ideas)
     assert "Stop typing" in str(ideas.evidence)
     assert "Stop typing" not in text(world, manifest, "newsletter.md")

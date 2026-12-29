@@ -294,7 +294,7 @@ def test_a_claim_from_video_notes_is_never_better_than_low_confidence() -> None:
 # A whole edition
 
 
-def test_an_edition_has_eight_files_whose_sources_all_exist() -> None:
+def test_an_edition_has_all_its_files_whose_sources_all_exist() -> None:
     world = World()
     outcome, manifest = run(world, scheduled=True)
     assert outcome is Outcome.DELIVERED
@@ -478,7 +478,16 @@ def test_the_coverage_table_counts_what_is_cited_not_what_had_claims() -> None:
     world = World()
     _, manifest = run(world)
     ledger = [json.loads(x) for x in world.store.text(f"{FOLDER}/sources.jsonl").splitlines()]
-    steps = ("report", "summary", "trends", "learning", "experiments", "ideas", "newsletter")
+    steps = (
+        "report",
+        "summary",
+        "trends",
+        "learning",
+        "experiments",
+        "ideas",
+        "carousels",
+        "newsletter",
+    )
     written = "".join(world.store.text(f"{FOLDER}/state/main-{name}.json") for name in steps)
     used = [
         line

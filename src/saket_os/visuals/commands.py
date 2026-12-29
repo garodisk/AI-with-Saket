@@ -9,7 +9,7 @@ from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
 from saket_os.inbox.library import brought_here, mark_used, named
 from saket_os.options import add_mode
-from saket_os.research.answers import Audience, Language
+from saket_os.research.answers import Audience, CarouselIdea, Language
 from saket_os.research.ledger import batch_material, chosen_batch
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode, load_provider_settings
@@ -21,6 +21,7 @@ from saket_os.visuals.book import (
     place_of,
     version_place,
 )
+from saket_os.visuals.ideas import find_ideas, ideas_as_text, load_ideas
 from saket_os.visuals.making import words_on
 from saket_os.visuals.pictures import rights, taken_in
 from saket_os.visuals.plan import Arc, Kind, Origin, Size, Story, Visual
@@ -49,13 +50,16 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     subject = make.add_mutually_exclusive_group(required=True)
     subject.add_argument("--draft", help="such as linkedin-2")
     subject.add_argument("--idea", type=int, help="its place in ideas.json, starting at 1")
+    subject.add_argument("--carousel", type=int, help="for a story: its place in `visuals ideas`")
     subject.add_argument("--about", help="what it should show, in plain words")
     make.add_argument("--size", type=Size, choices=list(Size), help="the usual one if left out")
-    make.add_argument("--language", type=Language, choices=list(Language), default=Language.ENGLISH)
+    make.add_argument("--language", type=Language, choices=list(Language))
     make.add_argument("--look", help="for a story, such as warm. See config/visuals.toml")
     make.add_argument("--slides", type=int, help="for a story, 4 to 12")
     make.add_argument("--arc", type=Arc, choices=list(Arc), help="for a story")
-    make.add_argument("--audience", type=Audience, choices=list(Audience), default=Audience.GENERAL)
+    make.add_argument("--audience", type=Audience, choices=list(Audience))
+    ideas = action("ideas", "show the week's best stories for carousels", run_ideas, False)
+    ideas.add_argument("--again", action="store_true", help="find new ones in the same research")
     revise = action("revise", "make a new version, as you ask in plain words", run_revise)
     revise.add_argument("request")
     revise.add_argument("--page", type=int, help="change only this page")
@@ -134,11 +138,31 @@ def _story(workspace: Workspace, place: str) -> Story:
     return visual.story
 
 
+def _carousel_idea(workspace: Workspace, batch: str, number: int) -> CarouselIdea:
+    found = load_ideas(workspace.store, batch)
+    if found is None:
+        raise OwnerError("There are no carousel ideas yet. Run `saket visuals ideas` first")
+    if not 1 <= number <= len(found.ideas):
+        raise OwnerError(f"There are {len(found.ideas)} carousel ideas. Choose one by its number")
+    return found.ideas[number - 1]
+
+
+def run_ideas(options: argparse.Namespace) -> int:
+    workspace = open_workspace(options.mode)
+    batch = chosen_batch(workspace, options.edition)
+    found = load_ideas(workspace.store, batch)
+    if found is None or options.again:
+        found = find_ideas(workspace, batch)
+    log(Event.VISUAL, edition=PublicId(batch), carousel_ideas=len(found.ideas))
+    show_private(ideas_as_text(workspace.store, batch))
+    return 0
+
+
 def run_make(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
     batch = chosen_batch(workspace, options.edition)
     studio = studio_for(workspace, batch)
-    draft = ""
+    draft, idea = "", None
     if options.draft:
         book = load_book(workspace.store, batch)
         subject, draft = read_text(workspace.store, book, book.find(options.draft)), options.draft
@@ -147,6 +171,9 @@ def run_make(options: argparse.Namespace) -> int:
         if not 1 <= options.idea <= len(ideas):
             raise OwnerError(f"The edition has {len(ideas)} ideas. Choose one by its number")
         subject = ideas[options.idea - 1].model_dump_json()
+    elif options.carousel is not None:
+        idea = _carousel_idea(workspace, batch, options.carousel)
+        subject = idea.model_dump_json(exclude={"ask_owner"})
     else:
         subject = options.about.strip()
         studio.own_words += f"\n{subject}"
@@ -155,15 +182,17 @@ def run_make(options: argparse.Namespace) -> int:
     if options.kind is not Kind.STORY:
         if options.look or options.slides or options.arc:
             raise OwnerError("--look, --slides and --arc are for a story")
-        made = studio.make(options.kind, options.size, subject, draft, options.language)
+        language = options.language or Language.ENGLISH
+        made = studio.make(options.kind, options.size, subject, draft, language)
         return _done(workspace, studio, made)
     if options.size not in (None, Size.PORTRAIT):
         raise OwnerError("A story is always upright")
-    look = options.look or next(iter(studio.settings.looks))
-    slides = options.slides or studio.settings.story.usual_slides
-    made = studio.tell(
-        subject, look, slides, options.audience, options.language, options.arc, draft
-    )
+    look = options.look or (idea.look if idea else next(iter(studio.settings.looks)))
+    slides = options.slides or (idea.slides if idea else studio.settings.story.usual_slides)
+    language = options.language or (idea.language if idea else Language.ENGLISH)
+    audience = options.audience or (idea.audience if idea else Audience.GENERAL)
+    arc = options.arc or (idea.arc if idea else None)
+    made = studio.tell(subject, look, slides, audience, language, arc, draft)
     return _done(workspace, studio, made)
 
 

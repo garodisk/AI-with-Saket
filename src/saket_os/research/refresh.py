@@ -13,7 +13,16 @@ from saket_os.decisions import accepted_decisions
 from saket_os.errors import OwnerError
 from saket_os.evidence import Source, SourceKind
 from saket_os.preferences import preferences_text
-from saket_os.research.answers import Ideas, Newsletter, Report, Section, Selection, Summary, Trends
+from saket_os.research.answers import (
+    CarouselIdeas,
+    Ideas,
+    Newsletter,
+    Report,
+    Section,
+    Selection,
+    Summary,
+    Trends,
+)
 from saket_os.research.collect import Candidate, Gap
 from saket_os.research.edition import Run, Spent, XFound, files_used
 from saket_os.research.first_sources import FirstSources
@@ -34,6 +43,8 @@ from saket_os.research.versions import (
     next_revision,
 )
 from saket_os.research.writing import (
+    CAROUSEL_IDEAS,
+    CAROUSEL_IDEAS_DATA,
     COST_HEADING,
     COVERED_HEADING,
     GAPS_HEADING,
@@ -41,6 +52,7 @@ from saket_os.research.writing import (
     LedgerLine,
     Material,
     Writer,
+    carousel_files,
     doubts_about,
     file_problems,
     gaps_part,
@@ -53,11 +65,16 @@ from saket_os.research.writing import (
 )
 from saket_os.settings import Job
 from saket_os.store import load
+from saket_os.visuals.settings import looks_in_words
 from saket_os.web import Link, PageError, links_in
 from saket_os.workspace import Workspace
 
-REST_ON_NEWS = ("executive-summary.md", "trends.md", "ideas.json", "newsletter.md")
-REST_ON_INSTAGRAM = ("ideas.json",)  # it shows how to tell things, never what is true
+REST_ON_INSTAGRAM = (
+    "ideas.json",
+    CAROUSEL_IDEAS,
+    CAROUSEL_IDEAS_DATA,
+)  # it shows how to tell things, never what is true
+REST_ON_NEWS = ("executive-summary.md", "trends.md", *REST_ON_INSTAGRAM, "newsletter.md")
 OWN_FILES = {"manifest.json", "state"}
 X_GAPS = {X.label, "X", "Discussions on X", "Posts about the events"}
 WARNINGS = {
@@ -280,13 +297,16 @@ class Refresh:
         writer = Writer(provider, material, run.settings.writing)
         public = Writer(provider, material.public, run.settings.writing)
         learned = [
-            claim.text
+            f"{line.title}: {claim.text}"  # the title says if it was a Reel or a carousel
             for line in ledger_lines(ledger)
             if line.kind == SourceKind.INSTAGRAM
             for claim in line.claims
         ]
         ideas = run.step("ideas", Ideas, lambda: writer.ideas(learned))
-        files = {"ideas.json": ideas_file(ideas)}
+        carousels = run.step(
+            "carousels", CarouselIdeas, lambda: public.carousels(looks_in_words(), learned)
+        )
+        files = {"ideas.json": ideas_file(ideas), **carousel_files(carousels, material.public)}
         if "newsletter.md" in wanted:
             summary = run.step("summary", Summary, writer.summary)
             trends = run.step("trends", Trends, writer.trends)
