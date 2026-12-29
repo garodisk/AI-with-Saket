@@ -2,11 +2,12 @@
 is guessed: what it will really cost depends on how many posts there are.
 """
 
+from collections.abc import Sequence
 from decimal import Decimal
 
 from saket_os.costs import NAMES, usd, warnings
-from saket_os.research.edition import Manifest, latest_delivered
 from saket_os.research.settings import ResearchSettings, SourceSettings
+from saket_os.research.versions import Component, Manifest, latest_delivered
 from saket_os.settings import Auth, Job, ProviderSettings
 from saket_os.spending import SpendingSettings
 from saket_os.workspace import Workspace
@@ -28,12 +29,17 @@ def estimate(
     sources: SourceSettings,
     providers: ProviderSettings,
     spending: SpendingSettings,
+    parts: Sequence[Component] = (),
 ) -> str:
+    """For a whole edition, or for a new look at some parts of a finished one."""
     most: dict[str, Decimal] = {}
-    if settings.use.x:
+    with_x = not parts or Component.X in parts
+    if settings.use.paid_x_api and with_x:
         most["x"] = most_for_x(settings, sources, spending)
     for job in Job:
         chosen = providers.for_job(job)
+        if job is Job.SEARCH_X and not (settings.use.paid_x_search and with_x):
+            continue
         if chosen.auth is Auth.PAID_KEY and chosen.max_usd_per_run is not None:
             name = chosen.provider.value
             most[name] = most.get(name, Decimal(0)) + chosen.max_usd_per_run
@@ -44,10 +50,10 @@ def estimate(
     lines = []
     for name, amount in most.items():
         left = max(limits[name] - accounts[name].spent, Decimal(0)) if name in limits else amount
-        said = f", but only {usd(left)} is left this month" if left < amount else ""
-        lines.append(f"- {NAMES[name]}: {usd(amount)}{said}")
-    parts = [
-        "# Before the next edition",
+        less = f", but only {usd(left)} is left this month" if left < amount else ""
+        lines.append(f"- {NAMES[name]}: {usd(amount)}{less}")
+    said = [
+        f"# Before a new look at {', '.join(parts)}" if parts else "# Before the next edition",
         _last(latest_delivered(workspace)),
         f"**The limits allow about {usd(sum(most.values(), Decimal(0)))} for one run.** "
         "Usually it is less.",
@@ -57,7 +63,7 @@ def estimate(
         "Claude or Codex on a plan and Gemini's free tier add nothing to that.",
         *(f"**Careful:** {warning}" for warning in warnings(list(accounts.values()))),
     ]
-    return "\n\n".join(part for part in parts if part)
+    return "\n\n".join(part for part in said if part)
 
 
 def _last(manifest: Manifest | None) -> str:

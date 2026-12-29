@@ -94,8 +94,8 @@ def test_an_offline_edition_logs_only_counts(
         assert title not in text
         assert body[:30] not in text
     assert "http" not in text
-    [edition] = (tmp_path / "data/offline/editions").iterdir()
-    assert (edition / "newsletter.md").exists()
+    [newsletter] = (tmp_path / "data/offline/editions").glob("*/newsletter.md")
+    assert newsletter.read_text()
 
 
 @pytest.mark.parametrize("mode", ["dry-run", "production"])

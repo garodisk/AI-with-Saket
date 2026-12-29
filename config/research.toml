@@ -12,7 +12,11 @@ longest_window_days = 14
 # Turn a source of evidence off without removing its settings.
 web_search = true
 videos = true
-x = true
+# X normally comes from the report that Grok saves in the research folder, which costs nothing
+# more. These two cost money for each post or search. They are never switched on by themselves,
+# also not when the report is missing.
+paid_x_api = false
+paid_x_search = false
 
 [limits]
 candidates = 330        # headlines shown to the model that picks the week's events
@@ -20,9 +24,10 @@ events = 15             # events that are read in depth
 sources_per_event = 4
 first_sources_per_event = 2   # pages those sources link to: the maker's own, a paper, a law
 characters_per_source = 12000
-instagram_posts = 40    # from files you put in the inbox
-x_posts = 25            # posts about the chosen events, found by Grok
-discussions = 12        # posts about anything else people discuss, found by Grok
+instagram_posts = 40    # from another tool's report
+reported_x_posts = 60   # the same, for X
+x_posts = 25            # posts about the chosen events, found by the paid search
+discussions = 12        # posts about anything else people discuss, found by the paid search
 
 [videos]
 shown = 60              # videos the model may choose from, the most watched each day first

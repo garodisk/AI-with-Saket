@@ -8,10 +8,10 @@ from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, DraftWriter
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
+from saket_os.options import add_mode
 from saket_os.research.answers import Ideas, Language
-from saket_os.research.commands import add_mode
-from saket_os.research.edition import FOLDER as EDITIONS
 from saket_os.research.ledger import batch_material, chosen_batch, correct
+from saket_os.research.versions import FOLDER as EDITIONS
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job
 from saket_os.store import load

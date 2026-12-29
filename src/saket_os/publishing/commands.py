@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from saket_os.editions import NEW_YORK
 from saket_os.errors import OwnerError
+from saket_os.options import add_mode
 from saket_os.publishing.by_hand import as_page
 from saket_os.publishing.posts import (
     PAUSED,
@@ -28,7 +29,6 @@ from saket_os.publishing.settings import (
     load_publishing_settings,
 )
 from saket_os.research.answers import Audience
-from saket_os.research.commands import add_mode
 from saket_os.safe_log import Event, PublicId, log, log_error, show_private
 from saket_os.settings import RunMode
 from saket_os.store import save

@@ -373,7 +373,8 @@ def extract_claims(
 
 
 HOW_KNOWN = {
-    Access.TOOL_EXPORT: "Reported by the tool that looked at Instagram.",
+    Access.TOOL_EXPORT: "Reported by the tool that looked there.",
+    Access.PRIVATE_EXPORT: "Reported by the tool that looked at your bookmarks.",
     Access.MODEL_NOTES: "From a model's notes on the video, not a transcript.",
     Access.REPORTED_POST: "The search tool reported this post but didn't list it as a source.",
     Access.FEED_SUMMARY: "Only the headline and summary could be read.",

@@ -340,7 +340,7 @@ def test_what_drive_says_a_file_is_counts_more_than_its_name() -> None:
 
     inbox = drive(answer)
     items = inbox.items()
-    assert {item.kind for item in items} == {Kind.CREATORS}
+    assert {item.kind for item in items} == {Kind.REPORT}
     assert [item.exported for item in items] == [True, False, False]
     assert items[0].mime == GOOGLE_DOC
 

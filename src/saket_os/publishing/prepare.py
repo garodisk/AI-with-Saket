@@ -33,6 +33,7 @@ from saket_os.publishing.posts import (
 from saket_os.publishing.settings import ChannelSettings, Service
 from saket_os.research.answers import Audience
 from saket_os.research.ledger import batch_material, chosen_batch
+from saket_os.research.versions import replaced
 from saket_os.settings import Job
 from saket_os.store import SAFE_NAME, checksum
 from saket_os.video.commands import home
@@ -229,6 +230,11 @@ def check_draft(workspace: Workspace, origin: Origin) -> None:
     claims = dict(batch_material(workspace.store, origin.batch).claims)
     if state_of(workspace.store, book, draft, claims) is DraftState.OUTDATED:
         raise OwnerError("A fact in this draft was corrected. Revise the draft first")
+    if draft.kind in NEWSLETTERS and replaced(workspace, origin.batch, "newsletter.md"):
+        raise OwnerError(
+            "The research behind this newsletter was renewed. Make the drafts of the newer "
+            "edition, or go back with `saket research use`"
+        )
     now = checksum(read_text(workspace.store, book, draft).encode())
     if (draft.latest.number, now) != (origin.version, origin.checksum):
         raise OwnerError("The draft changed since this post was prepared. Prepare it again")

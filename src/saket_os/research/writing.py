@@ -2,13 +2,14 @@
 
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from saket_os.asking import ask, instructions, voice
 from saket_os.evidence import (
+    Access,
     Claim,
     Nature,
     Passage,
@@ -49,7 +50,6 @@ FILES = (
 
 
 CREATORS_HEADING = "## How creators present AI on Instagram"
-X_HEADING = "## What people said on X"
 LIMITS_HEADING = "## Limits and doubts about these claims"
 COVERED_HEADING = "## What this week's research covered"
 GAPS_HEADING = "## Coverage gaps"
@@ -64,6 +64,14 @@ class Material:
     earlier_themes: Sequence[str] = ()
     accepted: Sequence[str] = ()
     preferences: str = ""  # what the owner asked us to remember
+
+    @property
+    def public(self) -> "Material":
+        """Without what the owner saved for themselves, for anything that strangers may read."""
+        private = {s.id for s in self.sources.values() if s.access is Access.PRIVATE_EXPORT}
+        claims = {n: claim for n, claim in self.claims.items() if claim.source_id not in private}
+        sources = {name: source for name, source in self.sources.items() if name not in private}
+        return replace(self, claims=claims, sources=sources)
 
     @property
     def used(self) -> list[Source]:
@@ -201,16 +209,12 @@ class Writer:
 
     def creators(self) -> Report:
         """Its own material: claims about posts on Instagram, and nothing else."""
-        answer = self._ask(
-            "creators",
-            Report,
-            lambda report: self._wrong([p for s in report.sections for p in s.passages]),
-        )
-        return Report(title=answer.title, sections=self._sections(answer.sections))
+        return self.part("creators")
 
-    def posts_on_x(self) -> Report:
+    def part(self, prompt: str) -> Report:
+        """One part of a report, about this writer's own material only."""
         answer = self._ask(
-            "x_posts",
+            prompt,
             Report,
             lambda report: self._wrong([p for s in report.sections for p in s.passages]),
         )
@@ -362,7 +366,7 @@ def cited(passage: Passage, material: Material, show_ids: bool = True) -> str:
     return passage.text.strip() + _links(passage, material, show_ids)
 
 
-def _section_parts(sections: Sequence[Section], material: Material, level: str) -> list[str]:
+def section_parts(sections: Sequence[Section], material: Material, level: str) -> list[str]:
     parts = []
     for section in sections:
         parts.append(f"{level} {section.heading}")
@@ -381,7 +385,7 @@ def report_file(
     coverage: Coverage,
     creators: tuple[Report, Material] | None = None,
 ) -> str:
-    parts = [f"# {report.title}", *_section_parts(report.sections, material, "##")]
+    parts = [f"# {report.title}", *section_parts(report.sections, material, "##")]
     if creators and creators[0].sections:
         parts += _creators_part(*creators)
     if doubts := doubts_about(material):
@@ -398,31 +402,14 @@ def doubts_about(material: Material) -> str:
     )
 
 
-def x_part(posts: Report, material: Material) -> str:
-    """For posts that were found after their edition was finished."""
-    return "\n\n".join(
-        [
-            X_HEADING,
-            "A post is what somebody said, not proof. The numbers on it show attention.",
-            *_section_parts(posts.sections, material, "###"),
-        ]
-    )
-
-
 def _creators_part(creators: Report, material: Material) -> list[str]:
     return [
         CREATORS_HEADING,
         "This is about presentation, not news. Another tool looked at the posts. Its numbers are "
         "what it reported, and nobody checked them on Instagram. Use this for ideas, and make "
         "your own version.",
-        *_section_parts(creators.sections, material, "###"),
+        *section_parts(creators.sections, material, "###"),
     ]
-
-
-def creators_file(creators: Report, material: Material) -> str:
-    """For a report that came after its edition."""
-    title = "# Added later: the week on Instagram"
-    return "\n\n".join([title, *_creators_part(creators, material)]) + "\n"
 
 
 def cost_part(coverage: Coverage) -> list[str]:
@@ -512,6 +499,10 @@ def experiments_file(experiments: Experiments, material: Material) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def ideas_file(ideas: Ideas) -> str:
+    return ideas.model_dump_json(indent=2) + "\n"
+
+
 def newsletter_file(newsletter: Newsletter, material: Material) -> str:
     parts = [f"# {newsletter.subject}", newsletter.opening]
     for section in newsletter.sections:
@@ -589,7 +580,7 @@ def edition_files(
         "research.md": report_file(drafted.report, material, gaps, coverage, creators),
         "executive-summary.md": summary_file(drafted.summary, material, gaps),
         "sources.jsonl": ledger,
-        "ideas.json": drafted.ideas.model_dump_json(indent=2) + "\n",
+        "ideas.json": ideas_file(drafted.ideas),
         "learning.md": learning_file(drafted.learning, material),
         "experiments.md": experiments_file(drafted.experiments, material),
         "trends.md": trends_file(drafted.trends, material, gaps),

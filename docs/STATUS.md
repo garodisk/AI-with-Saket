@@ -8,7 +8,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 
 1. **The owner reads both editions** and says which is more useful (backlog 22). The improved one is in Drive as `editions/2026-12-28`. Then they decide about the merge to `main`. Merging starts no schedule and publishes nothing: each scheduled job also needs a repository variable set to `on`.
 2. **Compare the X price with the console** (backlog 23), and set the OpenRouter key's own limit to $5. It is $10 now.
-3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research instagram-look` must find Muse's report. The next one comes on 4 January 2027.
+3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research reports` must find Muse's report and Grok's. The next ones come on 4 January 2027. What Grok calls its file, and how it writes it, is known only then.
 4. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
 6. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
@@ -31,6 +31,7 @@ Update this list in the same commit as the work.
 |---|---|---|
 | 1. Research edition | **Live-verified** 2026-12-28 | Two editions of the same week on a Mac. Baseline: 12 minutes, 12 stories, 87 claims from 19 sources, no charge. Improved, with every source: 51 minutes, 15 stories, 199 claims from 75 sources, about $1.28. Still needed: the owner's opinion |
 | What it cost: `spending` and `research estimate` | **Live-verified** 2026-12-28 | The month's record is in Drive. X's own count (70 posts) and OpenRouter's ($0.46) equal ours. One small Claude request recorded its model, tokens, time and API price. Still needed: a whole edition recorded as it runs, because the first one was entered afterwards from its own saved counts |
+| 1. Revisions, and a new look at one part | Offline-tested | `test_refresh.py`: nothing else is asked again, an older edition never changes, and an interruption at any point is safe. Still needed: one on the real edition |
 | 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
 | 2. Newsletters and posts | Offline-tested | A real edition, and the owner's opinion of the drafts |
 | Plain words: the operator skill and preferences | Offline-tested | Every command it names exists. The owner still has to run a week with it in Claude Code, and once in Codex |
@@ -49,7 +50,8 @@ Update this list in the same commit as the work.
 | Codex command, `subscription` | **Live-verified** 2026-12-28 | Two short questions with a ChatGPT plan, on its usual model and on `gpt-6.3-astra`: about six seconds each. `paid_key` is offline-tested |
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
 | Gemini, YouTube videos | **Live-verified** 2026-12-28 | Three videos watched in a real edition, and two failed: the free tier was too busy (503). One of them worked later, on the fourth try, after more than 11 minutes. An edition now tries twice and then names the gap |
-| Instagram, from another tool's report | Offline-tested | Muse's real report of 2026-12-28 was imported by hand: all 20 posts were recognized with their creators. The normal sign-in can't see Muse's folder: tried with a real request, answered 404. Still needed: this report in an edition, and the [research folder](SETUP.md#the-research-folder) shared with its reader |
+| Instagram, from Muse's report | **Live-verified** 2026-12-28, by hand | Imported by hand: all 20 posts were recognized with their creators, and 24 posts and notes are cited in an edition. The normal sign-in can't see the folder: tried with a real request, answered 404. Still needed: the [research folder](SETUP.md#the-research-folder) shared with its reader |
+| X, from Grok's report | Offline-tested | No real report has been seen yet |
 | YouTube Data API, lengths and views | **Live-verified** 2026-12-28 | From a Mac: 137 videos of the week from the followed channels, 50 of them chosen, with their lengths and no gaps |
 | X API, searching posts | **Live-verified** 2026-12-28 | Seven searches of ten posts, with likes, reposts, replies, quotes, bookmarks and views. X counts 70 posts, like us. $0.93 by its price list. The amount in X's console is still to be compared |
 | OpenRouter, Grok's X search | **Live-verified** 2026-12-28 | One real search: 7 posts, all cited, in 43 seconds for $0.115. Writing through OpenRouter is offline-tested |

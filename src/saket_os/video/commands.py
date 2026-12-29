@@ -14,7 +14,7 @@ from saket_os.inbox.folder import file_checksum
 from saket_os.inbox.work import RECORD, find, load_log
 from saket_os.inbox.work import State as ItemState
 from saket_os.made_up.media import made_up_recording
-from saket_os.research.commands import add_mode
+from saket_os.options import add_mode
 from saket_os.research.ledger import INBOX, batch_material, chosen_batch
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode

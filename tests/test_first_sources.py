@@ -111,19 +111,19 @@ def test_nothing_is_asked_when_there_is_nothing_to_choose_from() -> None:
     assert not any(request.output is FirstPages for request in model.asked)
 
 
+class Linked:
+    """The made-up site, where every article links to the maker's page."""
+
+    def get(self, url: str) -> Page:
+        if url == MAKER:
+            return Page(url, html(f"<p>{WORDS}</p>", "Lantern 3 by its maker"))
+        page = MadeUpWeb(World().now).get(url)
+        link = f"<p>Read <a href='{MAKER}'>the announcement</a> by its maker today.</p>"
+        return Page(url, page.content.replace(b"</article>", f"{link}</article>".encode()))
+
+
 def test_an_edition_cites_the_first_source_and_counts_it() -> None:
-    world = World()
-    usual = MadeUpWeb(world.now)
-
-    class Linked:
-        def get(self, url: str) -> Page:
-            if url == MAKER:
-                return Page(url, html(f"<p>{WORDS}</p>", "Lantern 3 by its maker"))
-            page = usual.get(url)
-            link = f"<p>Read <a href='{MAKER}'>the announcement</a> by its maker today.</p>"
-            return Page(url, page.content.replace(b"</article>", f"{link}</article>".encode()))
-
-    world.web = Linked()
+    world = World(web=Linked())
     _, manifest = run(world)
     asked: list[Request[Any]] = [r for r in world.model.asked if r.output is FirstPages]
     assert len(asked) == 1

@@ -16,6 +16,7 @@ from saket_os.made_up.publisher import MadeUpPublisher
 from saket_os.made_up.x import MadeUpX
 from saket_os.made_up.youtube import MadeUpYouTube
 from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
+from saket_os.research.settings import ResearchSettings
 from saket_os.settings import Job, RunMode
 from saket_os.spending import Account, load_spending_settings
 from saket_os.store import LocalStore
@@ -135,6 +136,12 @@ class World:
             lambda service: Account(service, load_spending_settings(), self.store, self.now),
             self.now,
         )
+
+
+def paid_x(settings: ResearchSettings) -> ResearchSettings:
+    """With the two searches that cost money, which the tracked settings leave off."""
+    use = settings.use.model_copy(update={"paid_x_api": True, "paid_x_search": True})
+    return settings.model_copy(update={"use": use})
 
 
 def made_up(shape: type[BaseModel], request: Request[Any]) -> Any:

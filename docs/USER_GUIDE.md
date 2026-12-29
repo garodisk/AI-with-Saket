@@ -66,13 +66,28 @@ Open `data/dry-run/editions/<Monday's date>/`:
 
 In the cloud, open **Actions**, **Research**, **Run workflow**. It works from the GitHub app on a phone too. The email links to the Drive folder.
 
-### Add X to a finished edition
+### Look again at a part of it
 
-If X couldn't be used while an edition was made, you don't have to make it again: `uv run saket research add-x --mode dry-run`. It runs the searches that are due, adds a checked section to `research.md`, and corrects the list of gaps. Your own edits stay. It works once for each edition, and the searches cost up to about $1.
+You don't have to make a week again because one source was missing or late:
+
+```
+uv run saket research refresh x --mode dry-run
+```
+
+Name one or more of `news`, `first-sources`, `youtube`, `x` and `instagram`. You get a new edition next to the old one, such as `2026-12-28-r3`. The new part has its own dated section in `research.md`, and the summary, trends, ideas and newsletter are written again with it. The old edition stays exactly as it was, with your edits.
+
+| You want | Do this |
+|---|---|
+| To know what it may cost | Add `--estimate`. It then does nothing else |
+| To search X itself, which costs up to about $1.30 | `refresh x --paid`. Without it, only Grok's saved report is read |
+| To see every version and which one counts | `uv run saket research versions` |
+| To go back to an older one | `uv run saket research use 2026-12-28` |
+
+A newsletter that you had approved needs a new approval when its research was renewed. Other posts keep theirs.
 
 ### Move a practice edition to Drive
 
-`uv run saket research to-drive 2026-12-28-r2` copies a finished dry-run edition to your Drive as that week's edition and sends the usual email. Drafts and approvals in `production` can use it from then on.
+`uv run saket research to-drive 2026-12-28-r2` copies a finished dry-run edition to your Drive. The first one of a week becomes that week's edition and sends the usual email. A later one is added next to it as a revision.
 
 ### See what is new today
 
@@ -88,7 +103,8 @@ Each fact ends with a link and an ID such as `s-1a2b3c4d5e`. Find that ID in `so
 |---|---|
 | To finish a run that stopped | The same command. Finished steps are read back, not paid for again |
 | To see if this week is done | The same command. It says `outcome=already_delivered` |
-| A second version of this week | Add `--new-revision` |
+| Only a part of it again | [Look again at a part of it](#look-again-at-a-part-of-it) |
+| The whole week again | Add `--new-revision` |
 
 You can edit any delivered file. A later run never overwrites your version.
 
@@ -118,7 +134,9 @@ Try it with `uv run saket research collect --mode dry-run`, which needs no crede
 | Many `claims_dropped` | The model quoted loosely. A few are normal. If most are dropped, try another model |
 | A gap for a feed that "no longer listed the start of the period" | It publishes a lot. Daily collection covers it |
 
-### Look at X
+### Search X yourself
+
+Grok's weekly report is the normal way. This one costs money.
 
 ```
 uv run saket research x --mode dry-run --searches 1
@@ -128,35 +146,23 @@ It pays for at most one search, then shows the best posts so far, with X's own n
 
 To follow someone, add their name to a `[[x.watch]]` list in `config/sources.toml`. To find new people, change the words in an `[[x.open]]` search. If the order feels wrong, change the weights in `config/research.toml`. Then run the command again.
 
-### Add what is happening on Instagram
+### The weekly reports from Grok and Muse
 
-Muse can do this every week by itself and save the report in a Drive folder. Name each file `instagram-research-YYYY-MM-DD`, as Markdown or a Google Doc. Once [the folder is shared](SETUP.md#the-research-folder), an edition made **on your Mac** reads it without any step from you. The cloud can't read that folder yet, so for a cloud edition import the report first, as below:
+Grok looks at X and your bookmarks, and Muse at Instagram. Both save a report in your Drive research folder on Monday afternoon, before the edition starts at 21:00. Once [the folder is shared](SETUP.md#the-research-folder), an edition made **on your Mac** reads them without any step from you. The cloud can't read that folder yet, so for a cloud edition import them first, as below.
 
-- `uv run saket research instagram-look --mode production` shows what is there, which day each report is for and whether an edition would use it. A file with `test` in its name is left alone.
-- If the report is late, the edition is made without it and names the gap. Run `uv run saket research run --mode production` again later: it adds `instagram-additions.md` to the same edition.
+Name the files `x-research-YYYY-MM-DD` and `instagram-research-YYYY-MM-DD`, as Markdown or a Google Doc. Ask Grok to give the full address of every post and to put your bookmarks under a heading with the word "Bookmarks". Those posts stay in your private report and never reach a draft.
 
-By hand:
+- `uv run saket research reports --mode production` shows what is there, which day each report is for and whether an edition would use it. A file with `test` in its name is left alone.
+- If a report is late, the edition is made without it and names the gap. Run `uv run saket research run --mode production` again later: it makes a revision with it.
 
-1. Run `uv run saket research instagram-prompt` and paste what it shows into Muse, or another tool that may search Instagram. The accounts are under `[instagram]` in `config/sources.toml`, and the words in `config/prompts/instagram_export.md`.
-2. Save the answer as a file, such as `instagram-research-2026-12-28.md`.
-3. Run `uv run saket research instagram-import <file>`, with the same `--mode` as the edition. From a phone, put the file in `Saket OS/drop-here` instead.
+By hand, if the folder can't be read:
 
-The edition then has a part about how creators present AI, and its ideas may borrow a way of telling. It stays apart from the news: if a post mentions a release, the edition looks for the company's own page. The numbers in it are what the tool said, so open a Reel before you rely on one.
+1. Save the report on this computer under a name as above.
+2. Run `uv run saket research import-report <file>`, with the same `--mode` as the edition. From a phone, put the file in `Saket OS/drop-here` instead.
 
-### See what it costs
+`uv run saket research instagram-prompt` shows the request to paste into Muse, or another tool that may search Instagram. The accounts are under `[instagram]` in `config/sources.toml`, and the words in `config/prompts/instagram_export.md`.
 
-```
-uv run saket spending --mode production --period today
-uv run saket spending --mode production --by workflow
-```
-
-It shows what was used, what was really charged, and what is left of each limit. `--period` is `today`, `week` or `month`, and `--by` is `service`, `workflow` or `run`, with the most expensive first. Four things are never mixed: what your plan includes, what is free, what was charged, and what a plan's use would have cost through an API. What no service tells us is listed as not known.
-
-- **Before a run:** `uv run saket research estimate --mode production` shows what the limits allow the next edition to be charged, and how much of the month is left.
-- **Is our count right?** `uv run saket spending --mode production --check` asks X and OpenRouter for their own numbers. It costs nothing.
-- **At 80% of a limit** you get a warning here and in the edition. At 100%, nothing more is bought there that month.
-
-Each edition ends with a short part on what it used. The details are in `usage/` in your Drive folder: one file for each run, and a summary of the week and the month that each edition brings up to date. They hold counts and prices, never a prompt or a text. Limits are in `config/spending.toml`, and `docs/SETUP.md` explains [all four](SETUP.md#limits-on-spending).
+What Instagram shows appears in the report under "How creators present AI on Instagram", and helps to choose openings and formats for the ideas. Its numbers are what the tool reported. They are never used as news.
 
 ## 2. Newsletters and posts
 

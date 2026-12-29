@@ -32,7 +32,8 @@ class Schedule(SettingsModel):
 class Use(SettingsModel):
     web_search: bool
     videos: bool
-    x: bool
+    paid_x_api: bool  # X itself
+    paid_x_search: bool  # Grok, through the provider of `search_x`
 
 
 class Limits(SettingsModel):
@@ -44,6 +45,7 @@ class Limits(SettingsModel):
     x_posts: Count
     discussions: Count
     instagram_posts: Count
+    reported_x_posts: Count
 
 
 class Writing(SettingsModel):

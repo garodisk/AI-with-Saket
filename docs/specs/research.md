@@ -6,16 +6,16 @@ One private edition a week, built from public sources. Code decides what is coll
 
 | Step | Done by | What code checks |
 |---|---|---|
-| Before the steps | Code brings in the Instagram report, if there is one | Its day, size and whether we have it |
+| Before the steps | Code brings in the reports about X and Instagram, if there are any | Their day, size and whether we have them |
 | `headlines` | Code reads the feeds. A model with web search adds what they miss | Dates, duplicates, https only |
-| `x` | Code searches X and ranks the posts. Then a model with X search adds what people discuss | Real post addresses, dates, duplicates, places kept for unlisted accounts |
+| `x` | Code takes the posts from the X report. Only if the paid searches are on, code also searches X, and a model with X search adds what people discuss | Real post addresses, dates, duplicates, places kept for unlisted accounts |
 | `videos` | Code asks YouTube how long the new videos are and which are watched most | Length, live streams, a limit for each channel |
 | `events` | Model groups headlines and posts, and picks the week's events | Every ID exists and is used once |
 | `sources` | Code opens the pages. A model watches the videos | Public addresses only, size limits |
 | `first-sources` | Code collects the links inside the articles. A model picks those that lead to where the news came from: the maker's page, a paper, a law. Code opens them | Only links that an article has, at most `first_sources_per_event`, public addresses only. A page that can't be read isn't a source |
-| `posts` | Model searches X for posts about the chosen events, once | Real post addresses only |
+| `posts` | Only with `paid_x_search`: a model searches X for posts about the chosen events, once | Real post addresses only |
 | `claims-1`, `claims-2`, … | Model lists the facts of one event, each with quoted words | The words are in the source, and so is every figure |
-| `instagram`, `instagram-claims-1`, … , `creators` | Only if the owner brought in a file: model lists what posts did, then writes a part of the report from that | As for other claims. Never mixed with the news |
+| `instagram`, `instagram-claims-1`, … , `creators` | Only if there is a report: model lists what posts did, then writes a part of the report from that | As for other claims. Never mixed with the news |
 | `report`, `summary`, `trends`, `learning`, `experiments`, `ideas`, `newsletter` | Model writes from the claims | Every cited claim exists, and every figure is in one |
 | Files | Code | Every ID and link in the files is in `sources.jsonl` |
 
@@ -40,9 +40,22 @@ A model can't read everything, so code first makes a list of at most `candidates
 - The notes are a model's own words, never a transcript, so claims from them have low confidence.
 - View counts are used once and not saved, because YouTube limits how long they may be kept.
 
+## Reports by other tools
+
+Two tools look where this program doesn't. Muse searches Instagram, and Grok searches X and the owner's bookmarks. Each writes a weekly report, in Markdown, text, JSON or a Google Doc. It reaches an edition in one of three ways: from the Drive folder in `SAKET_RESEARCH_FOLDER`, with `saket research import-report`, or through the inbox.
+
+- **Which tool:** the file's name says it. `instagram-research-YYYY-MM-DD` is about Instagram. `x-research-…`, `grok-research-…` and `x-bookmarks-…` are about X.
+- **Access:** the folder is read as a service account that only this folder is shared with, with a read-only token that ends after 15 minutes. There is no key. The normal sign-in stays as narrow as it was.
+- **Which edition:** the day in the file's name decides, or the day it was changed if the name has none. An edition uses reports up to its own last day, at most 14 days old, of days that no other week has used.
+- **Once:** the same words are saved once, whatever the file is called, and the same post in two files counts once, with the newest words. A file with `test` in its name is never used.
+- **Late or missing:** the edition is made without it, and that is a gap. No paid search takes its place. The next `research run` in the same week makes a [revision](#revisions) with it, without a second email.
+- **Kept briefly:** an edition's copy of the posts is deleted when it is delivered, and the report itself after 28 days. What stays is the claims, each with the few words that support it.
+- **What it counts as:** a report is the tool's word, so its claims have low confidence and say so. On X, only posts with an address become evidence. What the tool says around them gives the web search leads.
+- **Bookmarks are private.** A post under a heading about bookmarks, in a list with that name or in a file with that name is marked. It can be in the private report. It never reaches the newsletter, a draft or a script, unless the open part of a report has the same post.
+
 ## Posts on X
 
-Three ways in, all optional. The first two run before the week's events are chosen, so that a post can become an event.
+The report above is the usual way. These three cost money, and are off until `paid_x_api` or `paid_x_search` in `config/research.toml` is on. The first two run before the week's events are chosen, so that a post can become an event.
 
 | | How | What it finds |
 |---|---|---|
@@ -61,16 +74,9 @@ Three ways in, all optional. The first two run before the week's events are chos
 
 ## Instagram
 
-This program never opens Instagram. A tool that may search it, such as Muse, writes a report named `instagram-research-YYYY-MM-DD` (Markdown, text, JSON or a Google Doc). It reaches an edition in one of three ways: from the Drive folder in `SAKET_RESEARCH_FOLDER`, with `saket research instagram-import`, or through the inbox.
+This program never opens Instagram. It reads what [another tool](#reports-by-other-tools) reported.
 
-- **Access:** the folder is read as a service account that only this folder is shared with, with a read-only token that ends after 15 minutes. There is no key. The normal sign-in stays as narrow as it was.
-- **Which edition:** the day in the file's name decides, or the day it was changed if the name has none. An edition uses reports up to its own last day, at most 14 days old, of days that no other week has used.
-- **Once:** the same words are saved once, whatever the file is called. A file with `test` in its name is never used.
-- **Late or missing:** the edition is made without it, and that is a gap. The next run in the same week adds `instagram-additions.md` and `instagram-sources.jsonl`, once. The eight files stay as they are and there is no second alert. A report that comes even later goes into the next edition.
-- **Kept briefly:** an edition's copy of the posts is deleted when it is delivered, and the report itself after 28 days. What stays is the claims, each with the few words that support it.
-
-- Each post in the file becomes one source, by its address. The same post in two files counts once, with the newest words. Text that isn't about one post is kept without a link, section by section.
-- Every number is the tool's word, so these claims have low confidence and say so.
+- Each post becomes one source, by its address. Text that isn't about one post is kept without a link, section by section.
 - They go only into the report's part "How creators present AI on Instagram". No claim in the rest of the report, the other files or later drafts may rest on them. No script, footage or design is copied.
 - They help in two other places, without being evidence. The web search gets them as leads, so that news they mention is found at its primary source. The ideas step gets what was learned about presentation, to choose an opening or a format.
 
@@ -88,12 +94,23 @@ The report ends with a table, for each kind of source: how much was found, shown
 - Its ID is its Monday in New York. A scheduled run covers up to Monday 21:00, and a run started by hand covers up to that moment. It starts where the last delivered edition ended, or seven days earlier for the first, and never more than fourteen.
 - The eight files are `research.md`, `executive-summary.md`, `sources.jsonl`, `ideas.json`, `learning.md`, `experiments.md`, `trends.md` and `newsletter.md`. `manifest.json` holds coverage, gaps, usage, cost, checksums and what was sent. `state/` holds each finished step.
 - **Again after an interruption:** a finished step is read back, not paid for again.
-- **Again after delivery:** nothing happens. `--new-revision` makes another edition for the same week, in a folder ending in `-r2`.
-- **X added later:** `research add-x` puts posts in an edition that couldn't use X, once. New claims join `sources.jsonl`, a section joins `research.md`, and the gaps are corrected. Nothing else is written again, the owner's edits stay, and there is no second alert.
-- **From practice to Drive:** `research to-drive` copies a finished practice edition as its week's edition and sends one alert. It refuses if Drive already has another edition for that week.
+- **Again after delivery:** nothing happens, unless a report came late. `--new-revision` makes another whole edition for the same week, in a folder ending in `-r2`.
+- **From practice to Drive:** `research to-drive` copies a finished practice edition. The first of a week becomes that week's edition and sends its one alert. A later one becomes a revision there, without an alert.
 - **Early editions:** if an edition was made before Monday 21:00, the evening run adds `late-additions.md` with what happened since, and its sources in `late-sources.jsonl`. If nothing since then could be supported, the next edition covers that time instead. It leaves the eight files alone and sends no second alert.
 - **The owner's edits:** a file that no longer matches what was delivered is never overwritten.
 - **No supported claim:** no edition and no files. The next run looks again from the start.
+
+## Revisions
+
+A finished edition is never changed by the program. What renews it becomes a new edition next to it, such as `2026-12-28-r3`.
+
+- **A part at a time:** `research refresh` looks again at one or more of `news` (since the edition ended), `first-sources` (for its stories), `youtube`, `x` and `instagram`. Nothing else is collected or read again.
+- **What is written again:** the new claims join `sources.jsonl`, and a dated section joins `research.md`. The summary, trends, ideas and newsletter are written again from all claims. After Instagram alone, only the ideas are, because nothing else may rest on it. `learning.md` and `experiments.md` are copied.
+- **The owner's work:** `research.md` keeps their edits, and corrected or withdrawn claims stay so. Edits in a file that is written again stay in the older edition, and the manifest and the command name them.
+- **Which one counts:** `editions/latest.json` names one edition for each week, the newest until the owner chooses another with `research use`. Drafts and posts are made from that one. `editions/history.md` lists every edition: what it came from, what was looked at, its claims, gaps and cost.
+- **Approvals:** if the newsletter was written again, posts made from the older one lose their approval. Other posts keep it. Going back with `research use` makes them valid again, but not approved.
+- **Cost:** `--estimate` says what the limits allow for that part. The manifest and the report hold what the revision itself used. `--paid` lets one refresh of `x` search X itself.
+- **Nothing new:** no edition is made, and the older one still counts.
 
 ## Gaps
 

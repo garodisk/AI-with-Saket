@@ -45,7 +45,7 @@ This is a target, not a queue. The owner can replace any piece with a spontaneou
 | Scheduled runs | GitHub Actions, from `main` |
 | Research writing and web search | Claude Code, with a personal plan or an API key. Codex is the alternative |
 | Public YouTube videos | Gemini API free tier, public videos only |
-| X posts | The X API for posts and their numbers, and Grok through OpenRouter for discussions. Both from small prepaid balances, skipped when they run out |
+| X posts | The weekly report of the owner's Grok, for nothing extra. The X API and Grok through OpenRouter only when the owner switches them on, from small prepaid balances |
 | Reports and saved state | Google Drive |
 | Alerts | Gmail, with no report content in the message |
 | Video editing | Local, on a Mac |

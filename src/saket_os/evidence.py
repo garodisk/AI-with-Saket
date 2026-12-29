@@ -37,6 +37,7 @@ class Access(StrEnum):
     FULL_TEXT = "full_text"
     FEED_SUMMARY = "feed_summary"
     TOOL_EXPORT = "tool_export"  # another tool's report, brought in by the owner
+    PRIVATE_EXPORT = "private_export"  # the same, about what the owner saved for themselves
     MODEL_NOTES = "model_notes"  # a model watched the video. Not a transcript
     API_POST = "api_post"  # X itself sent the post and its numbers
     CITED_POST = "cited_post"  # the search tool listed this post as its source

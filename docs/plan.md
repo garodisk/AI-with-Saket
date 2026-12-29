@@ -220,6 +220,21 @@ Three steps on `dev`, agreed on 2026-12-28. Each ends with tests, a review and u
 
 Scheduled cloud runs stay off until one run in the cloud has succeeded.
 
+## The next stages
+
+Agreed on 2026-12-29, in this order, on `dev`. Each ends with tests, `STATUS.md`, a push and a green CI run.
+
+| # | Stage | What was there | What it adds |
+|---|---|---|---|
+| 1 | Versions, and a new look at one part. Reports by Grok and Muse | Saved steps, checksums, `-r2` editions, Muse's report | No finished edition is changed any more, one pointer and a history, `research refresh`. X from Grok's report, with paid searches off |
+| 2 | Visual engine | Cards for videos | Templates for carousels, diagrams, charts, comparisons and covers, as SVG, PNG and PDF, with their source, credits and alt text |
+| 3 | Private weekly PDF | Drive and a plain alert | One designed PDF in the edition's folder, sent by email with five highlights |
+| 4 | Newsletter package | One Markdown draft for each place | `my-take.md`, preview text, a deep dive, HTML, a LinkedIn and a Substack version, images, and changes to one section only |
+| 5 | Gemini images | Spending limits and records | A paid key of its own with $5 a month, for covers and illustrations |
+| 6 | Channel rules and YouTube | Buffer, and approval of exact content | What each channel takes, images on posts, YouTube directly |
+| 7 | Feedback | Lasting preferences | What the owner said about each version, kept apart from lasting preferences |
+| 8 | Operator, Codex app, cloud | The skill and three workflows | A live try in both tools, a guide for the Codex app, native newsletter drafts through a browser if that proves reliable, a cloud run |
+
 ## Left out on purpose
 
 MCP servers, a database, a dashboard, a vector store, containers, a queue, and more than one subagent. Each can be added when real use shows the need.

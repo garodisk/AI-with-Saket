@@ -7,7 +7,7 @@ from saket_os.google.drive import DriveStore
 from saket_os.inbox.folder import Typed
 from saket_os.inbox.settings import load_inbox_settings
 from saket_os.inbox.work import PROBLEM, RECORD, Handler, State, find, load_log
-from saket_os.research.commands import add_mode
+from saket_os.options import add_mode
 from saket_os.research.ledger import home
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import Event, PublicId, log, show_private

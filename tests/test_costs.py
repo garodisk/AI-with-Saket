@@ -18,6 +18,7 @@ from saket_os.research.answers import Report
 from saket_os.research.edition import run_edition
 from saket_os.research.estimate import estimate
 from saket_os.research.settings import load_research_settings, load_sources
+from saket_os.research.versions import Component
 from saket_os.settings import Auth, Job, RunMode, load_provider_settings
 from saket_os.spending import Account, load_spending_settings, show_used
 from saket_os.usage import METER, Line, Meter, Paid, RunRecord, merged, runs_of, used_since
@@ -25,7 +26,7 @@ from saket_os.workspace import has_google
 from tests.test_providers import GOOD, Command, Service, claude, claude_says
 from tests.test_providers import Line as Shape
 from tests.test_x import ANSWER, NOW, account, live
-from tests.world import MemoryStore, World
+from tests.world import MemoryStore, World, paid_x
 
 PLAN = Line(service="claude", model="a-model", sign_in="subscription", paid=Paid.PLAN, requests=2)
 MONEY = Line(service="x", sign_in="paid_key", paid=Paid.CHARGED, from_prices=True)
@@ -180,7 +181,12 @@ def test_the_edition_and_its_email_say_what_it_used() -> None:
 
 def test_an_estimate_counts_every_search_and_names_what_is_left() -> None:
     world = World()
-    ask = (load_research_settings(), load_sources(), load_provider_settings())
+    free = load_research_settings()
+    ask = (paid_x(free), load_sources(), load_provider_settings())
+    none = estimate(world.workspace(), free, *ask[1:], load_spending_settings())
+    assert "allow about $0.00" in none
+    only_videos = (load_spending_settings(), [Component.YOUTUBE])
+    assert "allow about $0.00" in estimate(world.workspace(), *ask, *only_videos)
     first = estimate(world.workspace(), *ask, load_spending_settings())
     assert "no finished edition yet" in first
     assert "- X API: $1.29\n" in first  # 7 searches of 10 posts, and 16 to look up

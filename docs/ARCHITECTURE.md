@@ -39,7 +39,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/web.py`, `http.py` | Untrusted pages, and services we have an account with |
 | `src/saket_os/alerts.py`, `safe_log.py`, `errors.py` | At most one alert, and logs a stranger may read |
 | `src/saket_os/google/` | Sign-in, Drive and Gmail |
-| `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `instagram.py`, `shortlist.py` (which headlines are shown), `first_sources.py` (from an article to the page it is about), `steps.py`, `writing.py` |
+| `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `outside.py` and `reports.py` (what Grok and Muse report), `shortlist.py` (which headlines are shown), `first_sources.py` (from an article to the page it is about), `steps.py`, `writing.py` |
 | `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
@@ -47,7 +47,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `send.py`, `buffer.py`, `by_hand.py` |
 | `src/saket_os/analytics/` | `results.py` (numbers at the same ages), `report.py`, `experiments.py` |
 | `.agents/skills/saket/` | How an agent runs all of this from plain words. `.claude/skills/saket` is a link to it, so both tools read one file |
-| `src/saket_os/research/additions.py` | What can still happen to a finished edition: posts from X join it, or it moves to Drive |
+| `src/saket_os/research/versions.py`, `refresh.py`, `to_drive.py` | Which editions exist and which one counts, a new one from an old one, and the move from practice to Drive |
 | `src/saket_os/preferences/` | What the owner asked to remember, added to the instructions of every step that writes for them |
 | `src/saket_os/decisions.py` | What the owner accepted, which the next edition's ideas follow |
 | `src/saket_os/made_up/` | Made-up pages and answers for offline runs |

@@ -9,7 +9,7 @@ from pydantic import Field
 
 from saket_os.errors import OwnerError
 from saket_os.evidence import Access, Claim, Confidence, Nature, Record, Source, SourceKind
-from saket_os.research.edition import FOLDER, latest_delivered, load_manifest
+from saket_os.research.versions import FOLDER, latest_delivered, load_manifest
 from saket_os.research.writing import LedgerLine, Material
 from saket_os.store import Store, load, save
 from saket_os.workspace import Workspace
@@ -48,14 +48,19 @@ def chosen_batch(workspace: Workspace, name: str | None) -> str:
     return manifest.edition
 
 
-def batch_material(store: Store, batch: str) -> Material:
-    """Claims as they stand now: corrected ones changed, withdrawn ones gone."""
+def batch_material(store: Store, batch: str, private: bool = False) -> Material:
+    """Claims as they stand now: corrected ones changed, withdrawn ones gone.
+
+    What came from the owner's bookmarks is left out, unless `private` asks for it.
+    """
     content = store.read(f"{home(batch)}/sources.jsonl")
     if content is None:
         raise OwnerError(f"{batch} has no sources.jsonl")
     every = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
     # How others present things is inspiration for the owner, never a fact for a draft.
     lines = [line for line in every if line.kind != SourceKind.INSTAGRAM]
+    if not private:
+        lines = [line for line in lines if line.access != Access.PRIVATE_EXPORT]
     claims = [
         Claim(
             id=claim.id,

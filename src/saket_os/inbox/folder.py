@@ -14,7 +14,7 @@ from saket_os.errors import OwnerError, ServiceError
 from saket_os.evidence import Record
 from saket_os.google.drive import FILES, quoted
 from saket_os.http import Http
-from saket_os.research.instagram import FILE_NAME
+from saket_os.research.outside import about_what
 
 NOTES = {".txt", ".md", ".url", ".webloc"}
 SOUNDS = {".m4a", ".mp3", ".wav", ".aac", ".ogg", ".oga", ".opus", ".flac", ".caf", ".aiff"}
@@ -29,7 +29,7 @@ class Kind(StrEnum):
     NOTE = "note"  # or links. Its text decides which
     VOICE = "voice"
     CLIP = "clip"
-    CREATORS = "creators"  # what another tool found on Instagram, for the next edition
+    REPORT = "report"  # what another tool found on Instagram or X, for the next edition
     UNSUPPORTED = "unsupported"
 
 
@@ -55,8 +55,8 @@ class Inbox(Protocol):
 
 def kind_of(name: str) -> Kind:
     suffix = Path(name).suffix.lower()
-    if FILE_NAME.fullmatch(name) and suffix in {".md", ".txt", ".json"}:
-        return Kind.CREATORS
+    if about_what(name) and suffix in {".md", ".txt", ".json"}:
+        return Kind.REPORT
     if suffix in NOTES:
         return Kind.NOTE
     if suffix in SOUNDS:
@@ -137,7 +137,7 @@ class DriveInbox:
     def fetch(self, item: Item, to: Path) -> None:
         if item.exported:
             # A report's links may be behind other words, and plain text would lose them.
-            shape = "text/markdown" if item.kind is Kind.CREATORS else "text/plain"
+            shape = "text/markdown" if item.kind is Kind.REPORT else "text/plain"
             url, params = f"{FILES}/{item.place}/export", {"mimeType": shape}
         else:
             url, params = f"{FILES}/{item.place}", {"alt": "media"}

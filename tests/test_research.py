@@ -80,9 +80,9 @@ from saket_os.research.x_api import Post
 from saket_os.settings import Job
 from saket_os.store import load
 from saket_os.web import Page, PageError
-from tests.world import MemoryStore, PowerCutError, Scripted, World, made_up
+from tests.world import MemoryStore, PowerCutError, Scripted, World, made_up, paid_x
 
-SETTINGS = load_research_settings()
+SETTINGS = paid_x(load_research_settings())
 WHO: Any = {"who": "company", "audience": "general"}
 SOURCES = SourceSettings(
     feeds=(

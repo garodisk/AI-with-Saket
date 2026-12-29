@@ -30,6 +30,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 
 | # | Added | Limit |
 |---|---|---|
+| 36 | 2026-12-29 | `research refresh first-sources` opens the articles again to find their links, for editions made before links were kept |
 | 28 | 2026-12-28 | Search words on X are English, so posts in Hindi script are rarely found. Grok's search covers some |
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |

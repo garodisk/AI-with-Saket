@@ -40,9 +40,9 @@ from saket_os.research.x_ranking import parts_of, rank, score
 from saket_os.settings import Job, RunMode
 from saket_os.spending import Account, load_spending_settings
 from tests.test_providers import Service
-from tests.world import World
+from tests.world import World, paid_x
 
-SETTINGS = load_research_settings()
+SETTINGS = paid_x(load_research_settings())
 RANKING = SETTINGS.x
 NOW = World().now()
 WATCH = XWatch(name="Labs", every_days=7, posts=10, handles=("lab", "boss"))
@@ -251,7 +251,10 @@ def test_speed_is_measured_when_x_was_asked_not_today() -> None:
 def test_a_practice_collection_never_pays_for_x(monkeypatch: pytest.MonkeyPatch) -> None:
     world, x = World(), Posts()
     world.x = x
-    for mode, searches in ((RunMode.DRY_RUN, 0), (RunMode.PRODUCTION, 3)):
+    free = load_research_settings()
+    off, on = (RunMode.PRODUCTION, 0, free), (RunMode.PRODUCTION, 3, paid_x(free))
+    for mode, searches, settings in ((RunMode.DRY_RUN, 0, paid_x(free)), off, on):
+        monkeypatch.setattr(commands, "load_research_settings", lambda chosen=settings: chosen)
         workspace = replace(world.workspace(), mode=mode)
         monkeypatch.setattr(commands, "open_workspace", lambda _mode, w=workspace: w)
         assert main(["research", "collect"]) == 0
