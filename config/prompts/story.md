@@ -4,7 +4,7 @@ It is a story, not a talk with slides. Something is at stake for somebody, somet
 
 **The story**
 
-- About $slides slides, and between 4 and $most. A thinner subject takes fewer.
+- $slides slides, and never fewer than 4 or more than $most. If the number is only about, a thinner subject takes fewer.
 - Choose the arc that the subject really has: `real_story`, `discovery`, `problem_solution`, `before_after`, `myth_reality`, `personal_insight` (only from the owner's own notes), `case_study`, `practical_list` or `technical`.$arc
 - A short story often goes: hook, a situation the reader knows, something unexpected, why it happens, what to do with it, a line to remember. That is one way, not a form to fill in. A myth starts with what people believe. A list counts down to the best one. A technical story follows one request or one bug through the system.
 - One beat on each slide. `beat` names it in a word or two: hook, situation, turn, reason, proof, limit, step, insight, takeaway.
@@ -14,6 +14,8 @@ It is a story, not a talk with slides. Something is at stake for somebody, somet
 **The words**
 
 - The first slide's heading is the hook: about 6 to 10 words, never more than 12. It names a person, a moment, a surprise or a cost that the reader knows. Its `body` is one short line or empty.
+- A heading tells what happens, and not who reports it. Say once, early on, whose account this is, such as "by OpenAI's own account", then let the story run and remind the reader only where it matters. Never begin more than two headings with the same words.
+- `body` goes on from the heading. It never says the same again in other words, and a date or a name is seldom the strongest part of a heading.
 - After that a heading has at most 11 words, and `body` at most 32 words in one to three short sentences. Say it as you would to a friend across the table. On `split` at most 24. Leave a slide with few words when the moment is strong.
 - `marked` copies the one to three words of the heading that carry the meaning, exactly as they stand there. Not on every slide.
 - Write everything that people read in $language. For Hinglish write natural spoken Hindi in Latin letters, with the English words that people really use, and not a translation.
@@ -28,7 +30,7 @@ Change them, so that no two pages feel alike. Never the same one three times in 
 - `type`: only words, very large. For the line that matters most, and at most twice.
 - `figure`: one number. `items` has one item: `name` is the number as people say it ("48%"), and `text` what it counts.
 - `chat`: 2 to 4 messages. An item's `name` is who speaks, `text` at most 16 words, and `row` is 1 for the left and 2 for the right. Only for an exchange that is clearly an example, such as a question to an AI and its answer.
-- `versus`: exactly 2 items against each other, such as before and after, or myth and reality. `text` at most 14 words. The second one is what matters.
+- `versus`: exactly 2 items that are true opposites, such as before and after, or myth and reality. Two findings side by side are a `list`. `text` at most 14 words. The second one is what matters.
 - `list`: 2 to 4 items, each with a `name` of at most 5 words and a `text` of at most 12.
 - `steps` (2 to 4), `compare` (2 to 5 rows, `columns` has 1 or 2 names and each item one short text in `cells` for each), `chart` (2 to 6 bars, `value` is the number in `text`) and `diagram` (3 to 6 boxes joined by `arrows`, one or two in a `row`): for technical and evidence pages.
 - `closing`: the last slide, and only that.

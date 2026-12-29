@@ -620,8 +620,8 @@ def _story(material: Material, request: Request[Any]) -> StoryPlan:
         return Slide(
             beat=beat,
             layout=layout,
-            heading=f"A made-up {beat} for the story",
-            marked=f"made-up {beat}",
+            heading=f"{beat.capitalize()} in a made-up story",
+            marked="made-up story",
             body="One made-up line",
             items=list(items),
             columns=[],

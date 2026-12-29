@@ -6,6 +6,7 @@ keeps every version, as `making.py` does for the other visuals.
 """
 
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -60,6 +61,8 @@ FEWEST = 4
 MOST_HEADING, MOST_BODY, MOST_ON_FULL = 14, 40, 24  # words. The prompts ask for less
 CAPTION_WORDS = (30, 220)
 HOOKS = 3
+CORRECTIONS = 2  # after a doubt, before it goes to the owner
+MOST_SAME_BEGINNINGS = 2
 READERS = {
     Audience.GENERAL: "people who are curious but not technical",
     Audience.PROFESSIONALS: "people who work in an office and don't write code",
@@ -159,13 +162,14 @@ class StoryStudio(Studio):
         language: Language = Language.ENGLISH,
         arc: Arc | None = None,
         draft: str = "",
+        exactly: bool = False,
     ) -> Made:
         chosen = self._look(look)
         if not FEWEST <= slides <= self.settings.most_slides:
             raise OwnerError(f"A story has {FEWEST} to {self.settings.most_slides} slides")
         orders = instructions(
             "story",
-            slides=slides,
+            slides=f"Exactly {slides}" if exactly else f"About {slides}",
             most=self.settings.most_slides,
             arc=f" The owner chose `{arc.value}`." if arc else "",
             language=LANGUAGES[language],
@@ -174,8 +178,9 @@ class StoryStudio(Studio):
             about=chosen.about,
             voice=owners_voice(self.store),
         )
-        plan = self._story(orders, look, {"subject": subject})
-        plan, doubts = self._checked_facts(orders, look, {"subject": subject}, plan)
+        about, count = {"subject": subject}, slides if exactly else None
+        plan = self._story(orders, look, about, exactly=count)
+        plan, doubts = self._checked_facts(orders, look, about, plan, exactly=count)
         story = Story(
             arc=plan.arc,
             look=look,
@@ -216,12 +221,17 @@ class StoryStudio(Studio):
         about: Mapping[str, object],
         keep: Sequence[Page] = (),
         change: int | None = None,
+        exactly: int | None = None,
     ) -> StoryPlan:
         def problems(plan: StoryPlan) -> list[str]:
             if change and len(plan.slides) not in (1, len(keep)):
                 return [f"Answer with slide {change} only"]
             pages = _merged(plan.slides, keep, change)
             found = self._shape(Kind.STORY, pages)
+            if exactly and len(pages) != exactly:
+                found.append(f"It has {len(pages)} slides. The owner asked for {exactly}")
+            if change is None:
+                found += _same_beginnings(pages)
             for number, page in enumerate(pages, start=1):
                 if change in (None, number):
                     found += [f"Slide {number}: {wrong}" for wrong in self._wrong_slide(page)]
@@ -247,21 +257,23 @@ class StoryStudio(Studio):
         plan: StoryPlan,
         keep: Sequence[Page] = (),
         change: int | None = None,
+        exactly: int | None = None,
     ) -> tuple[StoryPlan, list[str]]:
         """Another look at every statement. What is still doubted goes to the owner."""
         doubts = self._doubts(plan, keep, change)
-        if not doubts:
-            return plan, []
-        listed = "\n".join(f"- Slide {d.slide}: {d.words!r}: {d.why}" for d in doubts)
-        again = (
-            f"{orders}\n\nYour last version is in the material as `your_last_version`. A check "
-            f"found what no source supports. Correct exactly this, and keep the rest:\n{listed}"
-        )
-        fixed = self._story(
-            again, look, {**about, "your_last_version": plan.model_dump(mode="json")}, keep, change
-        )
-        left = self._doubts(fixed, keep, change)
-        return fixed, [f"{_where(d.slide)}: {d.words!r}. {d.why}" for d in left]
+        for _ in range(CORRECTIONS):
+            if not doubts:
+                break
+            listed = "\n".join(f"- Slide {d.slide}: {d.words!r}: {d.why}" for d in doubts)
+            again = (
+                f"{orders}\n\nYour last version is in the material as `your_last_version`. A "
+                "check found what no source supports, in the words or in `alt_text`. Correct "
+                f"exactly this, and keep the rest:\n{listed}"
+            )
+            last = {**about, "your_last_version": plan.model_dump(mode="json")}
+            plan = self._story(again, look, last, keep, change, exactly)
+            doubts = self._doubts(plan, keep, change)
+        return plan, [f"{_where(d.slide)}: {d.words!r}. {d.why}" for d in doubts]
 
     def _doubts(self, plan: StoryPlan, keep: Sequence[Page], change: int | None) -> list[Doubt]:
         pages = _merged(plan.slides, keep, change)
@@ -679,6 +691,16 @@ class StoryStudio(Studio):
         )
         more["manifest.json"] = f"{manifest.model_dump_json(indent=2)}\n".encode()
         return more
+
+
+def _same_beginnings(pages: Sequence[Page]) -> list[str]:
+    """Several headings with the same start, such as "OpenAI says", read like a report."""
+    starts = Counter(" ".join(page.heading.casefold().split()[:2]) for page in pages)
+    return [
+        f'{count} headings start with "{start}". Say it once, and begin with what happens'
+        for start, count in starts.items()
+        if count > MOST_SAME_BEGINNINGS
+    ]
 
 
 def caption_of(story: Story) -> str:

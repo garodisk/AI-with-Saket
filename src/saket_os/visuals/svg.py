@@ -53,6 +53,18 @@ def wrapped(text: str, font: str, size: float, width: float) -> list[str]:
     return lines
 
 
+def balanced(lines: list[str], font: str, size: float, width: float) -> list[str]:
+    """The same words in as many lines, but without one short word left alone at the end."""
+    text, best = " ".join(lines), lines
+    while len(best) > 1:
+        width *= 0.97
+        tighter = wrapped(text, font, size, width)
+        if len(tighter) > len(lines) or any(width_of(x, font, size) > width for x in tighter):
+            break
+        best = tighter
+    return best
+
+
 @dataclass
 class Canvas:
     width: int

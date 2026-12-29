@@ -18,6 +18,7 @@ from saket_os.visuals.svg import (
     Canvas,
     Drawn,
     OrdinaryPage,
+    balanced,
     empty_item,
     whole,
     width_of,
@@ -77,6 +78,7 @@ class StoryPage(OrdinaryPage):
         size, lines = canvas.fit(
             self.page.heading, "bold", wide, height, size, SMALLEST_HEAD, line=TIGHT
         )
+        lines = balanced(lines, "bold", size, wide)
         tall = size * TIGHT * len(lines)
         top += max(0.0, (height - tall) / 2) if middle else 0
         marked = _marked_words(lines, self.page.marked)
@@ -124,7 +126,8 @@ class StoryPage(OrdinaryPage):
         if self.number == 1:  # the opening: words at the bottom, where the thumb is
             self.fade(height - FOOT - room, height, down=True)
             top = height - FOOT - room + 40
-            below = self.headline(top, room * 0.66, 112)
+            words = bool(self.page.body.strip())
+            below = self.headline(top, room * (0.66 if words else 0.86), 112)
             self.text(self.page.body, below + 18, self.bottom - below - 26, 46)
             return
         self.fade(0, room, down=False)
@@ -210,7 +213,10 @@ class StoryPage(OrdinaryPage):
         """Two halves in two colours, with what matters in the second."""
         canvas, c = self.canvas, self.canvas.colours
         items = [*self.page.items, empty_item(), empty_item()][:2]
-        below = self.headline(MARGIN, 230, 72) + 36
+        below = self.headline(MARGIN, 230, 72)
+        if self.page.body.strip():
+            below = self.text(self.page.body, below + 14, 130, 44)
+        below += 36
         each = (self.bottom - 10 - below - 24) / 2
         for n, item in enumerate(items):
             y, ink = below + n * (each + 24), c.page if n else c.ink
@@ -248,7 +254,9 @@ class StoryPage(OrdinaryPage):
             top = tall + 50
         last = self.bottom - 90
         room = last - top
-        below = self.headline(top, room * 0.6, 78 if drawn else 104)
+        words = bool(self.page.body.strip())
+        size = 104 if not drawn else 78 if words else 96
+        below = self.headline(top, room * (0.6 if words else 0.9), size, middle=not words)
         self.text(self.page.body, below + 26, last - below - 40)
         canvas.lines(MARGIN, last + 4, [self.settings.ending], "semibold", 36, c.accent)
 

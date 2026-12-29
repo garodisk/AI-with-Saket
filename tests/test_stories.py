@@ -32,6 +32,7 @@ from saket_os.visuals.plan import (
 from saket_os.visuals.settings import load_visual_settings
 from saket_os.visuals.story import Doubt, Doubts, Illustrations, StoryPlan, StoryStudio
 from saket_os.visuals.story_svg import contrast, draw_story, is_marked
+from saket_os.visuals.svg import balanced, width_of, wrapped
 from tests.test_research import SOURCES
 from tests.test_visuals import a_page, a_photo, an_arrow, an_item, texts
 from tests.world import World, made_up
@@ -141,13 +142,44 @@ def test_what_a_story_may_not_have_is_sent_back_and_then_refused(
     assert not load_shelf(world.store, MONDAY).visuals
 
 
-def test_a_doubted_statement_gets_one_correction_and_then_goes_to_the_owner(
+def test_a_doubted_statement_is_corrected_and_then_goes_to_the_owner(
     world: World, studio: StoryStudio
 ) -> None:
     doubt = Doubts(doubts=[Doubt(slide=2, words="It always works", why="The source says often")])
     world.model.answers[Doubts] = doubt
     studio.tell("Smaller jobs", "warm", 6)
+    assert asked(world, StoryPlan) == asked(world, Doubts) == 3
+
+
+def test_a_correction_that_holds_ends_the_check(world: World, studio: StoryStudio) -> None:
+    doubt = Doubt(slide=2, words="It always works", why="The source says often")
+    rounds = iter([Doubts(doubts=[doubt]), Doubts(doubts=[])])
+    world.model.answers[Doubts] = lambda _request: next(rounds)
+    studio.tell("Smaller jobs", "warm", 6)
     assert asked(world, StoryPlan) == asked(world, Doubts) == 2
+    assert "It always works" not in world.store.text(f"{PLACE}/v1/storyboard.md")
+
+
+def test_the_number_of_slides_that_the_owner_asked_for_is_exact(studio: StoryStudio) -> None:
+    studio.tell("Smaller jobs", "warm", 7)  # about seven, so six will do
+    with pytest.raises(OwnerError, match="asked for 7"):
+        studio.tell("Smaller jobs", "warm", 7, exactly=True)
+
+
+def test_headings_do_not_all_begin_with_who_says_it(world: World, studio: StoryStudio) -> None:
+    def report(plan: StoryPlan) -> None:
+        for slide in plan.slides[1:4]:
+            slide.heading, slide.marked = f"The company says {slide.beat}", ""
+
+    world.model.answers[StoryPlan] = story_with(report)
+    with pytest.raises(OwnerError, match="3 headings start with"):
+        studio.tell("Smaller jobs", "warm", 6)
+
+
+def test_doubts_that_stay_are_shown(world: World, studio: StoryStudio) -> None:
+    doubt = Doubt(slide=2, words="It always works", why="The source says often")
+    world.model.answers[Doubts] = Doubts(doubts=[doubt])
+    studio.tell("Smaller jobs", "warm", 6)
     assert "It always works" in world.store.text(f"{PLACE}/v1/storyboard.md")
 
 
@@ -418,6 +450,22 @@ def test_an_idea_that_does_not_hold_is_left_out(world: World, change: dict[str, 
 def command(world: World, monkeypatch: pytest.MonkeyPatch) -> Callable[..., int]:
     monkeypatch.setattr(commands, "open_workspace", lambda _mode: world.workspace())
     return lambda *words: main(["visuals", *words])
+
+
+def test_two_opposites_keep_the_line_above_them() -> None:
+    items = [an_item("Before", "Slow"), an_item("After", "Quick")]
+    page = a_page(Layout.VERSUS, *items).model_copy(update={"body": "What changed in a week"})
+    [svg] = draw_story(a_story(page), SETTINGS).svgs
+    assert "What changed in a week" in svg
+
+
+def test_a_heading_does_not_leave_one_short_word_alone() -> None:
+    text = "OpenAI says its agents organised a wedding while their work failed tests"
+    before = wrapped(text, "bold", 84, 912)
+    after = balanced(before, "bold", 84, 912)
+    assert " ".join(after) == text
+    assert len(after) == len(before)
+    assert width_of(after[-1], "bold", 84) > width_of(before[-1], "bold", 84)
 
 
 def test_the_commands_of_a_story(

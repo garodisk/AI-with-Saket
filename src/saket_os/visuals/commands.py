@@ -192,7 +192,8 @@ def run_make(options: argparse.Namespace) -> int:
     language = options.language or (idea.language if idea else Language.ENGLISH)
     audience = options.audience or (idea.audience if idea else Audience.GENERAL)
     arc = options.arc or (idea.arc if idea else None)
-    made = studio.tell(subject, look, slides, audience, language, arc, draft)
+    exactly = options.slides is not None
+    made = studio.tell(subject, look, slides, audience, language, arc, draft, exactly)
     return _done(workspace, studio, made)
 
 
