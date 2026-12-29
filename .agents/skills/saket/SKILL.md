@@ -20,7 +20,7 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 |---|---|
 | This week's report | `research run`. If the week already has one, say so and offer `--new-revision`. Then read `executive-summary.md` in the edition's folder and tell them the main points, the gaps and the cost |
 | X added to an edition that couldn't use it | `research add-x`. Say first that it costs up to about $1 |
-| A practice edition in Drive | `research to-drive <edition>`. It also sends the alert email |
+| A practice edition in Drive | `research to-drive <edition>`, without `--mode`. It also sends the alert email |
 | What is new in the last day or two | `research latest --hours 48`. Pick the 5 to 8 that matter to them, say why, and link each. These are headlines, not checked claims: say so |
 | A link or a thought turned into a post | `inbox draft "<link, or their exact words>"`. It prints a name. Then `drafts list --edition <name>` and `drafts show linkedin-1 --edition <name>` |
 | The week's drafts | `drafts create`, then `drafts list` |

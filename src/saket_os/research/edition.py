@@ -183,6 +183,7 @@ class Manifest(Record):
     late: Late | None = None
     instagram_files: list[str] = Field(default_factory=list)  # the reports that it used
     x_added: bool = False  # posts from X that joined it after it was finished
+    x_tries: int = 0  # tries to add them that gave nothing
 
     @property
     def covered_until(self) -> datetime:
@@ -193,6 +194,10 @@ class Manifest(Record):
 
 def manifest_path(name: str) -> str:
     return f"{FOLDER}/{name}/manifest.json"
+
+
+def later_x(number: int) -> str:
+    return f"{LATER_X}-{number}" if number else LATER_X
 
 
 def edition_names(workspace: Workspace) -> list[str]:
@@ -640,7 +645,8 @@ class Run:
             reported = load(self.workspace.store, path, Exported)
             if reported and reported.sources:
                 save(self.workspace.store, path, reported.model_copy(update={"sources": []}))
-        for steps in (self.manifest.steps, LATE, LATER_X):
+        later = [later_x(number) for number in range(self.manifest.x_tries + 1)]
+        for steps in (self.manifest.steps, LATE, *later):
             path = f"{self.folder}/state/{steps}-x.json"
             found = load(self.workspace.store, path, XFound)
             if found and found.sources:

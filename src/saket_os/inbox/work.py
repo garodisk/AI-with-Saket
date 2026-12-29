@@ -13,7 +13,7 @@ from pathlib import Path
 import trafilatura
 from pydantic import Field
 
-from saket_os.alerts import AlertRecord, send_once
+from saket_os.alerts import AlertRecord, AlertState, send_once
 from saket_os.asking import ask, instructions
 from saket_os.drafts.book import Kind as DraftKind
 from saket_os.drafts.commands import writer_for
@@ -103,6 +103,7 @@ class Handler:
     speech: Speech
     settings: InboxSettings
     research: ResearchSettings
+    tell: bool = True  # no email, when the owner is there and sees how it ends
 
     def run(self) -> Counter[State]:
         """Handles what is new and what failed before. Says how each one ended."""
@@ -143,7 +144,12 @@ class Handler:
             done[handled.state] += 1
             if out_of_service:
                 break
-        self._alert(log)
+        if self.tell:
+            self._alert(log)
+        else:
+            for key, _ in order:
+                log.items[key].alert = AlertRecord(state=AlertState.NOT_NEEDED, at=now)
+            save(store, RECORD, log)
         return done
 
     def _with_text_read(self, items: Sequence[Item], log: Log) -> list[Item]:

@@ -178,7 +178,7 @@ def show_latest(options: argparse.Namespace) -> int:
     )
     now = workspace.now()
     since = now - timedelta(hours=options.hours)
-    fresh = collect(workspace.web, workspace.store, sources.feeds, since, now)
+    fresh = collect(workspace.web, workspace.store, sources.feeds, since, now, move_on=False)
     items = collected_between(workspace.store, since, now, now)
     videos = ChosenVideos(ids=[item.id for item in items if item.kind is SourceKind.VIDEO])
     for item in shortlist(items, sources.feeds, videos, settings, options.most):

@@ -23,6 +23,7 @@ class NoAlerts:
 class AlertState(StrEnum):
     STARTED = "started"  # it may or may not have been sent, so it is never sent again
     SENT = "sent"
+    NOT_NEEDED = "not_needed"  # the owner was there
 
 
 class AlertRecord(Record):

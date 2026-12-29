@@ -1,9 +1,7 @@
 """`saket inbox …`"""
 
 import argparse
-from dataclasses import replace
 
-from saket_os.alerts import NoAlerts
 from saket_os.errors import OwnerError
 from saket_os.google.drive import DriveStore
 from saket_os.inbox.folder import Typed
@@ -56,11 +54,11 @@ def run_inbox(options: argparse.Namespace) -> int:
 
 def run_draft(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
+    if not options.text.strip():
+        raise OwnerError("Give a link or some words")
     typed = Typed(options.text.strip(), workspace.now())
-    # The owner is here, so an email about it would only be noise.
-    quiet = replace(workspace, alerts=NoAlerts())
     settings, research = load_inbox_settings(), load_research_settings()
-    Handler(quiet, typed, workspace.speech(), settings, research).run()
+    Handler(workspace, typed, workspace.speech(), settings, research, tell=False).run()
     handled = load_log(workspace.store).items[typed.items()[0].fingerprint]
     log(Event.INBOX, name=PublicId(handled.id), state=handled.state)
     return 1 if handled.state is State.FAILED else 0

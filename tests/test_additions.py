@@ -3,18 +3,21 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 
-from saket_os.errors import OwnerError
+from saket_os.errors import OwnerError, ServiceError
+from saket_os.providers import Request
 from saket_os.research.additions import add_x, to_drive
+from saket_os.research.answers import ClaimList, Report
 from saket_os.research.edition import Manifest, load_manifest, run_edition
 from saket_os.research.settings import load_research_settings, load_sources
 from saket_os.research.writing import COVERED_HEADING, LIMITS_HEADING, X_HEADING, file_problems
 from saket_os.research.x_api import Post
 from saket_os.settings import Job, RunMode
 from tests.test_x import post
-from tests.world import MemoryStore, PowerCutError, World
+from tests.world import MemoryStore, PowerCutError, World, made_up
 
 SETTINGS, SOURCES = load_research_settings(), load_sources()
 WEEK = "2026-12-28"
@@ -95,6 +98,55 @@ def test_the_owners_edits_stay_when_posts_join() -> None:
     assert X_HEADING in report
 
 
+def test_what_the_owner_writes_during_the_searches_stays_with_their_own_links() -> None:
+    world = without_x()
+    path = f"{FOLDER}/research.md"
+
+    def write_meanwhile(request: Request[Any]) -> Any:
+        mine = world.store.text(path) + "\nMine: [a note](https://mine.test/note)\n"
+        world.store.files[path] = mine.encode()
+        return made_up(Report, request)
+
+    world.model.answers[Report] = write_meanwhile
+    world.x = Working(world.now())
+    assert add(world)[1] == 1
+    report = world.store.text(path)
+    assert "https://mine.test/note" in report
+    assert X_HEADING in report
+
+
+def test_a_try_without_claims_keeps_no_posts_and_the_next_one_works() -> None:
+    world = without_x()
+    world.x = Working(world.now())
+    world.model.answers[ClaimList] = ClaimList(claims=[])
+    with pytest.raises(OwnerError, match="supported a claim"):
+        add(world)
+    kept = [name for name in world.store.files if "x-later" in name]
+    assert all("PaperKite" not in world.store.text(name) for name in kept)
+    searches = world.x.searches
+    del world.model.answers[ClaimList]
+    assert add(world)[1] == 1
+    assert world.x.searches == searches  # the posts were already paid for
+
+
+def test_posts_cleaned_up_before_the_section_was_written_are_found_again() -> None:
+    world = without_x()
+    world.x = Working(world.now())
+    world.model.answers[Report] = OwnerError("busy")
+    with pytest.raises(OwnerError, match="busy"):
+        add(world)
+    del world.model.answers[Report]
+    run_edition(world.workspace(), SETTINGS, SOURCES)  # deletes the copies of posts
+    assert add(world)[1] == 1
+
+
+def test_an_edition_that_used_x_gets_no_second_section() -> None:
+    world = World()
+    run_edition(world.workspace(), SETTINGS, SOURCES)
+    with pytest.raises(OwnerError, match="could already use X"):
+        add(world)
+
+
 def test_an_interrupted_addition_goes_on_without_paying_or_repeating() -> None:
     for writes in range(1, 40):
         world = without_x()
@@ -150,3 +202,16 @@ def test_a_practice_edition_moves_to_drive_as_its_weeks_edition_with_one_alert()
 def test_only_a_finished_edition_moves_to_drive() -> None:
     with pytest.raises(OwnerError, match="no practice edition"):
         to_drive(MemoryStore(), World().workspace(), SETTINGS, SOURCES, WEEK)
+
+
+def test_moving_again_after_a_refused_alert_keeps_what_was_edited_in_drive() -> None:
+    practice, drive = World(), World()
+    run_edition(practice.workspace(), SETTINGS, SOURCES)
+    drive.mail.error = ServiceError("Gmail", "refused the request", 403)
+    with pytest.raises(ServiceError):
+        to_drive(practice.store, drive.workspace(), SETTINGS, SOURCES, WEEK)
+    drive.store.files[f"{FOLDER}/research.md"] = b"My own words"
+    drive.mail.error = None
+    to_drive(practice.store, drive.workspace(), SETTINGS, SOURCES, WEEK)
+    assert drive.store.text(f"{FOLDER}/research.md") == "My own words"
+    assert len(drive.mail.sent) == 1

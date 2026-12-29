@@ -9,7 +9,7 @@ import pytest
 from saket_os.cli import main, parser
 from saket_os.drafts import commands as drafts
 from saket_os.drafts.commands import writer_for
-from saket_os.errors import OwnerError
+from saket_os.errors import OwnerError, ServiceError
 from saket_os.inbox import commands as inbox
 from saket_os.inbox.work import load_log
 from saket_os.preferences import add, change, load_preferences, preferences_text
@@ -80,6 +80,26 @@ def test_a_thought_typed_now_becomes_drafts_without_an_email(
     world.model.asked.clear()
     assert main(["inbox", "draft", thought]) == 0  # the same again asks nothing
     assert world.model.asked == []
+
+
+def test_a_typed_thought_leaves_other_items_emails_alone(world: World) -> None:
+    world.mail.error = ServiceError("Gmail", "refused the request", 403)
+    assert main(["inbox", "run"]) == 1
+    world.mail.error = None
+    assert main(["inbox", "draft", "I think most people pay for the wrong plan."]) == 0
+    assert world.mail.sent == []
+    main(["inbox", "run"])
+    [(subject, _)] = world.mail.sent
+    assert subject.startswith("Your inbox: ")
+    assert main(["inbox", "draft", " "]) == 1
+
+
+def test_a_quick_look_does_not_make_an_edition_miss_the_days_before(world: World) -> None:
+    assert main(["research", "latest", "--hours", "1"]) == 0
+    _, manifest = run_edition(world.workspace(), load_research_settings(), load_sources())
+    fresh = World()
+    _, usual = run_edition(fresh.workspace(), load_research_settings(), load_sources())
+    assert manifest.headlines == usual.headlines
 
 
 def test_the_latest_headlines_need_no_model(

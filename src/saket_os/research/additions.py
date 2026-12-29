@@ -14,11 +14,11 @@ from saket_os.research.collect import Gap
 from saket_os.research.edition import (
     AT_ONCE,
     FOLDER,
-    LATER_X,
     Manifest,
     Run,
     Stage,
     XFound,
+    later_x,
     latest_delivered,
     load_manifest,
     manifest_path,
@@ -35,11 +35,12 @@ from saket_os.research.writing import (
     Material,
     Writer,
     doubts_about,
+    file_problems,
     gaps_part,
     ledger_file,
     x_part,
 )
-from saket_os.research.x_discovery import best_posts, discover, posts_between
+from saket_os.research.x_discovery import as_source, best_posts, discover, posts_between
 from saket_os.settings import Job, RunMode
 from saket_os.store import Store, checksum, save
 from saket_os.workspace import Workspace
@@ -64,15 +65,17 @@ def add_x(
     manifest = finished(workspace, name)
     if manifest.x_added:
         return manifest, 0
+    if not any(_about_x(gap) for gap in manifest.gaps):
+        raise OwnerError("That edition could already use X")
     store, now = workspace.store, workspace.now()
-    run = Run(workspace, settings, sources, manifest, began=now, prefix=LATER_X)
-    names = ("sources.jsonl", "research.md", "executive-summary.md", "trends.md")
-    files = {file: (store.read(f"{run.folder}/{file}") or b"").decode() for file in names}
-    known = {line.id for line in _ledger(files["sources.jsonl"])}
+    run = Run(workspace, settings, sources, manifest, began=now, prefix=later_x(manifest.x_tries))
+    ledger = f"{run.folder}/sources.jsonl"
+    known = {line.id for line in _ledger((store.read(ledger) or b"").decode())}
 
     def search() -> XFound:
         gaps = discover(workspace.x, store, sources.x, now).gaps
-        ranked = best_posts(store, sources.x, settings.x, manifest.since, now)
+        best = best_posts(store, sources.x, settings.x, manifest.since, now)
+        ranked = [item for item in best if as_source(item.post).id not in known]
         found = XFound(
             ranked=ranked,
             discussions=[],
@@ -84,8 +87,11 @@ def add_x(
         return found
 
     found = run.step("x", XFound, search)
+    if not found.sources:  # another run has cleaned up since, so start again
+        _start_again(run)
+        found = run.step("x", XFound, search)
     model = workspace.provider(Job.WRITE)
-    new = [source for source in found.sources if source.id not in known] or found.sources
+    new = found.sources
     claims: dict[str, Claim] = {}
     for number, group in enumerate(batched(new, AT_ONCE), start=1):
         some = run.step(
@@ -97,6 +103,8 @@ def add_x(
     by_id = {source.id: source for source in new}
     material = Material(claims, by_id, preferences=preferences_text(store))
     if not claims:
+        run.forget_posts()
+        _start_again(run)
         raise OwnerError("No post on X supported a claim")
     writer = Writer(model, material, settings.writing)
     section = run.step("report", Report, writer.posts_on_x)
@@ -109,24 +117,37 @@ def add_x(
     lines = [
         line.model_dump_json() for line in _ledger(ledger_file(material)) if line.id not in known
     ]
+    part = x_part(section, material)
+    # Only what is new is checked. The files can hold links and words of the owner's by now.
+    if problems := file_problems({"sources.jsonl": ledger_file(material), "x": part}, ("x",)):
+        raise OwnerError(f"The posts failed their last check: {'; '.join(problems)}")
+    # Read this late, so that what the owner changed during the searches is in here too.
+    names = ("sources.jsonl", "research.md", "executive-summary.md", "trends.md")
+    present = {file: store.read(f"{run.folder}/{file}") or b"" for file in names}
+    files = {file: content.decode() for file, content in present.items()}
     files["sources.jsonl"] += "".join(f"{line}\n" for line in lines)
-    files["research.md"] = _in_report(files["research.md"], x_part(section, material), material)
+    files["research.md"] = _in_report(files["research.md"], part, material)
     files["research.md"] = _before(files["research.md"], GAPS_HEADING, f"- {note}")
     pointer = f"{note} Read “{X_HEADING.removeprefix('## ')}” in research.md."
     files["executive-summary.md"] = _before(files["executive-summary.md"], GAPS_HEADING, pointer)
     old, updated = gaps_part(manifest.gaps), gaps_part(gaps)
-    files = {file: text.replace(old, updated) for file, text in files.items() if text}
-    for file in files:  # the owner's edits are in the text already, so nothing is overwritten
-        present = store.read(f"{run.folder}/{file}")
-        if present is not None:
-            manifest.files[file] = checksum(present)
-    run.deliver(files, tuple(files), "sources.jsonl")
+    for file, text in files.items():
+        if text:
+            manifest.files[file] = checksum(present[file])
+            run.put(file, text.replace(old, updated))
     manifest.claims += len(claims)
     manifest.sources_read += len(material.used)
     manifest.gaps, manifest.x_added = gaps, True
     run.remember()
     run.forget_posts()
     return manifest, len(claims)
+
+
+def _start_again(run: Run) -> None:
+    """The steps of a try that gave nothing are left behind, so that the next one can work."""
+    run.manifest.x_tries += 1
+    run.prefix = later_x(run.manifest.x_tries)
+    run.remember()
 
 
 def _ledger(text: str) -> list[LedgerLine]:
@@ -173,6 +194,9 @@ def to_drive(
     there = load_manifest(workspace, week)
     if there and (there.started != manifest.started or there.alert):
         raise OwnerError(f"Drive already has an edition for the week of {week}")
+    if there:  # only the alert is missing. The files may have been edited in Drive since
+        Run(workspace, settings, sources, there, began=workspace.now()).alert()
+        return there
     manifest = manifest.model_copy(
         update={"edition": week, "mode": RunMode.PRODUCTION, "alert": None}
     )

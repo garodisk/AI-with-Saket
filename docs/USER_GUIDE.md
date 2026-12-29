@@ -130,7 +130,7 @@ To follow someone, add their name to a `[[x.watch]]` list in `config/sources.tom
 
 ### Add what is happening on Instagram
 
-Muse can do this every week by itself and save the report in a Drive folder. Name each file `instagram-research-YYYY-MM-DD`, as Markdown or a Google Doc. Once [the folder is shared](SETUP.md#the-research-folder), an edition reads it without any step from you:
+Muse can do this every week by itself and save the report in a Drive folder. Name each file `instagram-research-YYYY-MM-DD`, as Markdown or a Google Doc. Once [the folder is shared](SETUP.md#the-research-folder), an edition made **on your Mac** reads it without any step from you. The cloud can't read that folder yet, so for a cloud edition import the report first, as below:
 
 - `uv run saket research instagram-look --mode production` shows what is there, which day each report is for and whether an edition would use it. A file with `test` in its name is left alone.
 - If the report is late, the edition is made without it and names the gap. Run `uv run saket research run --mode production` again later: it adds `instagram-additions.md` to the same edition.
