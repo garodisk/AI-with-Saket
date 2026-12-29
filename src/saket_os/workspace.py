@@ -30,6 +30,8 @@ from saket_os.spending import Account, load_spending_settings
 from saket_os.store import LocalStore, Store
 from saket_os.usage import METER, Meter
 from saket_os.video.avatar import Avatars, HeyGen
+from saket_os.video.heygen_plan import Codex, HeyGenPlan
+from saket_os.video.settings import Through, load_video_settings
 from saket_os.web import Web, public_web
 
 DATA = Path("data")
@@ -155,7 +157,12 @@ def own_counts(environment: Mapping[str, str]) -> dict[str, Callable[[], str]]:
         "x": lambda: x_api.usage_report(x_token(environment)),
         "openrouter": lambda: openrouter.usage_report(need(router, environment, why)),
     }
-    if environment.get(heygen_key, "").strip():
+    avatar = load_video_settings().avatar
+    if avatar.through is Through.PLAN:
+        usable = avatar.codex_home.expanduser().is_dir()
+    else:
+        usable = bool(environment.get(heygen_key, "").strip())
+    if usable:
         counts["heygen"] = lambda: f"{heygen(environment).balance()} left"
     return counts
 
@@ -169,7 +176,10 @@ def has_google(environment: Mapping[str, str]) -> bool:
     return all(environment.get(name, "").strip() for name in names)
 
 
-def heygen(environment: Mapping[str, str]) -> HeyGen:
+def heygen(environment: Mapping[str, str]) -> Avatars:
+    chosen = load_video_settings().avatar
+    if chosen.through is Through.PLAN:
+        return HeyGenPlan(Codex(chosen.codex_home))
     return HeyGen(need(Setting.HEYGEN_API_KEY, environment, "AI avatars need it"))
 
 

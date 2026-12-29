@@ -132,11 +132,23 @@ Every channel starts as `send = "draft"` in `config/publishing.toml`, so the las
 
 ### HeyGen
 
-Only for AI avatars. Real recordings never need it.
+Only for AI avatars. Real recordings never need it. There are two ways, and `through` in `config/video.toml` chooses one. The program never changes from one to the other by itself.
 
-1. Make a key in HeyGen's API settings and put it in `SAKET_HEYGEN_API_KEY`.
-2. Add a small balance, and check that automatic reload is off.
-3. In `config/video.toml`, set `usd_per_minute` from your plan's price list and `max_usd_per_video` to your limit. Nothing can be ordered before that.
+**`plan`, the usual one:** your own HeyGen plan, on this Mac. It uses the plan's credits and no key. Codex keeps the sign-in, in a folder of its own, apart from the Codex you code with:
+
+```
+CODEX_HOME=$HOME/.codex-saket codex login
+CODEX_HOME=$HOME/.codex-saket codex mcp add heygen --url https://mcp.heygen.com/mcp/v1
+CODEX_HOME=$HOME/.codex-saket codex mcp login heygen
+```
+
+1. `uv run saket video avatar --choices --mode dry-run` lists your avatars and voices and the credits left. It uses none.
+2. `uv run saket video avatar --choose <avatar> <voice>` keeps your choice in `data/avatars/`, not in the public settings.
+3. HeyGen doesn't publish what a minute costs with its newest avatars. `credits_per_minute` is a careful guess: five videos of 4.6 minutes together used at most 81 credits, so at most 18 a minute. After each video the program records how many credits the plan lost.
+
+HeyGen offers an agent over a hundred tools through this sign-in, some of which publish, delete or cancel. The program can name only six: five that read, and the one that orders an avatar video. No model is involved.
+
+**`api`, for runs without this Mac:** make a key in HeyGen's API settings and put it in `SAKET_HEYGEN_API_KEY`. It has its own balance and costs extra money. Keep automatic reload off, and set `usd_per_minute` and `max_usd_per_video`. Nothing can be ordered before that.
 
 ## Limits on spending
 

@@ -320,12 +320,12 @@ uv run saket video revise wrong-plan "replace the picture at 0:12 with demo" --m
 
 ### Use an AI avatar
 
-This costs money each time, and needs [HeyGen](SETUP.md#heygen).
+This uses credits of your HeyGen plan each time, and needs [HeyGen](SETUP.md#heygen).
 
-1. `uv run saket video avatar --choices --mode production` lists avatars and voices. Put your choice and HeyGen's price per minute in `config/video.toml`.
+1. `uv run saket video avatar --choices --mode production` lists your avatars, voices and what is left. `uv run saket video avatar --choose <avatar> <voice>` keeps your choice.
 2. Make a script, as in [section 2](#turn-an-idea-into-a-video-script), and edit it until you approve it.
 3. `uv run saket video avatar script-3 --mode production` shows the words and the estimate, and orders nothing.
-4. The same command with `--approve-usd 2` orders that one video. If it stops halfway, run it again: it never orders twice.
+4. The same command with `--approve-credits 15` orders that one video. If it stops halfway, run it again: it never orders twice. With an API key instead of the plan, it is `--approve-usd`.
 
 The result is a normal project that you can revise.
 

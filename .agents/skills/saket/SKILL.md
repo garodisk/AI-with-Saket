@@ -30,6 +30,7 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | "Remember…", "from now on", "always", "never" | Say the preference back in one sentence and ask if it is right. After a yes: `preferences add "<sentence>"`. If it is only about this draft, revise the draft instead |
 | What is remembered, or to forget it | `preferences list`, `change`, `remove` |
 | A recording edited | Find the file, usually the newest in Movies or Downloads, and name it to them before you use it. `video new <file>`, then `video revise <project> "make it about 40 seconds"`. Show where the files are and what was cut |
+| A video with their avatar | `video avatar <script>` shows the words and the estimate in credits. Show both and ask. Only after a yes to that number: the same with `--approve-credits <number>`. `video avatar --choices` lists the avatars, voices and credits left |
 | What awaits approval | `publish list`, and `drafts list` for what isn't a post yet. Group it: needs approval, approved, sent, needs a look |
 | Something published or scheduled | See below |
 | What did best, and why | `analytics report`. Give the numbers it has. Say when there are too few posts to know why |
@@ -52,7 +53,7 @@ Any change to a post needs a new approval.
 
 ## Always ask first
 
-- Anything that costs money beyond the plans they have, such as an avatar. Show the price.
+- Anything that costs money beyond the plans they have, or uses HeyGen credits. Show the price.
 - Publishing, signing in, a new permission or a new account.
 - Sending a private recording to an outside service.
 

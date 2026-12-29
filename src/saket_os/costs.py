@@ -28,7 +28,7 @@ NAMES = {
     "openrouter": "OpenRouter",
     "x": "X API",
     "youtube": "YouTube API",
-    "heygen": "HeyGen API",
+    "heygen": "HeyGen",
 }
 PAID_WITH = {Paid.PLAN: "your plan", Paid.FREE: "free tier", Paid.CHARGED: "money"}
 NOT_KNOWN = (

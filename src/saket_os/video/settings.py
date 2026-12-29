@@ -1,3 +1,4 @@
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -56,12 +57,35 @@ class Sound(SettingsModel):
     loudness: Annotated[float, Field(ge=-40, le=-5)]
 
 
+class Through(StrEnum):
+    PLAN = "plan"  # the owner's HeyGen plan, signed in through Codex on a Mac
+    API = "api"  # an API key with its own balance, which costs extra money
+
+
 class AvatarSettings(SettingsModel):
+    through: Through
     avatar_id: str
     voice_id: str
+    credits_per_minute: Annotated[float, Field(ge=0)]
+    max_credits_per_video: Annotated[float, Field(ge=0)]
     usd_per_minute: Annotated[float, Field(ge=0)]
     max_usd_per_video: Annotated[float, Field(ge=0)]
     words_per_minute: Count
+    codex_home: Path
+
+    @property
+    def unit(self) -> str:
+        return "credits" if self.through is Through.PLAN else "usd"
+
+    @property
+    def per_minute(self) -> float:
+        return self.credits_per_minute if self.through is Through.PLAN else self.usd_per_minute
+
+    @property
+    def most(self) -> float:
+        return (
+            self.max_credits_per_video if self.through is Through.PLAN else self.max_usd_per_video
+        )
 
 
 class VideoSettings(SettingsModel):

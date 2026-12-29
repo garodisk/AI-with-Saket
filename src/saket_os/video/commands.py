@@ -19,7 +19,7 @@ from saket_os.research.ledger import INBOX, batch_material, chosen_batch
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode
 from saket_os.store import LocalStore, save
-from saket_os.video.avatar import Orders, estimate
+from saket_os.video.avatar import CHOICE, Choice, Orders, estimate, with_choice
 from saket_os.video.ffmpeg import look_at, sound_of
 from saket_os.video.plan import ChangeError, ask_for_changes, caption_words, first_version
 from saket_os.video.project import (
@@ -32,7 +32,7 @@ from saket_os.video.project import (
     save_project,
 )
 from saket_os.video.render import Render
-from saket_os.video.settings import VideoSettings, load_video_settings
+from saket_os.video.settings import Through, VideoSettings, load_video_settings
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -65,11 +65,13 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     show = action("show", "print what a version cuts, shows and changes", run_show)
     show.add_argument("project")
     show.add_argument("--version", type=int)
-    avatar = action("avatar", "make an AI avatar say an approved script. Paid", run_avatar)
+    avatar = action("avatar", "make an AI avatar say an approved script", run_avatar)
     avatar.add_argument("draft", nargs="?", help="a script, such as script-1")
     avatar.add_argument("--edition", help="its date, or an inbox item's name")
     avatar.add_argument("--approve-usd", type=float, help="allow this one video up to this price")
+    avatar.add_argument("--approve-credits", type=float, help="the same, in your plan's credits")
     avatar.add_argument("--choices", action="store_true", help="list the avatars and voices")
+    avatar.add_argument("--choose", nargs=2, metavar=("AVATAR", "VOICE"), help="use these two")
 
 
 def home(workspace: Workspace, project: str) -> Path:
@@ -265,8 +267,18 @@ def run_avatar(options: argparse.Namespace) -> int:
     workspace, settings = open_workspace(options.mode), load_video_settings()
     avatars = workspace.avatars()
     if options.choices:
-        show_private("\n".join(avatars.choices()))
+        show_private("\n".join([*avatars.choices(), f"Left: {avatars.balance()}"]))
         return 0
+    if options.choose:
+        avatar_id, voice_id = options.choose
+        save(workspace.paid, CHOICE, Choice(avatar_id=avatar_id, voice_id=voice_id))
+        return 0
+    chosen = with_choice(workspace.paid, settings.avatar)
+    approved, other = options.approve_usd, options.approve_credits
+    if chosen.through is Through.PLAN:
+        approved, other = other, approved
+    if other is not None:
+        raise OwnerError(f"Avatars are paid in {chosen.unit} now: use --approve-{chosen.unit}")
     if not options.draft:
         raise OwnerError("Say which script, such as script-1")
     batch = chosen_batch(workspace, options.edition)
@@ -278,12 +290,17 @@ def run_avatar(options: argparse.Namespace) -> int:
     if state_of(workspace.store, book, draft, claims) is State.OUTDATED:
         raise OwnerError("A fact in this script was corrected. Make the script again first")
     script = spoken_script(read_text(workspace.store, book, draft))
-    orders = Orders(workspace.paid, avatars, settings.avatar, workspace.now, meter=workspace.meter)
+    orders = Orders(workspace.paid, avatars, chosen, workspace.now, meter=workspace.meter)
     if orders.find(script) is None:
-        seconds, price = estimate(script, settings.avatar)
+        seconds, price = estimate(script, chosen)
         show_private(script)
-        log(Event.VIDEO, estimated_seconds=round(seconds), estimated_usd=price)
-    file = orders.make(script, options.approve_usd)
+        log(
+            Event.VIDEO,
+            estimated_seconds=round(seconds),
+            estimate=price,
+            unit=PublicId(chosen.unit),
+        )
+    file = orders.make(script, approved)
     source = media_from(file, "avatar", made_with_ai=True)
     name = f"avatar-{orders.name_of(script)[:8]}"
     if workspace.local.read(project_path(name)) is None:

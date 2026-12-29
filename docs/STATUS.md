@@ -10,7 +10,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 2. **Compare the X price with the console** (backlog 23), and set the OpenRouter key's own limit to $5. It is $10 now.
 3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research instagram-look` must find Muse's report. The next one comes on 4 January 2027.
 4. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
-5. **HeyGen through MCP** (backlog 33). Check the sign-in, the avatar and the voice. Ask before using any credits.
+5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
 6. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
 7. **The rest of steps 2 and 3 in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
 
@@ -36,7 +36,7 @@ Update this list in the same commit as the work.
 | Plain words: the operator skill and preferences | Offline-tested | Every command it names exists. The owner still has to run a week with it in Claude Code, and once in Codex |
 | 3. Inbox | Offline-tested | A test that a cloud run can see a file sent from the phone, then one real item of each kind |
 | 4. Video from a recording | Offline-tested | Two or three real recordings, one of them in Hinglish, that the owner judges |
-| 4. Video with an AI avatar | Offline-tested | A HeyGen key, a price per minute and approval for one test video |
+| 4. Video with an AI avatar | Offline-tested | The owner's choice of avatar, and approval of the credits for one test video |
 | 5. Publishing | Offline-tested | A Buffer key, and one approved test post for each channel |
 | 6. Feedback | Offline-tested | Real posts that are a week old, and a Buffer key that may read results |
 
@@ -58,7 +58,8 @@ Update this list in the same commit as the work.
 | GitHub Actions: checks | **In use** | [CI runs](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |
 | Speech to text on a Mac | **Live-verified** 2026-12-28 | Real model, with sentences spoken by the computer in English and Hindi. A real voice memo is still to be tried |
 | FFmpeg cutting, captions and cards | **Live-verified** 2026-12-28 | Real files on a Mac: sound and picture stayed within 0.05 seconds across nine cuts. HDR and turned recordings were made for the test, not taken with a phone. HDR keeps its brightness when converted |
-| HeyGen | Offline-tested | Needs a key and money |
+| HeyGen, reading through the plan | **Live-verified** 2026-12-28 | Signed in through Codex on a Mac. The private avatars, the cloned voice and the credits left were listed, and no credits were used |
+| HeyGen, ordering a video | Offline-tested | Through the plan: approval of credits. Through the API: a key and money |
 | Buffer: channels, uploads, posts and results | Offline-tested | Needs a key. Its guide and its reference disagree in places: see `BACKLOG.md` |
 | Drive inbox folder | Offline-tested | The app can see its own folder in the real Drive. Whether it sees a file that a phone or Muse adds is still open: see `BACKLOG.md` |
 | GitHub Actions: research, inbox and analytics | Offline-tested | Can only be tried from `main` |

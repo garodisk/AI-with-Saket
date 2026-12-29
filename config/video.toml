@@ -55,9 +55,13 @@ shortest_seconds = 2.5
 [sound]
 loudness = -14.0           # LUFS, what the platforms play at
 
-[avatar]                   # HeyGen. `saket video avatar --choices` lists the IDs
+[avatar]                   # HeyGen. Choose with `saket video avatar --choose`, which stays private
+through = "plan"           # your HeyGen plan, on this Mac. "api" is a key that costs extra money
 avatar_id = ""
 voice_id = ""
-usd_per_minute = 0.0       # from your HeyGen plan. 0 means unknown, and then nothing is ordered
+credits_per_minute = 20    # for the estimate. HeyGen doesn't publish it: see docs/SETUP.md
+max_credits_per_video = 30
+usd_per_minute = 0.0       # only for "api". 0 means unknown, and then nothing is ordered
 max_usd_per_video = 3.0
+codex_home = "~/.codex-saket"   # where Codex keeps its sign-in to HeyGen
 words_per_minute = 150     # for the estimate

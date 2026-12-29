@@ -1,6 +1,7 @@
 """Avatar orders: approved, and at most once. HeyGen is a stand-in, not the live service."""
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -8,22 +9,42 @@ import pytest
 
 from saket_os.cli import main
 from saket_os.drafts import commands as drafts
-from saket_os.errors import OwnerError, ServiceError, UncertainError
+from saket_os.errors import NotSentError, OwnerError, ServiceError, UncertainError
 from saket_os.research.edition import run_edition
 from saket_os.research.settings import load_research_settings
-from saket_os.store import LocalStore
+from saket_os.store import LocalStore, save
+from saket_os.usage import Meter, Paid
 from saket_os.video import commands
-from saket_os.video.avatar import HeyGen, Look, Orders, Progress, estimate
+from saket_os.video.avatar import (
+    CHOICE,
+    KEY_REMEMBERED,
+    Choice,
+    HeyGen,
+    Look,
+    Orders,
+    Progress,
+    estimate,
+    with_choice,
+)
 from saket_os.video.commands import spoken_script
 from saket_os.video.project import load_project
-from saket_os.video.settings import AvatarSettings, load_video_settings
+from saket_os.video.settings import AvatarSettings, Through, load_video_settings
 from tests.test_providers import Service
 from tests.test_research import SOURCES
 from tests.world import World
 
 CHOSEN = AvatarSettings(
-    avatar_id="a", voice_id="v", usd_per_minute=2, max_usd_per_video=3, words_per_minute=150
+    through=Through.API,
+    avatar_id="a",
+    voice_id="v",
+    credits_per_minute=20,
+    max_credits_per_video=30,
+    usd_per_minute=2,
+    max_usd_per_video=3,
+    words_per_minute=150,
+    codex_home=Path("absent"),
 )
+PLAN = CHOSEN.model_copy(update={"through": Through.PLAN})
 SCRIPT = "word " * 75  # half a minute, 1 dollar
 
 
@@ -34,6 +55,15 @@ class Studio:
     ordered: list[str] = field(default_factory=list)
     problem: Exception | None = None
     progress: list[Progress] = field(default_factory=list)
+    repeat_within: timedelta | None = KEY_REMEMBERED
+    credits: list[int] = field(default_factory=list)
+    made: dict[str, str] = field(default_factory=dict)
+
+    def credits_left(self) -> int | None:
+        return self.credits.pop(0) if self.credits else None
+
+    def find(self, key: str) -> str | None:
+        return self.made.get(key)
 
     def balance(self) -> str:
         return "1"
@@ -73,7 +103,7 @@ def test_nothing_is_ordered_without_approval_of_the_price(world: World) -> None:
     for change, reason in (
         ({"max_usd_per_video": 0.5}, "max_usd_per_video"),
         ({"usd_per_minute": 0}, "usd_per_minute"),
-        ({"avatar_id": ""}, "Choose avatar_id"),
+        ({"avatar_id": ""}, "Choose an avatar"),
     ):
         with pytest.raises(OwnerError, match=reason):
             orders(world, studio, CHOSEN.model_copy(update=change)).make(SCRIPT, 100)
@@ -137,6 +167,59 @@ def test_waiting_ends_and_can_be_taken_up_again(world: World) -> None:
         orders(world, studio).make(SCRIPT, 1)
     orders(world, studio).make(SCRIPT, None)
     assert len(studio.ordered) == 1
+
+
+# Through the owner's plan
+
+
+def test_a_plans_video_needs_approval_in_credits_and_records_what_it_used(world: World) -> None:
+    studio = Studio(credits=[519, 519, 510], repeat_within=None)
+    with pytest.raises(OwnerError, match="--approve-credits 10"):
+        orders(world, studio, PLAN).make(SCRIPT, None)
+    mine = orders(world, studio, PLAN)
+    mine.meter = Meter()
+    studio.credits = [519, 510]
+    mine.make(SCRIPT, 10)
+    [line] = mine.meter.lines
+    assert (line.paid, line.charged_usd, line.requests) == (Paid.PLAN, 0, 1)
+    assert line.units == {"videos": 1, "credits": 9}
+
+
+def test_a_plan_without_enough_credits_orders_nothing(world: World) -> None:
+    studio = Studio(credits=[4], repeat_within=None)
+    with pytest.raises(OwnerError, match="4 credits left"):
+        orders(world, studio, PLAN).make(SCRIPT, 10)
+    assert studio.ordered == []
+
+
+def test_a_lost_order_on_a_plan_is_looked_up_and_never_sent_again(world: World) -> None:
+    lost = UncertainError("HeyGen", "didn't answer")
+    studio = Studio(problem=lost, repeat_within=None)
+    with pytest.raises(UncertainError):
+        orders(world, studio, PLAN).make(SCRIPT, 10)
+    studio.problem = None
+    with pytest.raises(OwnerError, match="isn't known"):
+        orders(world, studio, PLAN).make(SCRIPT, 10)
+    studio.made = {studio.ordered[0]: "video-1"}
+    assert orders(world, studio, PLAN).make(SCRIPT, None).exists()
+    assert len(studio.ordered) == 1
+
+
+def test_an_order_that_never_left_can_be_approved_again(world: World) -> None:
+    studio = Studio(problem=NotSentError("HeyGen", "didn't answer"), repeat_within=None)
+    with pytest.raises(NotSentError):
+        orders(world, studio, PLAN).make(SCRIPT, 10)
+    studio.problem = None
+    assert orders(world, studio, PLAN).make(SCRIPT, 10).exists()
+
+
+def test_the_choice_of_avatar_stays_out_of_the_public_settings(world: World) -> None:
+    store = LocalStore(world.local)
+    assert with_choice(store, CHOSEN) == CHOSEN
+    save(store, CHOICE, Choice(avatar_id="mine", voice_id="my voice"))
+    assert with_choice(store, CHOSEN).avatar_id == "mine"
+    tracked = load_video_settings().avatar
+    assert (tracked.avatar_id, tracked.voice_id, tracked.through) == ("", "", Through.PLAN)
 
 
 def test_only_the_spoken_part_of_a_finished_script_is_used() -> None:

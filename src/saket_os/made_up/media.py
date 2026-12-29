@@ -1,5 +1,6 @@
 """Made-up speech, recordings and avatars, for offline runs."""
 
+from datetime import timedelta
 from pathlib import Path
 
 from saket_os.inbox.folder import CLIPS
@@ -45,6 +46,14 @@ def made_up_recording(path: Path, seconds: float = 13, size: str = "540x960") ->
 
 
 class MadeUpAvatars:
+    repeat_within: timedelta | None = None
+
+    def credits_left(self) -> int | None:
+        return 100
+
+    def find(self, key: str) -> str | None:
+        return None
+
     def balance(self) -> str:
         return "0 made-up dollars"
 

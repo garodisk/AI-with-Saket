@@ -57,11 +57,13 @@ A recording, or an AI avatar made from a script, becomes an editable vertical vi
 
 ## AI avatars
 
-Only HeyGen for now, and always paid.
+Only HeyGen for now. It goes through the owner's plan, which uses its credits, or through the API, which costs money. The setting `through` chooses, and nothing falls back to the other.
 
-- `saket video avatar script-1` shows the words to be spoken and the estimated price, and stops. The price per minute is a setting, because HeyGen's documentation gives none.
-- `--approve-usd 2` allows that one video, if the estimate is no more than that and no more than `max_usd_per_video`.
-- The request is recorded before it is sent, in `data/avatars/` for every kind of run together, so that a script tried in a dry run isn't bought again in production. Another avatar or voice is another video. Running the command again carries on with the same video and never orders a second one. If it can't tell whether an order went through and HeyGen no longer remembers the request, it stops and says so.
+- `saket video avatar script-1` shows the words to be spoken and the estimate, in credits or dollars, and stops. The price per minute is a setting, because HeyGen's documentation gives none.
+- `--approve-credits 15`, or `--approve-usd 2` for the API, allows that one video, if the estimate is no more than that and no more than the setting's own limit. The plan must also have enough credits left.
+- The plan is reached through Codex's sign-in, without a model. Only the tools listed in `heygen_plan.py` can be named, and none of them publishes, deletes or buys.
+- The credits a video used are the difference in the plan's balance before and after it, so work done in HeyGen at the same moment is counted too.
+- The request is recorded before it is sent, in `data/avatars/` for every kind of run together, so that a script tried in a dry run isn't bought again in production. Another avatar or voice is another video. Running the command again carries on with the same video and never orders a second one. If an answer was lost, the API gets the same request with the same key, for a day. The plan has no such key, so the program looks for a video with the order's title instead. If it still can't tell, it stops and says so.
 - A script with an open `[Your take: …]` or an outdated fact is refused.
 - The finished video becomes a normal project, marked as made with AI, so that publishing can label it.
 

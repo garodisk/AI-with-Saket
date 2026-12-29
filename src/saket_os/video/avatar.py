@@ -1,8 +1,9 @@
-"""Orders an avatar video from an approved script, once. HeyGen is always paid."""
+"""Orders an avatar video from an approved script, once. It uses a plan's credits or money."""
 
 import hashlib
 import time
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -10,12 +11,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
 
-from saket_os.errors import OwnerError, ServiceError, UncertainError
+from saket_os.errors import NotSentError, OwnerError, ServiceError, UncertainError
 from saket_os.evidence import Record
 from saket_os.http import Http
 from saket_os.store import LocalStore, load, save
 from saket_os.usage import Line, Meter, Paid
-from saket_os.video.settings import AvatarSettings
+from saket_os.video.settings import AvatarSettings, Through
 
 API = "https://api.heygen.com"
 MOST_CHARACTERS = 5000
@@ -39,6 +40,16 @@ class Look:
 
 
 class Avatars(Protocol):
+    @property
+    def repeat_within(self) -> timedelta | None:
+        """How long an order can be sent again without making a second video. None: never."""
+        ...
+
+    def credits_left(self) -> int | None: ...
+    def find(self, key: str) -> str | None:
+        """A video that an earlier order with this key made, if the service can tell."""
+        ...
+
     def balance(self) -> str: ...
     def order(self, script: str, settings: AvatarSettings, key: str) -> str: ...
     def look(self, video: str) -> Look: ...
@@ -50,6 +61,13 @@ class Avatars(Protocol):
 class HeyGen:
     key: str = field(repr=False)
     http: Http = field(default_factory=lambda: Http("HeyGen"))
+    repeat_within: timedelta | None = KEY_REMEMBERED
+
+    def credits_left(self) -> int | None:
+        return None  # it is paid with money
+
+    def find(self, key: str) -> str | None:
+        return None  # sending the order again with its key is safe, and says the same
 
     @property
     def _headers(self) -> Mapping[str, str]:
@@ -107,6 +125,21 @@ class HeyGen:
         return [line.strip() for line in found]
 
 
+class Choice(Record):
+    """The owner's avatar and voice. Kept with the orders, because the settings are public."""
+
+    avatar_id: str
+    voice_id: str
+
+
+CHOICE = f"{FOLDER}/choice.json"
+
+
+def with_choice(store: LocalStore, settings: AvatarSettings) -> AvatarSettings:
+    choice = load(store, CHOICE, Choice)
+    return settings.model_copy(update=choice.model_dump()) if choice else settings
+
+
 class OrderState(StrEnum):
     SENDING = "sending"  # it may or may not have reached HeyGen
     ORDERED = "ordered"
@@ -118,15 +151,17 @@ class Order(Record):
     state: OrderState
     key: str
     at: datetime
-    estimate_usd: float
+    estimate: float
+    unit: str  # usd or credits
     attempt: int
     video: str = ""
+    credits_before: int | None = None  # in the plan, to see afterwards what was used
 
 
 def estimate(script: str, settings: AvatarSettings) -> tuple[float, float]:
-    """Seconds and dollars. The real price is what HeyGen charges."""
+    """Seconds, and dollars or credits. The real price is what HeyGen charges."""
     seconds = len(script.split()) / settings.words_per_minute * 60
-    return seconds, round(seconds / 60 * settings.usd_per_minute, 2)
+    return seconds, round(seconds / 60 * settings.per_minute, 2)
 
 
 @dataclass
@@ -151,20 +186,27 @@ class Orders:
     def find(self, script: str) -> Order | None:
         return load(self.store, self._path(self.name_of(script)), Order)
 
-    def make(self, script: str, approved_usd: float | None) -> Path:
+    def make(self, script: str, approved: float | None) -> Path:
         """Orders the video if that was approved, waits for it and brings it here."""
         name = self.name_of(script)
         order = self.find(script)
         new = order is None or order.state is OrderState.REFUSED
         if order is None or order.state is OrderState.REFUSED:
-            self._check(script, approved_usd)
+            self._check(script, approved)
+            left, price = self.avatars.credits_left(), estimate(script, self.settings)[1]
+            if self.settings.through is Through.PLAN and left is not None and left < price:
+                raise OwnerError(
+                    f"Your HeyGen plan has {left} credits left, and this needs {price}"
+                )
             attempt = order.attempt + 1 if order else 1
             order = Order(
                 state=OrderState.SENDING,
                 key=f"saket-{name}-{attempt}",
                 at=self.now(),
-                estimate_usd=estimate(script, self.settings)[1],
+                estimate=price,
+                unit=self.settings.unit,
                 attempt=attempt,
+                credits_before=left,
             )
             save(self.store, self._path(name), order)
         if order.state is OrderState.SENDING:
@@ -173,51 +215,79 @@ class Orders:
             order = self._wait(name, order)
         return self.file(name)
 
-    def _check(self, script: str, approved_usd: float | None) -> None:
-        settings = self.settings
+    def _check(self, script: str, approved: float | None) -> None:
+        settings, unit = self.settings, self.settings.unit
         if not settings.avatar_id or not settings.voice_id:
-            raise OwnerError("Choose avatar_id and voice_id in config/video.toml first")
+            raise OwnerError(
+                "Choose an avatar and a voice first, with `saket video avatar --choose`"
+            )
         if len(script) > MOST_CHARACTERS:
             raise OwnerError(f"The script is longer than HeyGen's {MOST_CHARACTERS} characters")
-        if settings.usd_per_minute <= 0:
+        if settings.per_minute <= 0:
             raise OwnerError(
-                "Set usd_per_minute in config/video.toml first, from your HeyGen plan. "
+                f"Set {unit}_per_minute in config/video.toml first. "
                 "Without it the price can't be estimated, so nothing is ordered"
             )
         price = estimate(script, settings)[1]
-        if approved_usd is None:
-            raise OwnerError(f"Nothing was ordered. To approve this, add --approve-usd {price}")
-        if price > approved_usd:
-            raise OwnerError(f"The estimate is {price} dollars, more than you approved")
-        if price > settings.max_usd_per_video:
-            raise OwnerError(f"The estimate is {price} dollars, more than max_usd_per_video allows")
+        if approved is None:
+            raise OwnerError(f"Nothing was ordered. To approve this, add --approve-{unit} {price}")
+        if price > approved:
+            raise OwnerError(f"The estimate is {price} {unit}, more than you approved")
+        if price > settings.most:
+            raise OwnerError(f"The estimate is {price} {unit}, more than max_{unit}_per_video")
 
     def _send(self, name: str, order: Order, script: str, new: bool) -> Order:
-        if self.now() - order.at > KEY_REMEMBERED:
-            raise OwnerError(
-                "It isn't known whether HeyGen got this order, and it's too late to ask again "
-                f"safely. Look in HeyGen's own list. To start over, delete {self._path(name)}"
-            )
-        line = Line(service="heygen", sign_in="paid_key", paid=Paid.CHARGED, from_prices=True)
+        if not new:
+            if video := self.avatars.find(order.key):
+                return self._ordered(name, order, video)
+            within = self.avatars.repeat_within
+            if within is None or self.now() - order.at > within:
+                raise OwnerError(
+                    "It isn't known whether HeyGen got this order, so it isn't sent again. Look "
+                    f"in HeyGen's own list. To start over, delete {self._path(name)}"
+                )
+        line = self._line()
         try:
             with (self.meter or Meter()).timed(line):
                 try:
                     video = self.avatars.order(script, self.settings, order.key)
                 except UncertainError:
-                    line.units = {"usd that may be charged": order.estimate_usd}
+                    line.units = {f"{order.unit} that may be charged": order.estimate}
                     raise
-                line.charged_usd = Decimal(str(order.estimate_usd))
                 line.units = {"videos": 1}
+                if line.paid is Paid.CHARGED:
+                    line.charged_usd = Decimal(str(order.estimate))
         except ServiceError as error:
             # A refusal now says nothing about an earlier send whose answer was lost.
-            refused = type(error) is ServiceError and 400 <= (error.status or 0) < 500
+            refused = isinstance(error, NotSentError) or (
+                type(error) is ServiceError and 400 <= (error.status or 0) < 500
+            )
             if new and refused:
                 order = order.model_copy(update={"state": OrderState.REFUSED})
                 save(self.store, self._path(name), order)
             raise
+        return self._ordered(name, order, video)
+
+    def _ordered(self, name: str, order: Order, video: str) -> Order:
         order = order.model_copy(update={"state": OrderState.ORDERED, "video": video})
         save(self.store, self._path(name), order)
         return order
+
+    def _line(self) -> Line:
+        if self.settings.through is Through.PLAN:
+            return Line(service="heygen", sign_in="subscription", paid=Paid.PLAN)
+        return Line(service="heygen", sign_in="paid_key", paid=Paid.CHARGED, from_prices=True)
+
+    def _count_credits(self, order: Order) -> None:
+        """HeyGen doesn't say what one video used, so the plan is read before and after it."""
+        if order.credits_before is None or self.meter is None:
+            return
+        with suppress(ServiceError):
+            left = self.avatars.credits_left()
+            if left is not None and left <= order.credits_before:
+                line = self._line()
+                line.units = {"credits": order.credits_before - left}
+                self.meter.add(line)
 
     def _wait(self, name: str, order: Order) -> Order:
         for _ in range(MOST_LOOKS):
@@ -232,6 +302,7 @@ class Orders:
                 continue
             order = order.model_copy(update={"state": state})
             save(self.store, self._path(name), order)
+            self._count_credits(order)
             if state is OrderState.REFUSED:
                 raise OwnerError("HeyGen couldn't make this video. Its own site says why")
             return order

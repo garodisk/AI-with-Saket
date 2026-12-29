@@ -43,7 +43,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
-| `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` |
+| `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` (orders, and HeyGen's API), `heygen_plan.py` (HeyGen through the owner's plan) |
 | `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `send.py`, `buffer.py`, `by_hand.py` |
 | `src/saket_os/analytics/` | `results.py` (numbers at the same ages), `report.py`, `experiments.py` |
 | `.agents/skills/saket/` | How an agent runs all of this from plain words. `.claude/skills/saket` is a link to it, so both tools read one file |

@@ -13,5 +13,9 @@ class ServiceError(OwnerError):
         self.status = status
 
 
+class NotSentError(ServiceError):
+    """The request certainly never left, so sending it again is safe."""
+
+
 class UncertainError(ServiceError):
     """The request may or may not have been carried out, so it must not simply be sent again."""
