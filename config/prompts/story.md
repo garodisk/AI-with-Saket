@@ -28,7 +28,7 @@ Change them, so that no two pages feel alike. Never the same one three times in 
 - `full`: a picture fills the page, with the heading and at most 18 words of `body` on it. Good for the opening and for the turning point.
 - `split`: half picture, half words.
 - `type`: only words, very large. For the line that matters most, and at most twice.
-- `figure`: one number. `items` has one item: `name` is the number as people say it ("48%"), and `text` what it counts.
+- `figure`: one number. `items` has one item: `name` is the number as people say it ("48%"), and `text` finishes that sentence in at most 10 words, because it stands right under it. `heading` says what it means.
 - `chat`: 2 to 4 messages. An item's `name` is who speaks, `text` at most 16 words, and `row` is 1 for the left and 2 for the right. Only for an exchange that is clearly an example, such as a question to an AI and its answer.
 - `versus`: exactly 2 items that are true opposites, such as before and after, or myth and reality. Two findings side by side are a `list`. `text` at most 14 words. The second one is what matters.
 - `list`: 2 to 4 items, each with a `name` of at most 5 words and a `text` of at most 12.

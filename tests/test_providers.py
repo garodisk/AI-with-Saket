@@ -161,6 +161,16 @@ def test_codex_without_an_answer_still_counts_its_cost() -> None:
     assert error.value.usage.cost_usd == 3
 
 
+def test_a_used_up_plan_says_until_when_and_costs_nothing() -> None:
+    said = "You've hit your usage limit. Upgrade (https://x.test/private) or try again at 7:43 PM."
+    for words, until in ((said, "until 7:43 PM"), ("usage limit <b>x</b>", "limit. Nothing")):
+        output = json.dumps({"type": "error", "message": words})
+        with pytest.raises(ProviderError, match=until) as error:
+            codex(Command(output, code=1)).run(Request("Summarize", Line))
+        assert type(error.value) is ProviderError  # refused, so nothing is counted as spent
+        assert "private" not in str(error.value) and "<b>" not in str(error.value)
+
+
 class Service:
     """Stands in for a service on the internet."""
 

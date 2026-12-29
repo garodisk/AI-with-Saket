@@ -1,6 +1,7 @@
 """OpenAI models, through the Codex command-line tool. A ChatGPT plan works on a Mac only."""
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from saket_os.providers.command import Runner, Workplace, run_command
 from saket_os.settings import JobSettings
 
 # Everything that could act instead of answer.
+AGAIN_AT = re.compile(r"try again at (\w[\w:, ]{0,30}\w)")
 SWITCHED_OFF = (
     "shell_tool",
     "unified_exec",
@@ -58,6 +60,11 @@ class CodexProvider:
             command, prompt(request), self.settings.timeout_minutes
         )
         usage = self._usage(finished.output)
+        if usage is None and (until := _plan_is_used_up(finished.output)) is not None:
+            raise ProviderError(
+                f"The ChatGPT plan has reached its usage limit{until}. Nothing was charged, and "
+                "no other provider was used. Try again then"
+            )
         if usage is None:
             raise UnknownCostError(f"codex stopped with code {finished.code} and no token counts")
         if finished.code != 0 or "answer.json" not in answers:
@@ -92,3 +99,17 @@ class CodexProvider:
                 total += Usage(0, read, wrote, priced(self.settings, read, wrote))
                 counted = True
         return total if counted else None
+
+
+def _plan_is_used_up(output: str) -> str | None:
+    """Until when, if Codex says so. Only a time is taken from its words."""
+    for line in output.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        said = str(event.get("message", "")) if isinstance(event, dict) else ""
+        if "usage limit" in said:
+            until = AGAIN_AT.search(said)
+            return f" until {until[1]}" if until else ""
+    return None

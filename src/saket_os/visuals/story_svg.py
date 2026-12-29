@@ -31,6 +31,7 @@ SMALLEST_HEAD, SMALLEST_TEXT, SMALLEST_LABEL = 62, 42, 28
 SPLIT = 0.5  # the picture's share of the page
 WORDS_ON_FULL = 0.4  # the share for words on a full picture
 FADE = 150
+LONELY = 0.25  # a last line shorter than this share of the width looks forgotten
 
 
 def picture_place(layout: Layout, width: int, height: int) -> tuple[int, int]:
@@ -111,10 +112,13 @@ class StoryPage(OrdinaryPage):
         self, text: str, top: float, height: float, size: float = 50, x: float = MARGIN,
         width: float | None = None, colour: str = "", font: str = "regular",
     ) -> float:  # fmt: skip
-        c = self.canvas.colours
-        return self.canvas.write(
-            text, x, top, width or self.inner, height, font, size, SMALLEST_TEXT, colour or c.soft
-        )
+        if not text.strip():
+            return top
+        canvas, wide = self.canvas, width or self.inner
+        size, lines = canvas.fit(text, font, wide, height, size, SMALLEST_TEXT)
+        if "\n" not in text.strip() and width_of(lines[-1], font, size) < wide * LONELY:
+            lines = balanced(lines, font, size, wide)
+        return canvas.lines(x, top, lines, font, size, colour or canvas.colours.soft)
 
     # Pages
 
@@ -178,10 +182,10 @@ class StoryPage(OrdinaryPage):
         top = MARGIN + 30.0
         canvas.lines(MARGIN - size * 0.04, top, lines, "bold", size, c.accent)
         top += size * LINE + 10
-        canvas.rect(MARGIN, top, 96, 12, c.ink, 6)
-        below = self.headline(top + 50, 300, 76)
-        rest = "\n".join(text for text in (item.text, self.page.body) if text.strip())
-        self.text(rest, below + 26, self.bottom - below - 40)
+        top = self.text(item.text, top, 190, 52, colour=c.ink, font="semibold") + 30
+        canvas.rect(MARGIN, top, 96, 12, c.accent, 6)
+        below = self.headline(top + 50, 270, 76)
+        self.text(self.page.body, below + 26, self.bottom - below - 40)
 
     def chat(self) -> None:
         """A conversation. Row 2 speaks from the right, in the colour of what matters."""
