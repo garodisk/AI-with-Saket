@@ -34,6 +34,7 @@ from saket_os.research.answers import (
 )
 from saket_os.research.collect import Candidate, Gap, GapReason
 from saket_os.research.settings import ResearchSettings
+from saket_os.safe_log import log_error
 from saket_os.web import PageError, Web, canonical_url, readable_text
 
 POST = re.compile(r"^https://x\.com/([A-Za-z0-9_]{1,15})/status/(\d+)$")
@@ -227,7 +228,8 @@ class Reader:
                     video_minutes=cut,
                 ),
             )
-        except OwnerError:
+        except OwnerError as error:
+            log_error(error)
             self.gaps.append(Gap(source=item.publisher, reason=GapReason.PROVIDER_FAILED))
             return "", Access.FEED_SUMMARY
         notes = "\n".join(f"[{note.at}] {note.text}" for note in answer.data.notes)

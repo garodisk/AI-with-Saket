@@ -85,6 +85,7 @@ FOLDER = "editions"
 EDITION_NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-r\d+)?")
 THEMES_FROM_EDITIONS = 4
 LATE = "late"  # the steps of what is added on Monday evening to an early edition
+LATER_X = "x-later"  # the steps of posts that are added to a finished edition
 LATE_REPORT = "late-report"  # the steps of an Instagram report that came after the edition
 LEAD_LENGTH = 600
 
@@ -181,6 +182,7 @@ class Manifest(Record):
     failure_alert: AlertRecord | None = None
     late: Late | None = None
     instagram_files: list[str] = Field(default_factory=list)  # the reports that it used
+    x_added: bool = False  # posts from X that joined it after it was finished
 
     @property
     def covered_until(self) -> datetime:
@@ -638,7 +640,7 @@ class Run:
             reported = load(self.workspace.store, path, Exported)
             if reported and reported.sources:
                 save(self.workspace.store, path, reported.model_copy(update={"sources": []}))
-        for steps in (self.manifest.steps, LATE):
+        for steps in (self.manifest.steps, LATE, LATER_X):
             path = f"{self.folder}/state/{steps}-x.json"
             found = load(self.workspace.store, path, XFound)
             if found and found.sources:

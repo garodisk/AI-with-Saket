@@ -10,6 +10,7 @@ from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
 from saket_os.inbox.folder import Kind
 from saket_os.inbox.settings import load_inbox_settings
+from saket_os.research.additions import add_x, to_drive
 from saket_os.research.collect import collect, collected_between
 from saket_os.research.edition import (
     Manifest,
@@ -69,6 +70,17 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     add_mode(bring)
     bring.add_argument("file", type=Path)
     bring.set_defaults(run=import_report)
+
+    later = actions.add_parser("add-x", help="put posts from X in an edition that is finished")
+    add_mode(later)
+    later.add_argument("--edition", help="its name. The newest one if left out")
+    later.set_defaults(run=run_add_x)
+
+    drive = actions.add_parser(
+        "to-drive", help="copy a finished practice edition to Drive, and send its alert"
+    )
+    drive.add_argument("edition", help="the name of its folder, such as 2026-12-28")
+    drive.set_defaults(run=run_to_drive)
 
     x = actions.add_parser("x", help="search X now, and show the best posts at this computer")
     add_mode(x)
@@ -208,6 +220,25 @@ def import_report(options: argparse.Namespace) -> int:
     day = day_in(file.name) or now.astimezone(NEW_YORK).date()
     new = save_export(workspace.store, text, day, now)
     log(Event.REPORTS, files=1, new=int(new), posts=posts_in(text))
+    return 0
+
+
+def run_add_x(options: argparse.Namespace) -> int:
+    workspace = open_workspace(options.mode)
+    manifest, claims = add_x(workspace, load_research_settings(), load_sources(), options.edition)
+    outcome = Outcome.LATE_ADDITIONS if claims else Outcome.ALREADY_DELIVERED
+    _log(outcome, manifest)
+    show_accounts([account for account in workspace.accounts() if account.spent])
+    return 0
+
+
+def run_to_drive(options: argparse.Namespace) -> int:
+    practice = open_workspace(RunMode.DRY_RUN).store
+    workspace = open_workspace(RunMode.PRODUCTION)
+    manifest = to_drive(
+        practice, workspace, load_research_settings(), load_sources(), options.edition
+    )
+    _log(Outcome.DELIVERED, manifest)
     return 0
 
 

@@ -48,6 +48,11 @@ FILES = (
 )
 
 
+CREATORS_HEADING = "## How creators present AI on Instagram"
+X_HEADING = "## What people said on X"
+LIMITS_HEADING = "## Limits and doubts about these claims"
+COVERED_HEADING = "## What this week's research covered"
+GAPS_HEADING = "## Coverage gaps"
 OWN_LABEL = re.compile(r"^[*_]*interpretation[*_]*:[*_]*\s*", re.IGNORECASE)
 
 
@@ -196,6 +201,14 @@ class Writer:
         """Its own material: claims about posts on Instagram, and nothing else."""
         answer = self._ask(
             "creators",
+            Report,
+            lambda report: self._wrong([p for s in report.sections for p in s.passages]),
+        )
+        return Report(title=answer.title, sections=self._sections(answer.sections))
+
+    def posts_on_x(self) -> Report:
+        answer = self._ask(
+            "x_posts",
             Report,
             lambda report: self._wrong([p for s in report.sections for p in s.passages]),
         )
@@ -369,19 +382,33 @@ def report_file(
     parts = [f"# {report.title}", *_section_parts(report.sections, material, "##")]
     if creators and creators[0].sections:
         parts += _creators_part(*creators)
-    doubts = [
+    if doubts := doubts_about(material):
+        parts += [LIMITS_HEADING, doubts]
+    return "\n\n".join([*parts, coverage_part(coverage), gaps_part(gaps)]) + "\n"
+
+
+def doubts_about(material: Material) -> str:
+    return "\n".join(
         f"- {claim.text} **{claim.confidence.value}**: {claim.caveat}"
         for claim in material.claims.values()
         if claim.caveat
-    ]
-    if doubts:
-        parts += ["## Limits and doubts about these claims", "\n".join(doubts)]
-    return "\n\n".join([*parts, coverage_part(coverage), _coverage(gaps)]) + "\n"
+    )
+
+
+def x_part(posts: Report, material: Material) -> str:
+    """For posts that were found after their edition was finished."""
+    return "\n\n".join(
+        [
+            X_HEADING,
+            "A post is what somebody said, not proof. The numbers on it show attention.",
+            *_section_parts(posts.sections, material, "###"),
+        ]
+    )
 
 
 def _creators_part(creators: Report, material: Material) -> list[str]:
     return [
-        "## How creators present AI on Instagram",
+        CREATORS_HEADING,
         "This is about presentation, not news. Another tool looked at the posts. Its numbers are "
         "what it reported, and nobody checked them on Instagram. Use this for ideas, and make "
         "your own version.",
@@ -402,7 +429,7 @@ def coverage_part(coverage: Coverage) -> str:
         *(f"| {r.where} | {r.found} | {r.shown} | {r.read} | {r.cited} |" for r in coverage.looked),
     ]
     notes = "\n".join(f"- {note}" for note in coverage.notes)
-    return "\n\n".join(["## What this week's research covered", "\n".join(rows), notes]).strip()
+    return "\n\n".join([COVERED_HEADING, "\n".join(rows), notes]).strip()
 
 
 def summary_file(summary: Summary, material: Material, gaps: Sequence[Gap]) -> str:
@@ -418,12 +445,12 @@ def summary_file(summary: Summary, material: Material, gaps: Sequence[Gap]) -> s
         ]
     if summary.decisions_needed:
         parts += ["## Decisions for you", "\n".join(f"- {d}" for d in summary.decisions_needed)]
-    return "\n\n".join([*parts, _coverage(gaps)]) + "\n"
+    return "\n\n".join([*parts, gaps_part(gaps)]) + "\n"
 
 
-def _coverage(gaps: Sequence[Gap]) -> str:
+def gaps_part(gaps: Sequence[Gap]) -> str:
     lines = [f"- {gap.source} {gap.reason.value}." for gap in gaps]
-    return "## Coverage gaps\n\n" + ("\n".join(lines) if lines else "None that we know of.")
+    return f"{GAPS_HEADING}\n\n" + ("\n".join(lines) if lines else "None that we know of.")
 
 
 def trends_file(trends: Trends, material: Material, gaps: Sequence[Gap]) -> str:
@@ -442,7 +469,7 @@ def trends_file(trends: Trends, material: Material, gaps: Sequence[Gap]) -> str:
             cited(theme.evidence, material),
             f"**Reason to doubt it:** {cited(theme.counterexample, material)}",
         ]
-    return "\n\n".join([*parts, _coverage(gaps)]) + "\n"
+    return "\n\n".join([*parts, gaps_part(gaps)]) + "\n"
 
 
 def learning_file(learning: Learning, material: Material) -> str:

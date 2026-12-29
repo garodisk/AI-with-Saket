@@ -51,10 +51,10 @@ Update this list in the same commit as the work.
 | Gemini, YouTube videos | **Live-verified** 2026-12-28 | Two public videos of about two minutes with a free key: notes with times, about 95 seconds each, 5,500 tokens for each minute of video. A limit beyond the video's end is harmless |
 | Instagram, from another tool's report | Offline-tested | Muse's real report of 2026-12-28 was imported by hand: all 20 posts were recognized with their creators. The normal sign-in can't see Muse's folder: tried with a real request, answered 404. Still needed: this report in an edition, and the [research folder](SETUP.md#the-research-folder) shared with its reader |
 | YouTube Data API, lengths and views | **Live-verified** 2026-12-28 | From a Mac: 137 videos of the week from the followed channels, 50 of them chosen, with their lengths and no gaps |
-| X API, searching posts | Offline-tested | The first try was refused with 401, because the value wasn't a Bearer Token. Still to be measured: what one search really costs, and whether authors are charged |
+| X API, searching posts | **Live-verified** 2026-12-28 | Seven searches of ten posts, with likes, reposts, replies, quotes, bookmarks and views. $0.93 by our count, which charges for each author too. Still to be compared with X's console |
 | OpenRouter, Grok's X search | **Live-verified** 2026-12-28 | One real search: 7 posts, all cited, in 43 seconds for $0.115. Writing through OpenRouter is offline-tested |
 | Grok directly, X search | Offline-tested | Needs a key. Not needed while OpenRouter is used |
-| Google sign-in, Drive and Gmail | Offline-tested | The sign-in works, and a folder was made in the real Drive on 2026-12-28. Still needed: a delivered file, an email, and a run more than a week later |
+| Google sign-in, Drive and Gmail | **Live-verified** 2026-12-28 | A file was written to Drive and read back, and Gmail accepted an email. Still needed: a run more than a week after signing in |
 | GitHub Actions: checks | **In use** | [CI runs](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |
 | Speech to text on a Mac | **Live-verified** 2026-12-28 | Real model, with sentences spoken by the computer in English and Hindi. A real voice memo is still to be tried |
 | FFmpeg cutting, captions and cards | **Live-verified** 2026-12-28 | Real files on a Mac: sound and picture stayed within 0.05 seconds across nine cuts. HDR and turned recordings were made for the test, not taken with a phone. HDR keeps its brightness when converted |

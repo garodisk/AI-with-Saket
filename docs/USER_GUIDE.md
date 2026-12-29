@@ -66,6 +66,14 @@ Open `data/dry-run/editions/<Monday's date>/`:
 
 In the cloud, open **Actions**, **Research**, **Run workflow**. It works from the GitHub app on a phone too. The email links to the Drive folder.
 
+### Add X to a finished edition
+
+If X couldn't be used while an edition was made, you don't have to make it again: `uv run saket research add-x --mode dry-run`. It runs the searches that are due, adds a checked section to `research.md`, and corrects the list of gaps. Your own edits stay. It works once for each edition, and the searches cost up to about $1.
+
+### Move a practice edition to Drive
+
+`uv run saket research to-drive 2026-12-28-r2` copies a finished dry-run edition to your Drive as that week's edition and sends the usual email. Drafts and approvals in `production` can use it from then on.
+
 ### See what is new today
 
 `uv run saket research latest --hours 48 --mode dry-run` reads the feeds and shows the newest headlines, a few from each source. It asks no model and costs nothing. These are headlines, not checked claims.

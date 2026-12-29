@@ -88,6 +88,8 @@ The report ends with a table, for each kind of source: how much was found, shown
 - The eight files are `research.md`, `executive-summary.md`, `sources.jsonl`, `ideas.json`, `learning.md`, `experiments.md`, `trends.md` and `newsletter.md`. `manifest.json` holds coverage, gaps, usage, cost, checksums and what was sent. `state/` holds each finished step.
 - **Again after an interruption:** a finished step is read back, not paid for again.
 - **Again after delivery:** nothing happens. `--new-revision` makes another edition for the same week, in a folder ending in `-r2`.
+- **X added later:** `research add-x` puts posts in an edition that couldn't use X, once. New claims join `sources.jsonl`, a section joins `research.md`, and the gaps are corrected. Nothing else is written again, the owner's edits stay, and there is no second alert.
+- **From practice to Drive:** `research to-drive` copies a finished practice edition as its week's edition and sends one alert. It refuses if Drive already has another edition for that week.
 - **Early editions:** if an edition was made before Monday 21:00, the evening run adds `late-additions.md` with what happened since, and its sources in `late-sources.jsonl`. If nothing since then could be supported, the next edition covers that time instead. It leaves the eight files alone and sends no second alert.
 - **The owner's edits:** a file that no longer matches what was delivered is never overwritten.
 - **No supported claim:** no edition and no files. The next run looks again from the start.
