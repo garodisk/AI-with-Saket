@@ -229,11 +229,14 @@ Agreed on 2026-12-29, in this order, on `dev`. Each ends with tests, `STATUS.md`
 | 1 | (Built) Versions, and a new look at one part. Reports by Grok and Muse | Saved steps, checksums, `-r2` editions, Muse's report | No finished edition is changed any more, one pointer and a history, `research refresh`. X from Grok's report, with paid searches off |
 | 2 | Visual engine (built) | Cards for videos | Templates for carousels, diagrams, charts, comparisons and covers, as SVG, PNG and PDF, with their source, credits and alt text |
 | 3 | Private weekly PDF (built) | Drive and a plain alert | One designed PDF in the edition's folder, sent by email with five highlights |
-| 4 | Newsletter package | One Markdown draft for each place | `my-take.md`, preview text, a deep dive, HTML, a LinkedIn and a Substack version, images, and changes to one section only |
-| 5 | Gemini images | Spending limits and records | A paid key of its own with $5 a month, for covers and illustrations |
-| 6 | Channel rules and YouTube | Buffer, and approval of exact content | What each channel takes, images on posts, YouTube directly |
-| 7 | Feedback | Lasting preferences | What the owner said about each version, kept apart from lasting preferences |
-| 8 | Operator, Codex app, cloud | The skill and three workflows | A live try in both tools, a guide for the Codex app, native newsletter drafts through a browser if that proves reliable, a cloud run |
+| 4 | Newsletter package (built) | One Markdown draft for each place | One master with parts, `my-take.md`, preview text, a deep dive, a LinkedIn and a Substack version with previews and numbered images, and changes to one part only |
+| 5 | Operator and developer modes | One skill, `AGENTS.md` | Operating is the default and changes no code, setting or Git history. Developing is asked for. The skill covers all workflows and says what works where |
+| 6 | One cloud engine | Three workflows, started by hand or on a schedule | Production jobs can be started on GitHub Actions from Claude Code or Codex in the cloud, which then need no production credentials. Each job gets only its own secrets. It reports state, cost, errors and Drive links. Proved before any schedule is on |
+| 7 | From the phone to a finished video | Inbox, and editing with takes, captions, cuts and cards | Several recordings for one project, chosen by name from Drive or an attachment. The finished files, a manifest and the edit itself in Drive. Zooms, transitions and B-roll. Checked on a Mac and on a cloud computer |
+| 8 | Channel rules and YouTube | Buffer, and approval of exact content | What each channel takes, images on posts, YouTube directly |
+| 9 | Gemini images | Spending limits and records | A paid key of its own with $5 a month, for covers and illustrations. Waits for the owner's credit |
+| 10 | Feedback | Lasting preferences | What the owner said about each version, kept apart from lasting preferences |
+| 11 | Acceptance | Offline tests | One video from idea to approval request, and one text-only piece, on the Mac and in the cloud with the Mac off. A table of what works where |
 
 ## Left out on purpose
 

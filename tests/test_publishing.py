@@ -567,7 +567,7 @@ def test_a_post_by_hand_is_printed_ready_to_paste(
 
 def test_a_page_never_runs_what_the_text_contains() -> None:
     text = "## A <b>\n\nOne\ntwo [a & b](https://x.test/?a=1&b=2)\n\n- <script>x</script>\n- y"
-    page = as_page(public(title="<T>", text=text))
+    page = as_page("<T>", text)
     assert "<script>" not in page
     assert "<h2>A &lt;b&gt;</h2>" in page
     assert 'One<br>two <a href="https://x.test/?a=1&amp;b=2">a &amp; b</a>' in page

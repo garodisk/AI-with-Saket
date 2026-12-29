@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from functools import cache
 from html import escape
 
+from saket_os.visuals.settings import VisualSettings
 from saket_os.visuals.svg import DEVANAGARI, FONTS, HINDI, LATIN, STYLES, WEIGHTS
 
 NAMES = {LATIN: "IBM Plex Sans", HINDI: "IBM Plex Sans Devanagari"}
@@ -30,6 +31,13 @@ def sheet(svgs: Sequence[str], width: int, height: int) -> str:
     )
     body = "".join(svgs)
     return with_fonts(body, "", style)
+
+
+def colours(look: VisualSettings) -> str:
+    """The brand's colours under their names, for our own style sheets."""
+    dark, light = look.dark.model_dump(), look.light.model_dump()
+    names = {f"dark-{name}": colour for name, colour in dark.items()} | light
+    return ":root{" + "".join(f"--{name}:{colour};" for name, colour in names.items()) + "}"
 
 
 def with_fonts(body: str, title: str, style: str) -> str:

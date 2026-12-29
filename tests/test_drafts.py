@@ -47,7 +47,7 @@ def test_an_edition_gives_a_week_of_drafts(world: World) -> None:
     post = world.store.text(f"drafts/{MONDAY}/x-1-v1.txt")
     assert "http" not in post
     assert x_length(post.strip()) <= load_draft_settings().x_posts.max_characters
-    assert "](https://" in world.store.text(f"drafts/{MONDAY}/substack-v1.md")
+    assert "](https://" in world.store.text(f"drafts/{MONDAY}/newsletter/v1/substack.md")
     assert "Sources:\nhttps://" in world.store.text(f"drafts/{MONDAY}/linkedin-1-v1.txt")
     assert "linkedin-4" in world.store.text(f"drafts/{MONDAY}/overview.md")
 

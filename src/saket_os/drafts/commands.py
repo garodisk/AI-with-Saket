@@ -8,6 +8,7 @@ from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, DraftWriter
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
+from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.options import add_mode
 from saket_os.research.answers import Ideas, Language
 from saket_os.research.ledger import batch_material, chosen_batch, correct
@@ -78,11 +79,13 @@ def edition_ideas(workspace: Workspace, edition: str) -> Ideas:
 
 
 def create(workspace: Workspace, edition: str) -> DraftWriter:
+    newsletter = desk_for(workspace, edition)
+    if not newsletter.exists():
+        write_issue(workspace, newsletter)
+        newsletter.pack()
     writer = writer_for(workspace, edition)
-    base = workspace.store.read(f"{EDITIONS}/{edition}/newsletter.md") or b""
+    writer.dropped = newsletter.writer.dropped
     ideas = edition_ideas(workspace, edition).ideas
-    for kind in (Kind.SUBSTACK, Kind.LINKEDIN_NEWSLETTER):
-        writer.newsletter(kind, base.decode())
     for kind in (Kind.LINKEDIN_POST, Kind.X_POST):
         writer.posts(kind, ideas)
     return writer

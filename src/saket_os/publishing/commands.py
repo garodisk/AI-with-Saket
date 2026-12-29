@@ -298,7 +298,7 @@ def run_copy(options: argparse.Namespace) -> int:
     refuse(problems(post.public))
     if post.about.format == "newsletter":
         path = f"publishing/{post.id}.html"
-        workspace.local.write(path, as_page(post.public).encode())
+        workspace.local.write(path, as_page(post.public.title, post.public.text).encode())
         show_private(
             f"Open this in a browser, select all, copy and paste:\n{_place(workspace, path)}"
         )

@@ -40,7 +40,8 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/alerts.py`, `safe_log.py`, `errors.py` | At most one alert, and logs a stranger may read |
 | `src/saket_os/google/` | Sign-in, Drive and Gmail |
 | `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `outside.py` and `reports.py` (what Grok and Muse report), `shortlist.py` (which headlines are shown), `first_sources.py` (from an article to the page it is about), `steps.py`, `writing.py` |
-| `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
+| `src/saket_os/drafts/` | Posts and scripts, and the record of every draft's versions |
+| `src/saket_os/newsletter/` | `master.py` (the two files the owner edits), `writing.py` (words and checks), `desk.py` (parts and versions), `package.py` (what each place gets) |
 | `src/saket_os/visuals/` | `plan.py` (what a visual says), `svg.py` (the templates), `making.py` (words, checks, versions), `pictures.py`. The fonts are here too |
 | `src/saket_os/browser.py` | Turns our own pages into PDF and PNG with Chrome, offline |
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
@@ -121,6 +122,10 @@ A step never knows which provider it has. `providers/__init__.py` picks one from
 Drafts are written from `sources.jsonl`, not from the report, so a fact reaches a post in one hop. Each version of a draft remembers which claims it used and a fingerprint of what they said. When the owner corrects a claim, its fingerprint changes, and every draft that used it shows as outdated. No model is needed to find them.
 
 > **Learn: provenance.** Keeping track of where each statement came from looks like bookkeeping, but it makes hard questions easy. "Which posts are wrong now?" becomes a comparison of two short strings.
+
+The newsletter is one master with marked parts. A model writes or changes one part, and code makes the Substack and LinkedIn versions from the master. So a change to a story reaches both, and can't touch another story.
+
+> **Learn: give a model the smallest thing to change.** Asked to change one paragraph of a long text, a model often rewrites others too. Here it only ever sees the rest as background, and code puts its answer back in one place. "Nothing else changed" is then true by design and needs no check.
 
 ## From claims to a picture
 

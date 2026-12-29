@@ -5,6 +5,7 @@ A batch is a research edition or one item from the inbox. Both keep their eviden
 
 from collections.abc import Callable
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from pydantic import Field
 
@@ -89,7 +90,7 @@ def _read(store: Store, batch: str, wanted: Callable[[LedgerLine], bool]) -> Mat
             id=line.id,
             url=line.url,
             title=line.title,
-            publisher=line.publisher,
+            publisher=_who(line),
             author=line.author,
             published=datetime.fromisoformat(line.published) if line.published else None,
             observed=datetime.fromisoformat(line.observed),
@@ -100,6 +101,13 @@ def _read(store: Store, batch: str, wanted: Callable[[LedgerLine], bool]) -> Mat
         for line in lines
     }
     return Material(corrected(store, batch, claims), sources)
+
+
+def _who(line: LedgerLine) -> str:
+    """Whose page it is. Hacker News only links to it."""
+    site = (urlsplit(line.url).hostname or "").removeprefix("www.")
+    found_there = line.publisher.startswith("Hacker News") and site != "news.ycombinator.com"
+    return site if found_there and site else line.publisher
 
 
 def private_material(store: Store, batch: str) -> Material:

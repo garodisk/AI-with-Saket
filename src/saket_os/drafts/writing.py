@@ -63,20 +63,6 @@ class Script(Record):
     question: str
 
 
-ANGLES = {
-    Kind.SUBSTACK: (
-        "Substack",
-        "Write for curious general readers. Open with a short personal introduction left as "
-        "[Your take: ...], and close by inviting a reply.",
-    ),
-    Kind.LINKEDIN_NEWSLETTER: (
-        "LinkedIn",
-        "Open with what this means at work. Give practical consequences, and close with a "
-        "question that professionals would discuss.",
-    ),
-}
-
-
 def x_length(text: str) -> int:
     """How X counts: most Latin text is 1 each, other scripts and emoji are 2, and a link is 23."""
     return sum(
@@ -151,8 +137,6 @@ class DraftWriter:
 
     def _words(self, kind: Kind) -> tuple[int, int]:
         chosen = {
-            Kind.SUBSTACK: self.settings.substack,
-            Kind.LINKEDIN_NEWSLETTER: self.settings.linkedin_newsletter,
             Kind.LINKEDIN_POST: self.settings.linkedin_posts,
             Kind.VIDEO_SCRIPT: self.settings.video_script,
         }
@@ -184,7 +168,7 @@ class DraftWriter:
         claims = self.material.claims
 
         def all_problems(answer: Output) -> list[str]:
-            loose = sorted(loose_figures(answer, claims))
+            loose = sorted(loose_figures(answer, claims, self.notes))
             found = problems(answer) + self._experience(loose_texts(answer.model_dump(mode="json")))
             if loose:
                 found.append(f"No claim has these figures: {loose}. Remove them everywhere")
@@ -193,26 +177,11 @@ class DraftWriter:
         orders = instructions(prompt, voice=owners_voice(self.store), **values)
         request = Request(orders, output, evidence)
         answer = without_links(ask(self.provider, request, all_problems).data)
-        return rewritten(without_loose_figures(answer, claims), self._without_experiences)
+        return rewritten(
+            without_loose_figures(answer, claims, self.notes), self._without_experiences
+        )
 
     # The pieces
-
-    def newsletter(self, kind: Kind, base: str) -> None:
-        if self.has(kind.value.replace("_", "-")):
-            return
-        place, angle = ANGLES[kind]
-        least, most = self._words(kind)
-        piece = self._ask(
-            "draft_newsletter",
-            Piece,
-            lambda p: self._wrong(p.passages) + self._length(kind, p.passages),
-            self._material(edition_newsletter=base),
-            place=place,
-            angle=angle,
-            least=least,
-            most=most,
-        )
-        self.add(kind.value.replace("_", "-"), kind, piece)
 
     def posts(self, kind: Kind, ideas: Sequence[Idea]) -> int:
         """Adds what is missing up to the wanted number, and returns how many there are."""
@@ -299,13 +268,15 @@ class DraftWriter:
         )
         spoken = "\n\n".join(passage.text for passage in passages)
         text = f"{around}{spoken}\n\n{script.question}\n"
-        self._save(name, Kind.VIDEO_SCRIPT, script.title, audience, language, passages, text)
+        self.save_version(name, Kind.VIDEO_SCRIPT, script.title, audience, language, passages, text)
 
     def revise(self, name: str, request: str) -> Draft:
         """A new version of what the file says now, which may include the owner's own edits."""
         draft = self.book.find(name)
         if draft.kind is Kind.VIDEO_SCRIPT:
             raise OwnerError("Edit a script's file directly, or make the script again")
+        if draft.kind in NEWSLETTERS:
+            raise OwnerError("Change a newsletter with `saket newsletter revise`, part by part")
         current = read_text(self.store, self.book, draft)
         # Only what the owner changed in the file counts as their words, not what a model wrote.
         edits = PLACEHOLDER.sub("", current).replace(draft.title, "")
@@ -339,9 +310,9 @@ class DraftWriter:
         if not passages:
             raise OwnerError(f"Nothing in draft {name} could be supported. Run it again")
         text = as_file(kind, piece.title, passages, self.material)
-        self._save(name, kind, piece.title, piece.audience, language, passages, text)
+        self.save_version(name, kind, piece.title, piece.audience, language, passages, text)
 
-    def _save(
+    def save_version(
         self,
         name: str,
         kind: Kind,
@@ -350,10 +321,12 @@ class DraftWriter:
         language: Language,
         passages: list[Passage],
         text: str,
+        file: str = "",
+        seen: dict[str, str] | None = None,  # each claim as it was when the words were written
     ) -> None:
         earlier = next((d for d in self.book.drafts if d.id == name), None)
         number = earlier.latest.number + 1 if earlier else 1
-        file = f"{name}-v{number}.{'txt' if kind in PLAIN else 'md'}"
+        file = file or f"{name}-v{number}.{'txt' if kind in PLAIN else 'md'}"
         self.store.write(f"{FOLDER}/{self.book.batch}/{file}", text.encode())
         used = dict.fromkeys(c for passage in passages for c in passage.claim_ids)
         version = Version(
@@ -362,7 +335,9 @@ class DraftWriter:
             checksum=checksum(text.encode()),
             made=self.now(),
             passages=passages,
-            claims={c: fingerprint(self.material.claims[c]) for c in used},
+            claims=seen
+            if seen is not None
+            else {c: fingerprint(self.material.claims[c]) for c in used},
         )
         if earlier:
             earlier.versions.append(version)
@@ -384,6 +359,7 @@ class DraftWriter:
 
 
 PLAIN = {Kind.LINKEDIN_POST, Kind.X_POST}
+NEWSLETTERS = {Kind.SUBSTACK, Kind.LINKEDIN_NEWSLETTER}
 
 
 def as_file(kind: Kind, title: str, passages: Sequence[Passage], material: Material) -> str:

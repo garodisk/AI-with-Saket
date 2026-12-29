@@ -183,7 +183,27 @@ uv run saket drafts create --mode production
 draft edition=2026-12-28 newsletters=2 linkedin_posts=4 x_posts=6 wanted=12 paragraphs_dropped=0
 ```
 
+The two newsletters are one issue, for Substack and for LinkedIn. See below.
+
 Once the [schedule is on](SETUP.md#turn-on-the-cloud), this happens by itself in the cloud after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. It also lists every paragraph that names no source, because the program can't check those. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
+
+### Make the newsletter
+
+| You want | Do this |
+|---|---|
+| The issue with its pictures | `uv run saket newsletter make --mode production`. It takes about two minutes |
+| To say what you think | `… newsletter take "nobody owns the override, that is the scary bit"`. Rough is fine. It goes in your perspective |
+| Your words exactly as they are | Add `--exact` |
+| Your view on one story | Add `--on story-2` |
+| To use a note from your phone, or a file | `… newsletter take --from-inbox inbox-2026-12-28-ab12cd34`, or `--file notes.txt` |
+| A change to one part | `… newsletter revise story-3 "Shorter, and start with the price"` |
+| Another picture | `… newsletter illustrate deep-dive diagram --shows "how the two checks connect"` |
+| To edit it yourself | Change `newsletter.md` or `my-take.md`. Then `… newsletter pack`, or `… newsletter take` for `my-take.md` |
+| The names of the parts, and where the files are | `… newsletter show` |
+
+Open `substack-preview.html` or `linkedin-preview.html` in the newest `v…` folder to see it as a reader would. Yellow marks a place that waits for your words. If you don't want that part this week, delete it from `newsletter.md`.
+
+To publish, follow `how-to-publish.md` in the same folder: it has the title, the subject, the page to paste and where each numbered picture goes. The system never sends it to subscribers.
 
 ### Turn an idea into a video script
 
@@ -205,6 +225,8 @@ You get seven first lines, two of them recommended, what to show, what to say an
 | To read it in the terminal | `uv run saket drafts show linkedin-2 --mode production` |
 
 `[Your take: …]` marks a place for a personal line. Fill it in or delete it.
+
+The newsletter has its own command for changes, above.
 
 ### Make a carousel, a diagram or a chart
 

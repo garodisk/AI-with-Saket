@@ -11,6 +11,20 @@ from saket_os.analytics.answers import Proposal
 from saket_os.drafts.writing import Piece, Pieces, Script
 from saket_os.evidence import Confidence, Nature, Passage
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
+from saket_os.newsletter.answers import (
+    EmailWords,
+    Issue,
+    OwnParagraph,
+    OwnPart,
+    OwnParts,
+    PartText,
+    PictureIdea,
+    Recommended,
+    RecommendedList,
+    Shows,
+    Told,
+    Worth,
+)
 from saket_os.providers.base import ProviderError, Request, Result, Usage
 from saket_os.publishing.answers import PostText
 from saket_os.research.answers import (
@@ -265,6 +279,64 @@ def _newsletter(material: Material, _request: Request[Any]) -> Newsletter:
         sections=sections,
         closing="One idea to learn: an index.",
     )
+
+
+@answers(Issue)
+def _issue(material: Material, _request: Request[Any]) -> Issue:
+    claims = _claims(material)
+
+    def told(claim: dict[str, Any], kind: Shows) -> Told:
+        thought = Passage(text="It matters if you read a lot of documents.", claim_ids=[])
+        idea = PictureIdea(kind=kind, shows="What goes in and what comes out")
+        return Told(heading=claim["event"], passages=[_passage(claim), thought], picture=idea)
+
+    def line(text: str) -> list[Passage]:
+        return [Passage(text=text, claim_ids=[])]
+
+    return Issue(
+        title="A made-up week in AI",
+        subjects=["A made-up subject", "Another made-up subject"],
+        preview="A made-up line that follows the subject",
+        opening=line("These made-up events point the same way."),
+        opening_linkedin=line("Made-up work changes a little this week."),
+        stories=[told(claim, Shows.NONE) for claim in claims[:3]],
+        deep_dive=told(claims[3 % len(claims)], Shows.DIAGRAM),
+        recommended=[
+            Recommended(source_id=source["id"], kind=worth, why="A made-up reason to open it")
+            for source, worth in zip(material["sources"], Worth, strict=False)
+        ],
+        closing=line("Try one of them, and reply with what happened."),
+        closing_linkedin=line("What would you try first?"),
+        questions=["What would you check first?", "Where would it fail?"],
+    )
+
+
+@answers(PartText)
+def _part_text(material: Material, _request: Request[Any]) -> PartText:
+    passages = [_passage(_claims(material)[0])]
+    return PartText(heading="A changed heading", passages=passages)
+
+
+@answers(EmailWords)
+def _email_words(_material: Material, _request: Request[Any]) -> EmailWords:
+    return EmailWords(subjects=["A changed subject"], preview="A changed made-up preview")
+
+
+@answers(RecommendedList)
+def _recommended(material: Material, _request: Request[Any]) -> RecommendedList:
+    source = material["sources"][0]["id"]
+    why = "A changed made-up reason"
+    return RecommendedList(items=[Recommended(source_id=source, kind=Worth.PAPER, why=why)])
+
+
+@answers(OwnParts)
+def _own_parts(material: Material, _request: Request[Any]) -> OwnParts:
+    parts = []
+    for name, text in material["the_authors_text"].items():
+        blocks = [re.sub(r"^> ?", "", b.strip(), flags=re.M) for b in text.split("\n\n")]
+        found = [OwnParagraph(text=block, own_words=[block]) for block in blocks if block]
+        parts.append(OwnPart(part=name, paragraphs=found))
+    return OwnParts(parts=parts)
 
 
 @answers(Piece)

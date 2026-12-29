@@ -6,7 +6,8 @@ What the product does, and the rules it keeps. When the code and this file disag
 |---|---|
 | Rules for everything | This file |
 | Weekly research | [specs/research.md](specs/research.md) |
-| Newsletters and posts | [specs/drafts.md](specs/drafts.md) |
+| Posts and scripts | [specs/drafts.md](specs/drafts.md) |
+| The newsletter | [specs/newsletter.md](specs/newsletter.md) |
 | Visuals | [specs/visuals.md](specs/visuals.md) |
 | Inbox | [specs/inbox.md](specs/inbox.md) |
 | Video | [specs/video.md](specs/video.md) |

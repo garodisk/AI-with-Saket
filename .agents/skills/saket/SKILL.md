@@ -26,7 +26,11 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | A practice edition in Drive | `research to-drive <edition>`, without `--mode`. It also sends them the email with the PDF, if it is the week's first |
 | What is new in the last day or two | `research latest --hours 48`. Pick the 5 to 8 that matter to them, say why, and link each. These are headlines, not checked claims: say so |
 | A link or a thought turned into a post | `inbox draft "<link, or their exact words>"`. It prints a name. Then `drafts list --edition <name>` and `drafts show linkedin-1 --edition <name>` |
-| The week's drafts | `drafts create`, then `drafts list` |
+| The week's posts and newsletter | `drafts create`, then `drafts list` |
+| The newsletter | `newsletter make`. Show them `substack-preview.html`, the title and the subject, and ask for their view: read them the questions in `my-take.md` |
+| What they think, for the newsletter | `newsletter take "<their exact words>"`, with `--on story-2` for one story and `--exact` if they want it word for word. Never write a view for them. Show the result and ask if it is what they meant |
+| A change to the newsletter | `newsletter show` lists the parts. `newsletter revise <part> "<what they asked>"`, one part at a time. Another picture: `newsletter illustrate <part> diagram` |
+| To publish the newsletter | It is done by hand: `how-to-publish.md` in its newest folder has the steps |
 | A script for an idea | Find its number in the edition's `ideas.json`, counting from 1. `drafts script <number> --language hinglish` |
 | A change to a draft | `drafts revise <draft> "<what they asked, in their words>"`, then show the new version |
 | A carousel, infographic, diagram, chart, comparison or cover | `visuals make carousel --draft linkedin-2`, or `--idea 3`, or `--about "<what they said>"`. English unless they ask: `--language hinglish`. Then look at the PNG files yourself, and show them where they are. It uses the ChatGPT plan, so it costs nothing more |

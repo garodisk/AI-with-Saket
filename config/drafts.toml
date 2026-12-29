@@ -3,11 +3,13 @@
 # Make the drafts in the cloud, straight after the weekly edition.
 after_research = true
 
-[substack]
-words = [600, 900]
-
-[linkedin_newsletter]
-words = [500, 800]
+# One newsletter, from which the Substack and the LinkedIn version are made.
+[newsletter]
+words = [1100, 1700]
+stories = 5             # at most
+pictures = 3            # at most, besides the cover
+perspective = "My Forward Deployed AI Engineer perspective"   # only your own words go here
+recommended = "Worth your time"
 
 [linkedin_posts]
 count = 4
@@ -30,4 +32,13 @@ patterns = [
   '\bmy (client|customer|team|company|test|experiment)s?\b',
   '\b(a friend|a client|someone) told me\b',
   '\b(maine|humne) (\w+ )?(try|test|use|dekha|banaya|kiya)\b',
+]
+
+# Words that would give an opinion in the owner's name. In a newsletter, only their own notes may.
+[claims_of_opinion]
+patterns = [
+  '\b(I|we) (really |also |still |personally )?(think|believe|feel|love|hate|prefer|recommend|expect|suspect|doubt|bet|worry|hope|agree|disagree)\b',
+  "\\bI(['\u2019]d|['\u2019]m| would| am)\\b",
+  '\b(in|to) my (view|opinion|experience|mind|work)\b',
+  '\bmy (own |personal )?(take|view|favou?rite|advice|bet|opinion|recommendation)\b',
 ]

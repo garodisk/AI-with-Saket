@@ -24,6 +24,7 @@ LONGEST = {
     Service.LINKEDIN: 3000,
     Service.SUBSTACK: 200_000,
 }
+LONGEST_ARTICLE = 100_000
 NEEDS_VIDEO = {Service.INSTAGRAM, Service.YOUTUBE}
 TITLE_CHARACTERS = 100
 
@@ -171,8 +172,11 @@ def problems(public: Public) -> list[str]:
     if not public.text.strip():
         found.append("It has no text")
     length = x_length(public.text) if public.service is Service.X else len(public.text)
-    if length > LONGEST[public.service]:
-        found.append(f"It has {length} characters. The limit there is {LONGEST[public.service]}")
+    longest = LONGEST[public.service]
+    if public.service is Service.LINKEDIN and public.send is Send.BY_HAND:
+        longest = LONGEST_ARTICLE  # only a person can publish an article or a newsletter there
+    if length > longest:
+        found.append(f"It has {length} characters. The limit there is {longest}")
     if public.service in NEEDS_VIDEO and not public.file_checksum:
         found.append(f"{public.service.value} needs a video")
     if public.service is Service.YOUTUBE and not 0 < len(public.title) <= TITLE_CHARACTERS:

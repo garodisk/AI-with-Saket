@@ -181,6 +181,9 @@ def supported(passages: Sequence[Passage], claims: Mapping[str, Claim]) -> list[
 REMOVED = "[figure removed]"
 
 
+IDS = {"claim_ids", "source_id"}  # names, not text, though they have digits
+
+
 def loose_texts(value: Any) -> Iterable[str]:
     """Every text outside a passage. Passages have their own, stricter check."""
     if isinstance(value, str):
@@ -192,20 +195,23 @@ def loose_texts(value: Any) -> Iterable[str]:
         return
     elif isinstance(value, dict):
         for name, item in value.items():
-            if name != "claim_ids":
+            if name not in IDS:
                 yield from loose_texts(item)
 
 
-def loose_figures(answer: BaseModel, claims: Mapping[str, Claim]) -> set[str]:
-    """Figures in titles, headings and suggestions that no claim contains."""
+def loose_figures(answer: BaseModel, claims: Mapping[str, Claim], own_words: str = "") -> set[str]:
+    """Figures in titles, headings and suggestions that no claim and no word of the owner has."""
     support = [f"{claim.text} {claim.quote} {claim.caveat}" for claim in claims.values()]
+    support.append(own_words)
     texts = loose_texts(answer.model_dump(mode="json"))
     return set().union(*(unsupported_numbers(text, support) for text in texts))
 
 
-def without_loose_figures[Model: BaseModel](answer: Model, claims: Mapping[str, Claim]) -> Model:
+def without_loose_figures[Model: BaseModel](
+    answer: Model, claims: Mapping[str, Claim], own_words: str = ""
+) -> Model:
     """Replaces them where they stand, so that the owner sees something was taken out."""
-    figures = loose_figures(answer, claims)
+    figures = loose_figures(answer, claims, own_words)
     if not figures:
         return answer
     return rewritten(
@@ -225,7 +231,7 @@ def rewritten[Model: BaseModel](answer: Model, change: Callable[[str], str]) -> 
         if isinstance(value, list):
             return [clean(item) for item in value]
         if isinstance(value, dict) and not ("claim_ids" in value and "text" in value):
-            return {k: v if k == "claim_ids" else clean(v) for k, v in value.items()}
+            return {k: v if k in IDS else clean(v) for k, v in value.items()}
         return value
 
     return type(answer).model_validate(clean(answer.model_dump(mode="json")))

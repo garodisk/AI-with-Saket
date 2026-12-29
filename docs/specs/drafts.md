@@ -1,14 +1,14 @@
-# Newsletters and posts
+# Posts and scripts
 
 Drafts written from one edition's checked claims, or from one inbox item. Nothing here publishes.
 
 ## What is made
 
-`saket drafts create` makes, from the newest edition: a Substack newsletter, a LinkedIn newsletter, LinkedIn posts and X posts. Counts and lengths are in `config/drafts.toml`. `saket drafts script 3` turns idea 3 of the edition into a video script with seven hooks, two of them recommended.
+`saket drafts create` makes, from the edition that counts: [the newsletter](newsletter.md), LinkedIn posts and X posts. Counts and lengths are in `config/drafts.toml`. `saket drafts script 3` turns idea 3 of the edition into a video script with seven hooks, two of them recommended.
 
 - Each draft names its audience, format and language, so that results can be compared later.
 - A draft is a Markdown or text file, ready to paste. `overview.md` lists them all with their sources. `drafts.json` is the program's own record.
-- X posts have no link in the text. LinkedIn posts list their sources at the end. The newsletters link each fact.
+- X posts have no link in the text. LinkedIn posts list their sources at the end.
 
 ## Rules
 
@@ -26,6 +26,7 @@ Drafts written from one edition's checked claims, or from one inbox item. Nothin
 
 - `saket drafts revise linkedin-2 "make it shorter"` writes version 2 next to version 1. Earlier versions stay.
 - The owner can edit any draft file directly. That text is what gets published.
+- The newsletter is changed a part at a time, with its own command.
 - Running `create` again adds only what is missing.
 - `saket drafts correct c-1a2b3c4d5e --text "…"` corrects a claim, and `--withdraw` removes it. Every draft that used it is then shown as `outdated` until it is revised. A withdrawn claim can't be cited again.
 

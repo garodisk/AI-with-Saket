@@ -9,7 +9,7 @@ from saket_os.asking import ask, instructions
 from saket_os.drafts.book import Kind, load_book, read_text, state_of
 from saket_os.drafts.book import State as DraftState
 from saket_os.drafts.settings import load_draft_settings
-from saket_os.drafts.writing import invented_experiences
+from saket_os.drafts.writing import NEWSLETTERS, invented_experiences
 from saket_os.errors import OwnerError
 from saket_os.evidence import as_material, unsupported_numbers, without_links
 from saket_os.inbox.folder import file_checksum
@@ -42,7 +42,6 @@ from saket_os.video.project import load_project, project_path
 from saket_os.workspace import Workspace
 
 MOST_NAME = 56  # with room for a number, still a name that logs accept
-NEWSLETTERS = {Kind.SUBSTACK, Kind.LINKEDIN_NEWSLETTER}
 FITS = {
     Service.SUBSTACK: {Kind.SUBSTACK},
     Service.LINKEDIN: {Kind.LINKEDIN_POST, Kind.LINKEDIN_NEWSLETTER},

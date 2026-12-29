@@ -1,0 +1,20 @@
+/* The newsletter's preview. The colours come from config/visuals.toml. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 18px/1.62 "IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif; }
+aside, main { max-width: 720px; margin: 0 auto; }
+aside { padding: 18px 40px; color: var(--soft); font-size: 15px; }
+aside p { margin: 0; }
+aside b { color: var(--ink); }
+main { background: var(--panel); padding: 48px 40px 56px; }
+h1 { font-size: 40px; line-height: 1.12; letter-spacing: -.02em; margin: 0 0 24px; text-wrap: balance; }
+h2 { font-size: 26px; line-height: 1.24; letter-spacing: -.01em; margin: 44px 0 12px; text-wrap: balance; }
+h3 { font-size: 20px; margin: 28px 0 8px; }
+p { margin: 0 0 18px; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-color: var(--line); }
+ul, ol { padding-left: 22px; margin: 0 0 20px; }
+li { margin-bottom: 10px; }
+figure { margin: 26px 0; }
+img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+blockquote { margin: 0 0 20px; padding-left: 18px; border-left: 3px solid var(--accent); }
+mark { background: #FDE68A; padding: 2px 4px; }
+@media (max-width: 600px) { main { padding: 32px 20px; } aside { padding: 14px 20px; } h1 { font-size: 31px; } }

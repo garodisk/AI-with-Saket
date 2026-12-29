@@ -25,7 +25,7 @@ from saket_os.research.writing import (
     LIMITS_HEADING,
     Material,
 )
-from saket_os.visuals.page import with_fonts
+from saket_os.visuals.page import colours, with_fonts
 from saket_os.visuals.settings import VisualSettings
 
 STYLE = PROMPTS.parent / "weekly-pdf.css"
@@ -137,18 +137,13 @@ class Weekly:
             f'<section id="{i}" class="{i}"><h1>{escape(name)}</h1>{html}</section>'
             for i, name, html in parts
         )
-        style = self._style() + STYLE.read_text()
+        style = colours(self.look) + STYLE.read_text()
         title = f"{TITLE}, {in_words(self.manifest.edition)}"
         return with_fonts(
             f"{self.cover()}<nav><h2>In this edition</h2><ol>{contents}</ol></nav>{body}",
             title,
             style,
         )
-
-    def _style(self) -> str:
-        dark, light = self.look.dark, self.look.light
-        names = {f"dark-{k}": v for k, v in dark.model_dump().items()} | light.model_dump()
-        return ":root{" + "".join(f"--{name}:{colour};" for name, colour in names.items()) + "}"
 
     def cover(self) -> str:
         m = self.manifest
