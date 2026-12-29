@@ -31,3 +31,14 @@ Colours, sizes, the name at the foot and the last line of a carousel are in `con
 ## Pictures
 
 A cover can hold one photo or illustration. A picture by someone else needs its credit, address and licence, and an AI picture says what made it. The credit is shown on the page. The camera's own notes, such as the place, are removed.
+
+## Storytelling carousels
+
+- 4 to 12 upright slides, six as a rule. The first is the hook and only the last is a closing. The same layout never comes three times in a row.
+- A model writes the slides, three other openings, the caption and the hashtags. A second look compares every statement with its claims. What it doubts is corrected once, and what it still doubts is listed for the owner in `storyboard.md`.
+- Refused: a figure without a claim, an experience that the owner never reported, and the phrases under `never` in `config/visuals.toml`.
+- Pictures are shapes that a model composes and code draws, so they cost nothing beyond the plan. A figure that comes back is drawn once. A picture is drawn again only if its scene changes.
+- A look gives the colours, the marks and the style of the pictures. Changing it asks no model.
+- Text that doesn't fit, leaves the page or stands on another text is reported.
+- A version also has `storyboard.md`, `caption.txt`, its photos, and `manifest.json` with sources, rights, checksums and cost.
+- `adapt` makes a new story and leaves the first one as it is.

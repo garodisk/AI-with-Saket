@@ -248,6 +248,22 @@ Each version has a PDF for a LinkedIn document post, a PNG and an SVG of each pa
 
 Colours and the line at the end of a carousel are in `config/visuals.toml`.
 
+### Storytelling carousels
+
+A story for Instagram: a hook, one beat on each slide, drawn scenes and a last line to remember. The looks are `illustrated`, `clean`, `cinematic`, `warm` and `technical`.
+
+| You want | Command |
+|---|---|
+| A story | `uv run saket visuals make story --idea 3 --look warm --slides 6 --mode production`. Also `--draft`, `--about`, `--language hinglish`, `--audience professionals` |
+| One slide or picture changed | `… visuals revise story-1 "A window with rain instead" --page 3` |
+| Other openings or another caption | `… visuals reword story-1 "Make the openings more relatable"` |
+| One of the other openings on the first slide | `… visuals hook story-1 2` |
+| Other colours, with the same words and pictures | `… visuals look story-1 cinematic`, or `--tone cream --page 2` for one slide |
+| The same story in another language, or for LinkedIn | `… visuals adapt story-1 --language hinglish`, `… visuals adapt story-1 --for linkedin` |
+| Your photo on a slide | `… visuals picture story-1 photo.jpg --origin own --page 2` |
+
+Read `storyboard.md` first: it has the story, the other openings, the caption, and what no source clearly supports.
+
 ### Correct a fact
 
 Find the claim's ID in `sources.jsonl`:

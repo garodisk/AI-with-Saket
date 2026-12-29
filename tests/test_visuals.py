@@ -79,7 +79,7 @@ def drawn(*pages: Page, size: Size = Size.PORTRAIT) -> list[ET.Element]:
 # Making one
 
 
-@pytest.mark.parametrize("kind", list(Kind))
+@pytest.mark.parametrize("kind", [kind for kind in Kind if kind is not Kind.STORY])
 def test_every_kind_comes_with_its_files(world: World, kind: Kind) -> None:
     made = studio_for(world.workspace(), MONDAY).make(kind, None, "Smaller jobs")
     place = f"visuals/{MONDAY}/{kind.value}-1/v1"
@@ -599,5 +599,5 @@ def test_a_crowded_page_is_named_to_the_owner(
     assert "Page 1 is too full" in capsys.readouterr().out
 
 
-def test_each_kind_but_a_carousel_has_its_layouts() -> None:
-    assert set(LAYOUTS) == set(Kind) - {Kind.CAROUSEL}
+def test_each_kind_but_a_story_has_its_layouts() -> None:
+    assert set(LAYOUTS) == set(Kind) - {Kind.STORY}

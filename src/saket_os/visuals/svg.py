@@ -60,6 +60,8 @@ class Canvas:
     colours: Colours
     parts: list[str] = field(default_factory=list)
     crowded: list[str] = field(default_factory=list)  # texts that don't fit, even when small
+    smallest: float = 0  # no text is made smaller than this
+    places: list[tuple[float, float, float, float, str]] = field(default_factory=list)
 
     def rect(
         self, x: float, y: float, w: float, h: float, fill: str, r: float = 0, stroke: str = ""
@@ -87,6 +89,24 @@ class Canvas:
             f'stroke-linejoin="round"{end}/>'
         )
 
+    def taken(self, x: float, y: float, w: float, h: float, text: str) -> None:
+        self.places.append((x, y, x + w, y + h, text))
+
+    def misplaced(self) -> list[str]:
+        """Texts that leave the page or stand on each other."""
+        found = [
+            f"{text[:40]!r} leaves the page"
+            for x, y, right, below, text in self.places
+            if x < 0 or y < 0 or right > self.width + 1 or below > self.height + 1
+        ]
+        for n, one in enumerate(self.places):
+            for other in self.places[n + 1 :]:
+                wide = min(one[2], other[2]) - max(one[0], other[0])
+                tall = min(one[3], other[3]) - max(one[1], other[1])
+                if wide > 2 and tall > 2:
+                    found.append(f"{one[4][:30]!r} and {other[4][:30]!r} stand on each other")
+        return found
+
     def lines(
         self,
         x: float,
@@ -102,6 +122,10 @@ class Canvas:
             f'<tspan x="{x:.1f}" y="{top + size * (LINE * n + 0.96):.1f}">{escape(line)}</tspan>'
             for n, line in enumerate(lines)
         )
+        for n, line in enumerate(lines):
+            wide = width_of(line, font, size)
+            left = x - {"start": 0, "middle": wide / 2, "end": wide}[anchor]
+            self.taken(left, top + size * (LINE * n + 0.22), wide, size * 0.98, line)
         self.parts.append(
             f'<text font-family="{FAMILY}" font-weight="{WEIGHTS[font]}" '
             f'font-size="{size:.1f}" fill="{fill}" text-anchor="{anchor}">{spans}</text>'
@@ -117,16 +141,25 @@ class Canvas:
         self.rect(x - half, y - 17, 2 * half, 34, self.colours.page, 6)
         self.lines(x, y - 15, [label], "regular", 23, self.colours.soft, "middle")
         if turned:
+            self.places.pop()  # it was noted as if it weren't turned
             self.parts.append("</g>")
 
     def fit(
-        self, text: str, font: str, width: float, height: float, size: float, least: float
+        self,
+        text: str,
+        font: str,
+        width: float,
+        height: float,
+        size: float,
+        least: float,
+        line: float = LINE,
     ) -> tuple[float, list[str]]:
         """The largest size up to `size` at which the text fits in its place."""
+        least = min(size, max(least, self.smallest))
         while True:
             lines = wrapped(text, font, size, width)
             wide = max((width_of(line, font, size) for line in lines), default=0)
-            if wide <= width and len(lines) * size * LINE <= height:
+            if wide <= width and len(lines) * size * line <= height:
                 return size, lines
             if size <= least:
                 self.crowded.append(text[:60])
@@ -164,14 +197,14 @@ def draw(visual: Visual, settings: VisualSettings, picture: bytes | None = None)
         colours = settings.dark if page.layout in DARK else settings.light
         canvas = Canvas(*settings.sizes[visual.size], colours)
         credit = visual.credits[number - 1] if number <= len(visual.credits) else ""
-        _Page(canvas, page, visual, settings, number, credit, picture).draw()
-        svgs.append(_whole(canvas, page))
+        OrdinaryPage(canvas, page, visual, settings, number, credit, picture).draw()
+        svgs.append(whole(canvas, page))
         if canvas.crowded:
             crowded[number] = canvas.crowded
     return Drawn(svgs, crowded)
 
 
-def _whole(canvas: Canvas, page: Page) -> str:
+def whole(canvas: Canvas, page: Page) -> str:
     c, w, h = canvas.colours, canvas.width, canvas.height
     marker = (
         '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" '
@@ -187,7 +220,7 @@ def _whole(canvas: Canvas, page: Page) -> str:
 
 
 @dataclass
-class _Page:
+class OrdinaryPage:
     canvas: Canvas
     page: Page
     visual: Visual
@@ -215,7 +248,7 @@ class _Page:
             Layout.STATEMENT: self.statement,
             Layout.CLOSING: self.closing,
         }
-        layouts[self.page.layout]()
+        layouts.get(self.page.layout, self.statement)()
         self.foot()
 
     def foot(self) -> None:
@@ -298,7 +331,7 @@ class _Page:
 
     def points(self) -> None:
         canvas, c, top = self.canvas, self.canvas.colours, self.title()
-        items = self.page.items or [_empty()]
+        items = self.page.items or [empty_item()]
         each = (self.bottom - 30 - top) / len(items)
         for n, item in enumerate(items):
             y = top + n * each
@@ -323,7 +356,7 @@ class _Page:
 
     def steps(self) -> None:
         canvas, c, top = self.canvas, self.canvas.colours, self.title()
-        items = self.page.items or [_empty()]
+        items = self.page.items or [empty_item()]
         each, x = (self.bottom - 20 - top) / len(items), MARGIN + 34
         canvas.line(x, top + 34, x, top + each * (len(items) - 1) + 34, c.line, 3)
         for n, item in enumerate(items):
@@ -342,7 +375,7 @@ class _Page:
 
     def compare(self) -> None:
         canvas, c, top = self.canvas, self.canvas.colours, self.title()
-        columns, items = self.page.columns or [""], self.page.items or [_empty()]
+        columns, items = self.page.columns or [""], self.page.items or [empty_item()]
         first = self.inner * (0.3 if len(columns) < 3 else 0.25)
         wide = (self.inner - first) / len(columns)
         for n, name in enumerate(columns):
@@ -366,7 +399,7 @@ class _Page:
     def chart(self) -> None:
         """Bars from zero, each with its own number. One colour says which one matters."""
         canvas, c, top = self.canvas, self.canvas.colours, self.title()
-        items = self.page.items or [_empty()]
+        items = self.page.items or [empty_item()]
         most = max((item.value for item in items), default=0) or 1
         each = min((self.bottom - 20 - top) / len(items), 170)
         marked = any(item.important for item in items)
@@ -416,7 +449,7 @@ class _Page:
     def diagram(self) -> None:
         canvas, c, top = self.canvas, self.canvas.colours, self.title()
         rows: dict[int, list[Item]] = defaultdict(list)
-        for item in self.page.items or [_empty()]:
+        for item in self.page.items or [empty_item()]:
             rows[item.row].append(item)
         order = sorted(rows)
         steps = {item.name: n for n, row in enumerate(order) for item in rows[row]}
@@ -578,5 +611,5 @@ def _route(one: _Box, other: _Box) -> tuple[list[tuple[float, float]], tuple[flo
     return [(start, a), (middle, a), (middle, b), (end, b)], (middle, (a + b) / 2)
 
 
-def _empty() -> Item:
+def empty_item() -> Item:
     return Item(name="", text="", cells=[], value=0, row=1, important=False)

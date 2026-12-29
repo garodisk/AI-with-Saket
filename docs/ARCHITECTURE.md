@@ -42,7 +42,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `outside.py` and `reports.py` (what Grok and Muse report), `shortlist.py` (which headlines are shown), `first_sources.py` (from an article to the page it is about), `steps.py`, `writing.py` |
 | `src/saket_os/drafts/` | Posts and scripts, and the record of every draft's versions |
 | `src/saket_os/newsletter/` | `master.py` (the two files the owner edits), `writing.py` (words and checks), `desk.py` (parts and versions), `package.py` (what each place gets), `to_drive.py` |
-| `src/saket_os/visuals/` | `plan.py` (what a visual says), `svg.py` (the templates), `making.py` (words, checks, versions), `pictures.py`. The fonts are here too |
+| `src/saket_os/visuals/` | `plan.py` (what a visual says), `svg.py` (the templates), `making.py` (words, checks, versions), `pictures.py`. `story.py` and `story_svg.py` do the same for storytelling carousels. The fonts are here too |
 | `src/saket_os/browser.py` | Turns our own pages into PDF and PNG with Chrome, offline |
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone. `library.py` (recordings and pictures) and `photos.py` (bringing in what was picked) |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |

@@ -7,22 +7,25 @@ from saket_os.drafts.book import load_book, read_text
 from saket_os.drafts.commands import edition_ideas
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
+from saket_os.inbox.library import brought_here, mark_used, named
 from saket_os.options import add_mode
-from saket_os.research.answers import Language
+from saket_os.research.answers import Audience, Language
 from saket_os.research.ledger import batch_material, chosen_batch
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.visuals.book import (
+    EDITABLE,
     Made,
     is_outdated,
     load_shelf,
     place_of,
     version_place,
 )
-from saket_os.visuals.making import Studio, words_on
+from saket_os.visuals.making import words_on
 from saket_os.visuals.pictures import rights, taken_in
-from saket_os.visuals.plan import Kind, Origin, Size, Visual
+from saket_os.visuals.plan import Arc, Kind, Origin, Size, Story, Visual
 from saket_os.visuals.settings import load_visual_settings
+from saket_os.visuals.story import StoryStudio
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -49,12 +52,29 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     subject.add_argument("--about", help="what it should show, in plain words")
     make.add_argument("--size", type=Size, choices=list(Size), help="the usual one if left out")
     make.add_argument("--language", type=Language, choices=list(Language), default=Language.ENGLISH)
+    make.add_argument("--look", help="for a story, such as warm. See config/visuals.toml")
+    make.add_argument("--slides", type=int, help="for a story, 4 to 12")
+    make.add_argument("--arc", type=Arc, choices=list(Arc), help="for a story")
+    make.add_argument("--audience", type=Audience, choices=list(Audience), default=Audience.GENERAL)
     revise = action("revise", "make a new version, as you ask in plain words", run_revise)
     revise.add_argument("request")
     revise.add_argument("--page", type=int, help="change only this page")
     action("render", "draw it again after you changed its visual.json", run_render)
-    picture = action("picture", "put a photo or an illustration on its cover", run_picture)
-    picture.add_argument("file", type=Path)
+    reword = action("reword", "other openings, caption or hashtags for a story", run_reword)
+    reword.add_argument("request")
+    hook = action("hook", "open a story with one of its other openings", run_hook)
+    hook.add_argument("number", type=int, help="its place in storyboard.md, starting at 1")
+    look = action("look", "other colours for a story. The words and pictures stay", run_look)
+    look.add_argument("look", nargs="?", default="", help="such as warm")
+    look.add_argument("--tone", default="", help="one background, such as cream")
+    look.add_argument("--page", type=int, help="only this slide, with --tone")
+    adapt = action("adapt", "the same story as a new one, for other readers", run_adapt)
+    adapt.add_argument("--language", type=Language, choices=list(Language))
+    adapt.add_argument("--for", dest="place", choices=["linkedin"])
+    adapt.add_argument("--look", default="")
+    picture = action("picture", "put a photo on its cover, or on a story's slide", run_picture)
+    picture.add_argument("file", help="a file, or the name of a picture in the inbox")
+    picture.add_argument("--page", type=int, help="the slide of a story")
     picture.add_argument("--origin", type=Origin, choices=list(Origin), required=True)
     picture.add_argument("--credit", default="", help="shown on the page")
     picture.add_argument("--source-url", default="")
@@ -64,7 +84,7 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     action("show", "print its words, and where its files are", run_show)
 
 
-def studio_for(workspace: Workspace, batch: str) -> Studio:
+def studio_for(workspace: Workspace, batch: str) -> StoryStudio:
     material = batch_material(workspace.store, batch)
     own = [
         claim.quote
@@ -73,7 +93,7 @@ def studio_for(workspace: Workspace, batch: str) -> Studio:
     ]
     offline = workspace.mode is RunMode.OFFLINE
     chosen = load_provider_settings().for_job(Job.DESIGN)
-    return Studio(
+    return StoryStudio(
         workspace.store,
         load_visual_settings(),
         material,
@@ -83,10 +103,11 @@ def studio_for(workspace: Workspace, batch: str) -> Studio:
         "made-up answers" if offline else chosen.provider.value,
         workspace.now,
         "\n".join(own),
+        lambda: workspace.meter.lines,
     )
 
 
-def _done(workspace: Workspace, studio: Studio, made: Made) -> int:
+def _done(workspace: Workspace, studio: StoryStudio, made: Made) -> int:
     log(
         Event.VISUAL,
         edition=PublicId(studio.batch),
@@ -99,8 +120,18 @@ def _done(workspace: Workspace, studio: Studio, made: Made) -> int:
     for page, texts in studio.crowded.items():
         show_private(f"Page {page} is too full. Shorten: {'; '.join(texts)}")
     place = version_place(studio.batch, made.id, made.latest.number)
+    if made.kind is Kind.STORY:
+        for doubt in _story(workspace, place).to_check:
+            show_private(f"Check before you approve. {doubt}")
     show_private(f"Open it: {workspace.store.link(place)}")
     return 0
+
+
+def _story(workspace: Workspace, place: str) -> Story:
+    visual = Visual.model_validate_json(workspace.store.read(f"{place}/{EDITABLE}") or b"")
+    if visual.story is None:
+        raise OwnerError("That isn't a storytelling carousel")
+    return visual.story
 
 
 def run_make(options: argparse.Namespace) -> int:
@@ -121,11 +152,22 @@ def run_make(options: argparse.Namespace) -> int:
         studio.own_words += f"\n{subject}"
     if not subject.strip():
         raise OwnerError("Say what it should show")
-    made = studio.make(options.kind, options.size, subject, draft, options.language)
+    if options.kind is not Kind.STORY:
+        if options.look or options.slides or options.arc:
+            raise OwnerError("--look, --slides and --arc are for a story")
+        made = studio.make(options.kind, options.size, subject, draft, options.language)
+        return _done(workspace, studio, made)
+    if options.size not in (None, Size.PORTRAIT):
+        raise OwnerError("A story is always upright")
+    look = options.look or next(iter(studio.settings.looks))
+    slides = options.slides or studio.settings.story.usual_slides
+    made = studio.tell(
+        subject, look, slides, options.audience, options.language, options.arc, draft
+    )
     return _done(workspace, studio, made)
 
 
-def _studio(options: argparse.Namespace) -> tuple[Workspace, Studio]:
+def _studio(options: argparse.Namespace) -> tuple[Workspace, StoryStudio]:
     workspace = open_workspace(options.mode)
     return workspace, studio_for(workspace, chosen_batch(workspace, options.edition))
 
@@ -146,11 +188,54 @@ def run_picture(options: argparse.Namespace) -> int:
     allowed = rights(
         options.origin, options.credit, options.source_url, options.licence, options.made_with
     )
-    if not options.file.is_file():
-        raise OwnerError("That file doesn't exist")
     workspace, studio = _studio(options)
-    content = taken_in(options.file.read_bytes())
-    return _done(workspace, studio, studio.place_picture(options.visual, content, allowed))
+    file, item = Path(options.file), None
+    if not file.is_file():
+        item = named(workspace, options.file)
+        file = brought_here(workspace, item)
+    content = taken_in(file.read_bytes())
+    if studio.shelf.find(options.visual).kind is Kind.STORY:
+        if options.page is None:
+            raise OwnerError("Say which slide it goes on, with --page")
+        made = studio.place_photo(options.visual, options.page, content, allowed)
+    else:
+        made = studio.place_picture(options.visual, content, allowed)
+    if item:
+        mark_used(workspace, [item.id], f"{studio.batch}/{made.id}")
+    return _done(workspace, studio, made)
+
+
+def run_reword(options: argparse.Namespace) -> int:
+    workspace, studio = _studio(options)
+    if not options.request.strip():
+        raise OwnerError("Say what to change")
+    made = studio.reword_around(options.visual, options.request)
+    place = version_place(studio.batch, made.id, made.latest.number)
+    for number, hook in enumerate(_story(workspace, place).hooks, start=1):
+        show_private(f"{number}. {hook}")
+    return _done(workspace, studio, made)
+
+
+def run_hook(options: argparse.Namespace) -> int:
+    workspace, studio = _studio(options)
+    return _done(workspace, studio, studio.use_hook(options.visual, options.number))
+
+
+def run_look(options: argparse.Namespace) -> int:
+    if not options.look and not options.tone:
+        raise OwnerError("Say which look or --tone")
+    if options.page and not options.tone:
+        raise OwnerError("One slide can have another --tone, but not another look")
+    workspace, studio = _studio(options)
+    made = studio.use_look(options.visual, options.look, options.page, options.tone)
+    return _done(workspace, studio, made)
+
+
+def run_adapt(options: argparse.Namespace) -> int:
+    workspace, studio = _studio(options)
+    linkedin = options.place == "linkedin"
+    made = studio.adapt(options.visual, options.language, linkedin, options.look)
+    return _done(workspace, studio, made)
 
 
 def run_list(options: argparse.Namespace) -> int:

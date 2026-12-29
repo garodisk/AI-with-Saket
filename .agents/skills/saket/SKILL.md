@@ -39,6 +39,10 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 | A carousel, infographic, diagram, chart, comparison or cover | `visuals make carousel --draft linkedin-2`, or `--idea 3`, or `--about "<what they said>"`. English unless they ask: `--language hinglish`. Then look at the PNG files yourself, and show them where they are. It uses the ChatGPT plan, so it costs nothing more |
 | A change to a visual | `visuals revise carousel-1 "<what they asked>" --page 3`. Name the page whenever they mean one, so that the rest stays |
 | Their photo on a cover | `visuals picture cover-1 <file> --origin own`. For a picture by someone else, ask for its credit, address and licence first |
+| A story for Instagram, slide by slide | `visuals make story --idea 3`, or `--draft`, or `--about "<what they said>"`. If they name them: `--look warm`, `--slides 6`, `--language hinglish`, `--audience professionals`. Looks: illustrated, clean, cinematic, warm, technical. Pass on what it says to check |
+| A change to a story | One slide or its picture: `visuals revise story-1 "<what they asked>" --page 3`. Openings, caption or hashtags: `visuals reword story-1 "<what they asked>"`, then `visuals hook story-1 2` for the one they choose. Colours: `visuals look story-1 warm` |
+| A story in another language or for LinkedIn | `visuals adapt story-1 --language hinglish` or `--for linkedin`. It makes a new one |
+| Their photo on a slide | `visuals picture story-1 <file or inbox name> --origin own --page 2` |
 | A wrong fact | `drafts correct <claim> --text "…"`, or `--withdraw` |
 | "Remember…", "from now on", "always", "never" | Say the preference back in one sentence and ask if it is right. After a yes: `preferences add "<sentence>"`. If it is only about this draft, revise the draft instead |
 | What is remembered, or to forget it | `preferences list`, `change`, `remove` |

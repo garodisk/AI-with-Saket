@@ -78,7 +78,26 @@ from saket_os.video.answers import (
     Visuals,
 )
 from saket_os.video.project import Place, Template
-from saket_os.visuals.plan import Arrow, Item, Layout, Page, Plan
+from saket_os.visuals.plan import (
+    Arc,
+    Arrow,
+    Draws,
+    Figure,
+    Item,
+    Layout,
+    Page,
+    Placed,
+    Plan,
+    Shape,
+)
+from saket_os.visuals.story import (
+    Around,
+    Doubts,
+    Illustrations,
+    Scene,
+    Slide,
+    StoryPlan,
+)
 
 type Material = dict[str, Any]
 type MakeAnswer = Callable[[Material, Request[Any]], BaseModel]
@@ -553,3 +572,105 @@ def _reading(material: Material, _request: Request[Any]) -> ReadingList:
             for n, name in enumerate(ids[:8])
         ]
     )
+
+
+MADE_UP_CAPTION = (
+    "A made-up first line that stands alone.\n\nThis caption adds one thing that is not on the "
+    "slides, and it says that the facts come from the sources of the made-up edition.\n\n"
+    "What would you ask first?"
+)
+
+
+@answers(StoryPlan)
+def _story(material: Material, request: Request[Any]) -> StoryPlan:
+    if "story" in material:  # a change: the new words go into the first slide asked for
+        old = material["story"]
+        slides = [Slide.model_validate(slide) for slide in old["slides"]]
+        number = re.search(r"slide to change: (\d+)", request.instructions)
+        at = int(number[1]) - 1 if number else 0
+        slides[at] = slides[at].model_copy(update={"heading": "A changed heading", "marked": ""})
+        return StoryPlan.model_validate({**old, "slides": [slides[at]] if number else slides})
+    claim = material["claims"][0]["id"] if material["claims"] else ""
+
+    def slide(layout: Layout, beat: str, *items: Item, scene: str = "") -> Slide:
+        return Slide(
+            beat=beat,
+            layout=layout,
+            heading=f"A made-up {beat} for the story",
+            marked=f"made-up {beat}",
+            body="One made-up line",
+            items=list(items),
+            columns=[],
+            arrows=[],
+            scene=scene,
+            claim_ids=[claim] if claim else [],
+            alt_text=f"A made-up {beat}",
+        )
+
+    def item(name: str, text: str, row: int = 1) -> Item:
+        return Item(name=name, text=text, cells=[], value=0, row=row, important=row == 2)
+
+    return StoryPlan(
+        title="A made-up story",
+        arc=Arc.DISCOVERY,
+        hooks=["What did the desk say?", "It began on a Sunday", "Most people ask too late"],
+        slides=[
+            slide(Layout.FULL, "hook", scene="A person at a desk at night"),
+            slide(Layout.SPLIT, "situation", scene="The same person with a pile of paper"),
+            slide(Layout.CHAT, "turn", item("You", "A question"), item("AI", "An answer", 2)),
+            slide(Layout.VERSUS, "reason", item("Before", "Slow"), item("After", "Quick", 2)),
+            slide(Layout.TYPE, "insight"),
+            slide(Layout.CLOSING, "takeaway", scene="The desk in the morning"),
+        ],
+        caption=MADE_UP_CAPTION,
+        hashtags=["MadeUp", "Desk"],
+    )
+
+
+@answers(Illustrations)
+def _illustrations(material: Material, _request: Request[Any]) -> Illustrations:
+    def shape(draws: Draws, fill: str, x: float, y: float, w: float, h: float) -> Shape:
+        path = "M0 0C10 40 60 40 80 0Z" if draws is Draws.PATH else ""
+        return Shape(
+            draws=draws, x=x, y=y, width=w, height=h, round=8, path=path,
+            fill=fill, line="", line_width=0, opacity=1,
+        )  # fmt: skip
+
+    person = Figure(
+        name="person",
+        width=200,
+        height=400,
+        shapes=[
+            shape(Draws.ELLIPSE, "skin_2", 60, 0, 80, 90),
+            shape(Draws.PATH, "teal", 60, 90, 0, 0),
+        ],
+    )
+    return Illustrations(
+        cast=[person],
+        scenes=[
+            Scene(
+                slide=wanted["slide"],
+                background="slate",
+                shapes=[
+                    shape(Draws.RECT, "steel", 0, wanted["height"] * 0.6, wanted["width"], 300),
+                    shape(Draws.ELLIPSE, "amber", 700, 100, 120, 120),
+                    shape(Draws.RECT, "sand", 100, 300, 300, 20),
+                ],
+                figures=[Placed(figure="person", x=300, y=200, scale=1.2, mirrored=False)],
+                front=[shape(Draws.RECT, "navy", 0, wanted["height"] - 60, 400, 60)],
+                alt_text="",
+            )
+            for wanted in material["slides"]
+        ],
+    )
+
+
+@answers(Doubts)
+def _doubts(_material: Material, _request: Request[Any]) -> Doubts:
+    return Doubts(doubts=[])
+
+
+@answers(Around)
+def _around(material: Material, _request: Request[Any]) -> Around:
+    hooks = ["What changed on Sunday?", "One desk and one question", "Most people skip this"]
+    return Around(hooks=hooks, caption=MADE_UP_CAPTION, hashtags=material["now"]["hashtags"])

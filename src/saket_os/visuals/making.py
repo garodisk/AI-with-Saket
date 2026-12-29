@@ -25,6 +25,7 @@ from saket_os.providers import Provider, Request
 from saket_os.research.answers import Language
 from saket_os.research.writing import Material
 from saket_os.store import Store, checksum
+from saket_os.usage import Line
 from saket_os.visuals.book import (
     EDITABLE,
     Made,
@@ -39,14 +40,24 @@ from saket_os.visuals.book import (
 from saket_os.visuals.page import sheet
 from saket_os.visuals.plan import Kind, Layout, Origin, Page, Picture, Plan, Size, Visual
 from saket_os.visuals.settings import VisualSettings
-from saket_os.visuals.svg import draw
+from saket_os.visuals.svg import Drawn, draw
 
 LANGUAGES = {
     Language.ENGLISH: "English",
     Language.HINDI: "Hindi, in Devanagari",
     Language.HINGLISH: "Hinglish: spoken Hindi with the usual English words, in Latin letters",
 }
+FOR_STORIES = {
+    Layout.FULL,
+    Layout.SPLIT,
+    Layout.TYPE,
+    Layout.FIGURE,
+    Layout.CHAT,
+    Layout.VERSUS,
+    Layout.LIST,
+}
 LAYOUTS = {
+    Kind.CAROUSEL: set(Layout) - FOR_STORIES,
     Kind.INFOGRAPHIC: {Layout.POINTS, Layout.STEPS},
     Kind.DIAGRAM: {Layout.DIAGRAM},
     Kind.CHART: {Layout.CHART},
@@ -55,6 +66,7 @@ LAYOUTS = {
 }
 USUAL_SIZE = {
     Kind.CAROUSEL: Size.PORTRAIT,
+    Kind.STORY: Size.PORTRAIT,
     Kind.INFOGRAPHIC: Size.PORTRAIT,
     Kind.DIAGRAM: Size.WIDE,
     Kind.CHART: Size.SQUARE,
@@ -71,6 +83,13 @@ ITEMS = {
     Layout.DIAGRAM: (2, 9),
     Layout.STATEMENT: (0, 0),
     Layout.CLOSING: (0, 0),
+    Layout.FULL: (0, 0),
+    Layout.SPLIT: (0, 0),
+    Layout.TYPE: (0, 0),
+    Layout.FIGURE: (1, 1),
+    Layout.CHAT: (2, 4),
+    Layout.VERSUS: (2, 2),
+    Layout.LIST: (2, 4),
 }
 MOST_COLUMNS = 3
 MOST_IN_A_ROW = 3
@@ -150,6 +169,7 @@ class Studio:
     provider_name: str
     now: Callable[[], datetime]
     own_words: str = ""  # what the owner wrote or said
+    used: Callable[[], list[Line]] = list  # the services that this run needed so far
     left_out: int = 0  # pages whose facts couldn't be supported
     crowded: dict[int, list[str]] = field(default_factory=dict)  # texts too long for their place
     _shelf: Shelf | None = None
@@ -272,7 +292,7 @@ class Studio:
             kind=kind.value,
             size=size.value,
             most_pages=self.settings.most_pages,
-            layouts=", ".join(sorted(LAYOUTS.get(kind, set(Layout)))),
+            layouts=", ".join(sorted(LAYOUTS[kind])),
             voice=owners_voice(self.store),
             request=about.pop("request", ""),
             page=about.pop("page", ""),
@@ -289,6 +309,8 @@ class Studio:
                 return [f"A {kind.value} can't have the layout {pages[0].layout.value}"]
             return []
         found = []
+        if other := {page.layout for page in pages} - LAYOUTS[kind]:
+            found.append(f"A carousel can't have these layouts: {sorted(other)}")
         if not 3 <= len(pages) <= self.settings.most_pages:
             found.append(f"A carousel has 3 to {self.settings.most_pages} pages")
         ends = [page.layout for page in pages]
@@ -350,18 +372,31 @@ class Studio:
         many = "Sources" if len(names) > 1 else "Source"
         return f"{many}: {listed}" if listed else ""
 
+    def _credits(self, visual: Visual) -> list[str]:
+        """What stands at the foot of each page: whose picture it is and whose facts."""
+        return [
+            " · ".join(filter(None, [picture.credit if picture else "", self._credit(page)]))
+            for page in visual.pages
+            for picture in [visual.picture if page.layout is Layout.COVER else page.picture]
+        ]
+
+    def _draw(self, visual: Visual, picture: bytes) -> Drawn:
+        return draw(visual, self.settings, picture)
+
+    def _more_files(
+        self, made: Made, visual: Visual, number: int, files: dict[str, bytes]
+    ) -> dict[str, bytes]:
+        """What a kind of visual has besides its pages."""
+        del made, visual, number, files
+        return {}
+
     def _keep(
         self, made: Made, visual: Visual, request: str, words_by: str, new_picture: bytes = b""
     ) -> Made:
         number = made.latest.number + 1 if made.versions else 1
-        credits = [self._credit(page) for page in visual.pages]
         picture = new_picture or self._picture(made, visual)
-        if visual.picture and visual.picture.credit:
-            shown = [n for n, page in enumerate(visual.pages) if page.layout is Layout.COVER]
-            for n in shown:
-                credits[n] = " · ".join(filter(None, [visual.picture.credit, credits[n]]))
-        visual = visual.model_copy(update={"credits": credits})
-        drawn = draw(visual, self.settings, picture)
+        visual = visual.model_copy(update={"credits": self._credits(visual)})
+        drawn = self._draw(visual, picture)
         self.crowded = drawn.crowded
         width, height = self.settings.sizes[visual.size]
         svgs = {f"page-{n}.svg": svg.encode() for n, svg in enumerate(drawn.svgs, start=1)}
@@ -372,6 +407,7 @@ class Studio:
         files["about.md"] = self._about(made, visual, words_by, number).encode()
         used = {c for page in visual.pages for c in page.claim_ids if c in self.material.claims}
         place = version_place(self.batch, made.id, number)
+        files |= self._more_files(made, visual, number, files)
         for name, content in files.items():
             self.store.write(f"{place}/{name}", content)
         self.store.write(f"{place_of(self.batch, made.id)}/{EDITABLE}", files[EDITABLE])
@@ -382,6 +418,7 @@ class Studio:
             words_by=words_by,
             files={name: checksum(content) for name, content in files.items()},
             claims={c: fingerprint(self.material.claims[c]) for c in sorted(used)},
+            used=[line.model_copy(deep=True) for line in self.used()],
         )
         made.versions.append(version)
         made.title = visual.title
@@ -425,13 +462,14 @@ class Studio:
             f"{made.id}, version {number}, made on {self.now():%Y-%m-%d}. {who}. Drawn by code.",
         ]
         if picture := visual.picture:
-            parts.append(f"## The picture\n\n{_rights(picture)}")
+            parts.append(f"## The picture\n\n{rights_in_words(picture)}")
         for n, page in enumerate(visual.pages, start=1):
             claims = [self.material.claims[c] for c in page.claim_ids if c in self.material.claims]
             links = dict.fromkeys(self.material.sources[c.source_id].url for c in claims)
             listed = "\n".join(f"- {link}" for link in links if link)
+            photo = f"Picture: {rights_in_words(page.picture)}\n\n" if page.picture else ""
             parts.append(
-                f"## Page {n}\n\nAlt text: {page.alt_text}\n\n"
+                f"## Page {n}\n\nAlt text: {page.alt_text}\n\n{photo}"
                 + (f"Rests on:\n\n{listed}" if listed else "Cites no source.")
             )
         return "\n\n".join(parts) + "\n"
@@ -454,7 +492,7 @@ def _as_file(visual: Visual) -> bytes:
     return f"{visual.model_dump_json(indent=2)}\n".encode()
 
 
-def _rights(picture: Picture) -> str:
+def rights_in_words(picture: Picture) -> str:
     kinds = {
         Origin.OWN: "The owner's own picture.",
         Origin.LICENSED: "Used under a licence.",

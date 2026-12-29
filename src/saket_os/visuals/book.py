@@ -13,6 +13,7 @@ from saket_os.drafts.book import fingerprint
 from saket_os.errors import OwnerError
 from saket_os.evidence import Claim, Record
 from saket_os.store import Store, load, save
+from saket_os.usage import Line
 from saket_os.visuals.plan import Kind, Size, Visual
 
 FOLDER = "visuals"
@@ -26,6 +27,7 @@ class Version(Record):
     words_by: str = ""  # the provider that wrote them, or empty if the owner did
     files: dict[str, str]  # every file, with its checksum
     claims: dict[str, str]  # each claim it used, and what the claim said then
+    used: list[Line] = Field(default_factory=list)  # the services that this version needed
 
 
 class Made(Record):

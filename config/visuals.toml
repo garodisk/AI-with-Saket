@@ -4,6 +4,7 @@
 name = "AI with Saket"             # at the foot of every page
 ending = "Follow for one useful AI idea at a time"   # on the last page of a carousel
 most_pages = 9                     # of a carousel
+most_slides = 12                   # of a storytelling carousel
 
 # For pages that carry the content
 [light]
@@ -30,3 +31,141 @@ accent = "#2DD4BF"
 portrait = [1080, 1350]
 square = [1080, 1080]
 wide = [1600, 900]
+
+# Storytelling carousels. A look says which backgrounds follow each other, and how the pictures
+# feel. The first tone is the opening's and the last one the ending's. Between them, the others
+# take turns. "Use the warm template" chooses one, and visual.json can give one page another tone.
+[looks.illustrated]
+about = "Illustrated story: a drawn scene on most pages. For stories about people and surprises"
+tones = ["navy", "cream", "mist", "deep", "navy"]
+art = "Bright editorial scenes with one clear subject, big simple shapes and a little depth"
+marks = "colour"
+
+[looks.clean]
+about = "Clean and educational: large words and much space. For lists, myths and how-to"
+tones = ["mist", "white", "mist", "deep"]
+art = "Small set of plain objects on an empty ground, seen from the front, like a good manual"
+marks = "marker"
+
+[looks.cinematic]
+about = "Cinematic news: dark full pictures with light in them. For one big AI development"
+tones = ["night", "navy", "night", "navy", "night"]
+art = "A wide night scene with one strong source of teal light, long shadows and small figures"
+marks = "colour"
+
+[looks.warm]
+about = "Warm and human: soft colours and quiet scenes. For reflections and everyday life"
+tones = ["dusk", "cream", "sand", "cream", "dusk"]
+art = "Quiet scenes at home or at work, with warm lamplight, rounded people and everyday things"
+marks = "colour"
+
+[looks.technical]
+about = "Technical: diagrams, steps and figures on a fine grid. For engineers"
+tones = ["navy", "mist", "white", "mist", "navy"]
+art = "Boxes, cables and machines as a flat cutaway drawing, exact and calm"
+marks = "marker"
+grid = true
+
+# Backgrounds with the colours of what stands on them. [light] and [dark] above are the brand's
+# usual two. Every pair of text and background must be easy to read, and a test checks it.
+[tones.navy]
+page = "#0F172A"
+panel = "#1B2740"
+ink = "#FFFFFF"
+soft = "#B6C2D1"
+line = "#334155"
+quiet = "#64748B"
+accent = "#2DD4BF"
+
+[tones.night]
+page = "#070B16"
+panel = "#0F172A"
+ink = "#FFFFFF"
+soft = "#C3CEDC"
+line = "#263349"
+quiet = "#64748B"
+accent = "#2DD4BF"
+
+[tones.deep]
+page = "#0F766E"
+panel = "#0B5F59"
+ink = "#FFFFFF"
+soft = "#E3F6F3"
+line = "#2F9A90"
+quiet = "#7CC4BC"
+accent = "#B8F5EA"
+
+[tones.mist]
+page = "#F3F6F9"
+panel = "#FFFFFF"
+ink = "#0F172A"
+soft = "#475569"
+line = "#CBD5E1"
+quiet = "#94A3B8"
+accent = "#0F766E"
+
+[tones.white]
+page = "#FFFFFF"
+panel = "#F3F6F9"
+ink = "#0F172A"
+soft = "#475569"
+line = "#CBD5E1"
+quiet = "#94A3B8"
+accent = "#0F766E"
+
+[tones.cream]
+page = "#FBF4E8"
+panel = "#FFFFFF"
+ink = "#0F172A"
+soft = "#4F4A42"
+line = "#E3D6BD"
+quiet = "#B9A98B"
+accent = "#0F766E"
+
+[tones.sand]
+page = "#F6E3C5"
+panel = "#FFF9EE"
+ink = "#0F172A"
+soft = "#4A4336"
+line = "#DDC49A"
+quiet = "#B39A6D"
+accent = "#0B5F59"
+
+[tones.dusk]
+page = "#0F172A"
+panel = "#232B45"
+ink = "#FFF6E6"
+soft = "#D3C9BC"
+line = "#3B4259"
+quiet = "#7A7487"
+accent = "#F6BE7A"
+
+# The colours that an illustration can use, by name. The brand's come first.
+[paints]
+navy = "#0F172A"
+slate = "#1B2740"
+steel = "#475569"
+silver = "#CBD5E1"
+mist = "#F3F6F9"
+white = "#FFFFFF"
+teal = "#2DD4BF"
+deep = "#0F766E"
+mint = "#B8F5EA"
+cream = "#FBF4E8"
+sand = "#F6E3C5"
+amber = "#F6BE7A"
+coral = "#E8836B"
+plum = "#5B4B8A"
+skin_1 = "#F2C9A5"
+skin_2 = "#C98F62"
+skin_3 = "#8A5A3C"
+hair = "#2A2230"
+
+[story]
+usual_slides = 6
+# Never in a story: words that promise more than any post can keep.
+never = [
+  "you won't believe", "mind-blowing", "mind blowing", "shocking", "insane", "game-changer",
+  "game changer", "jaw-dropping", "before it's too late", "will replace you", "nobody is talking about",
+  "secret that", "goes viral", "10x",
+]
