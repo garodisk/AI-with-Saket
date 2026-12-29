@@ -16,6 +16,12 @@ Drafts written from one edition's checked claims, or from one inbox item. Nothin
 - A draft never says that the owner tried, saw, built or was told something, unless the owner's own notes come with the request. Code looks for such phrases everywhere in a draft, from a list in `config/drafts.toml`. If the second try still has one, the paragraph is removed, or the phrase is if it is in a title, hook or question. It compares verbs, so "I tried it" in a note allows "I tried" in the draft, whatever it was about. A phrase that isn't on the list can get through, so the owner reads every draft.
 - The voice comes from `config/voice.md`. If the private file `voice/samples.md` exists in storage, the model also sees it as an example of the owner's writing.
 
+## Preferences
+
+- `saket preferences add` saves one sentence privately, at most 500 characters, and 50 in all. The owner confirms the wording first. It is listed, changed and removed by its name, and a name is never used again.
+- They go into the instructions for editions, drafts, revisions and post texts, after `config/voice.md`. A request made now comes first. The checks on claims, figures and experiences stay the same.
+- One file, `preferences.json`, in the storage of that kind of run. Logs never show their words.
+
 ## Versions and changes
 
 - `saket drafts revise linkedin-2 "make it shorter"` writes version 2 next to version 1. Earlier versions stay.

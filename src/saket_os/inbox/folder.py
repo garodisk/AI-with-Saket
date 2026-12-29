@@ -180,6 +180,30 @@ class DriveInbox:
         )
 
 
+@dataclass(frozen=True)
+class Typed:
+    """One link or thought that the owner gave at the keyboard, as if a phone had sent it."""
+
+    text: str
+    now: datetime
+
+    def items(self) -> list[Item]:
+        content = self.text.encode()
+        return [
+            Item(
+                place="typed",
+                name="typed.txt",
+                kind=Kind.NOTE,
+                size=len(content),
+                changed=self.now - timedelta(days=1),  # it has arrived in full
+                fingerprint=hashlib.sha256(content).hexdigest(),
+            )
+        ]
+
+    def fetch(self, item: Item, to: Path) -> None:
+        to.write_text(self.text)
+
+
 MADE_UP = {
     "idea.txt": "I think most people pay for the wrong plan. I tried Lantern 2 on my own "
     "bills last week and it missed two of them. Lantern 2 costs 4 dollars.",

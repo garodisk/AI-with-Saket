@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from saket_os.asking import ask, instructions, voice
+from saket_os.asking import ask, instructions
 from saket_os.drafts.book import (
     FOLDER,
     Book,
@@ -31,6 +31,7 @@ from saket_os.evidence import (
     without_links,
     without_loose_figures,
 )
+from saket_os.preferences import owners_voice
 from saket_os.providers import Provider, Request
 from saket_os.research.answers import Audience, Idea, Language
 from saket_os.research.writing import Material, cited, words
@@ -189,7 +190,8 @@ class DraftWriter:
                 found.append(f"No claim has these figures: {loose}. Remove them everywhere")
             return found
 
-        request = Request(instructions(prompt, voice=voice(), **values), output, evidence)
+        orders = instructions(prompt, voice=owners_voice(self.store), **values)
+        request = Request(orders, output, evidence)
         answer = without_links(ask(self.provider, request, all_problems).data)
         return rewritten(without_loose_figures(answer, claims), self._without_experiences)
 

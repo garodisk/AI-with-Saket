@@ -57,6 +57,7 @@ class Material:
     sources: Mapping[str, Source]
     earlier_themes: Sequence[str] = ()
     accepted: Sequence[str] = ()
+    preferences: str = ""  # what the owner asked us to remember
 
     @property
     def used(self) -> list[Source]:
@@ -159,7 +160,10 @@ class Writer:
                 [f"No claim has these figures: {loose}. Remove them everywhere"] if loose else []
             )
 
-        request = Request(instructions(name, **values), output, self.material.shown(**(more or {})))
+        orders = instructions(name, **values)
+        if self.material.preferences:
+            orders += f"\n\n{self.material.preferences}"
+        request = Request(orders, output, self.material.shown(**(more or {})))
         answer = without_links(ask(self.provider, request, all_problems).data)
         return without_loose_figures(answer, claims) if news else answer
 

@@ -1,14 +1,16 @@
 """`saket research …`"""
 
 import argparse
+from datetime import timedelta
 from pathlib import Path
 
 from saket_os.asking import instructions
 from saket_os.editions import NEW_YORK, edition_for
 from saket_os.errors import OwnerError
+from saket_os.evidence import SourceKind
 from saket_os.inbox.folder import Kind
 from saket_os.inbox.settings import load_inbox_settings
-from saket_os.research.collect import collect
+from saket_os.research.collect import collect, collected_between
 from saket_os.research.edition import (
     Manifest,
     Outcome,
@@ -20,7 +22,9 @@ from saket_os.research.edition import (
 from saket_os.research.instagram import day_in, names, posts_in, save_export
 from saket_os.research.reports import day_of, wanted, words_in, words_of
 from saket_os.research.settings import SourceSettings, load_research_settings, load_sources
+from saket_os.research.shortlist import shortlist
 from saket_os.research.x_discovery import best_posts, discover, forget_old, numbers_line
+from saket_os.research.youtube import ChosenVideos
 from saket_os.safe_log import Event, log, show_private
 from saket_os.settings import RunMode
 from saket_os.spending import show_accounts
@@ -41,6 +45,12 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     daily = actions.add_parser("collect", help="save new headlines, without any model")
     add_mode(daily)
     daily.set_defaults(run=run_collection)
+
+    latest = actions.add_parser("latest", help="show what is new, without any model")
+    add_mode(latest)
+    latest.add_argument("--hours", type=int, default=48)
+    latest.add_argument("--most", type=int, default=60, help="headlines to show")
+    latest.set_defaults(run=show_latest)
 
     prompt = actions.add_parser(
         "instagram-prompt", help="show a request to paste into a tool that can search Instagram"
@@ -143,6 +153,27 @@ def run_collection(options: argparse.Namespace) -> int:
     elif workspace.mode is not RunMode.DRY_RUN:  # it costs money, and a practice run asks for it
         search_x(workspace, sources, settings.x.searches_per_collection)
     return 0 if found.feeds_read else 1
+
+
+def show_latest(options: argparse.Namespace) -> int:
+    """Reads the feeds now. What it finds is saved for the week's edition too."""
+    if not 1 <= options.hours <= 24 * 7:
+        raise OwnerError("--hours goes from 1 to 168")
+    workspace, settings, sources = (
+        open_workspace(options.mode),
+        load_research_settings(),
+        load_sources(),
+    )
+    now = workspace.now()
+    since = now - timedelta(hours=options.hours)
+    fresh = collect(workspace.web, workspace.store, sources.feeds, since, now)
+    items = collected_between(workspace.store, since, now, now)
+    videos = ChosenVideos(ids=[item.id for item in items if item.kind is SourceKind.VIDEO])
+    for item in shortlist(items, sources.feeds, videos, settings, options.most):
+        day = f"{item.published.astimezone(NEW_YORK):%a %H:%M}"
+        show_private(f"{day}  {item.kind.value}  {item.publisher}: {item.title}\n    {item.url}")
+    log(Event.COLLECTION, headlines=len(items), feeds_read=fresh.feeds_read, gaps=len(fresh.gaps))
+    return 0
 
 
 def show_instagram_prompt(_options: argparse.Namespace) -> int:

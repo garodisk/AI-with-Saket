@@ -28,6 +28,8 @@ The program only reads the inbox. It never changes, moves or deletes what is in 
 - How many drafts each item gets, and the script's language, are in `config/inbox.toml`.
 - Audio never goes to an outside service.
 
+`saket inbox draft "<text>"` treats a link or a thought from the keyboard as one such note, at once and without an email.
+
 ## Rules
 
 - The same content is handled once, even if it is sent twice or under another name.

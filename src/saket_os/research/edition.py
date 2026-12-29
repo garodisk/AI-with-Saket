@@ -17,6 +17,7 @@ from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.errors import OwnerError
 from saket_os.evidence import Access, Record, Source, SourceKind
 from saket_os.inbox.settings import load_inbox_settings
+from saket_os.preferences import preferences_text
 from saket_os.providers import Provider, Usage
 from saket_os.research.answers import (
     Experiments,
@@ -416,6 +417,7 @@ class Run:
             sources,
             self.earlier_themes(),
             [decision.text for decision in accepted_decisions(self.workspace.store)],
+            preferences_text(self.workspace.store),
         )
         if self.prefix != LATE:
             self.manifest.coverage = self.covered(headlines, x, videos, items, read, posts)
@@ -502,7 +504,8 @@ class Run:
                 lambda g=group: extract_claims(writer, "Instagram", g, "instagram_claims"),
             )
             claims |= {claim.id: claim for claim in some.claims}
-        return Material(claims, {source.id: source for source in found.sources})
+        sources = {source.id: source for source in found.sources}
+        return Material(claims, sources, preferences=preferences_text(self.workspace.store))
 
     def spent(self) -> Spent:
         self.remember()

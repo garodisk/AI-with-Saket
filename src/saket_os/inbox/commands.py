@@ -1,9 +1,12 @@
 """`saket inbox …`"""
 
 import argparse
+from dataclasses import replace
 
+from saket_os.alerts import NoAlerts
 from saket_os.errors import OwnerError
 from saket_os.google.drive import DriveStore
+from saket_os.inbox.folder import Typed
 from saket_os.inbox.settings import load_inbox_settings
 from saket_os.inbox.work import PROBLEM, RECORD, Handler, State, find, load_log
 from saket_os.research.commands import add_mode
@@ -26,6 +29,8 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
         return command
 
     action("run", "handle what is new", run_inbox)
+    draft = action("draft", "write drafts from a link or a thought, now", run_draft)
+    draft.add_argument("text", help="the link, or your own words with any links in them")
     action("list", "show what was handled, and how it ended", run_list)
     action("look", "count what is in the folder, without opening anything", run_look)
     action("folder", "make the Drive folder to share things to, and show its address", run_folder)
@@ -47,6 +52,18 @@ def run_inbox(options: argparse.Namespace) -> int:
     done = handler.run()
     log(Event.INBOX, **{state.value: done[state] for state in State})
     return 1 if done[State.FAILED] else 0
+
+
+def run_draft(options: argparse.Namespace) -> int:
+    workspace = open_workspace(options.mode)
+    typed = Typed(options.text.strip(), workspace.now())
+    # The owner is here, so an email about it would only be noise.
+    quiet = replace(workspace, alerts=NoAlerts())
+    settings, research = load_inbox_settings(), load_research_settings()
+    Handler(quiet, typed, workspace.speech(), settings, research).run()
+    handled = load_log(workspace.store).items[typed.items()[0].fingerprint]
+    log(Event.INBOX, name=PublicId(handled.id), state=handled.state)
+    return 1 if handled.state is State.FAILED else 0
 
 
 def run_list(options: argparse.Namespace) -> int:

@@ -1,6 +1,21 @@
 # Status
 
-**Now:** all eight phases are built on `dev` and tested offline. No model, Google, Buffer or HeyGen has been used with a real credential yet. Next come the credentials, a live check of each service, and a merge to `main`.
+**Now:** all eight phases are on `main`, tested offline. Nothing is scheduled and nothing has been published. On `dev`, the improvements in `plan.md` are under way: research has made its first real edition, and the operator skill is built.
+
+## Next steps
+
+In this order. Whoever takes over, person or agent, starts at the first one that isn't done.
+
+1. **Finish the research check.** Compare the baseline edition with the improved one: sources, claims, gaps, minutes, tokens and cost (backlog 22). Both are in `data/` on the Mac that made them, and not in Git. On another computer, make one with `uv run saket research run --mode dry-run`.
+2. **Try X again,** once the owner has put the Bearer Token in `.env`: `uv run saket research x --mode dry-run --searches 1`. It costs a few cents. Compare the price with X's console (backlog 23).
+3. **See videos watched in a real edition:** `manifest.json` lists none of them as a gap.
+4. **Google:** `uv run saket google test` for the email and a delivered file. Then the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research instagram-look` must find Muse's report.
+5. **Codex for creative video editing,** with `gpt-6.3-astra` on the ChatGPT plan. Claude stays the provider for research and writing.
+6. **HeyGen through MCP** (backlog 33). Check the sign-in, the avatar and the voice. Ask before using any credits.
+7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
+8. **The rest of steps 2 and 3 in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
+
+Update this list in the same commit as the work.
 
 ## What the words mean
 
@@ -15,9 +30,10 @@
 
 | Workflow | State | What is missing for the next step |
 |---|---|---|
-| 1. Research edition | Offline-tested | A Claude credential, for a dry run the owner reads |
+| 1. Research edition | **Live-verified** 2026-12-28 | One baseline edition in a dry run on a Mac: 12 minutes, 12 stories, 87 claims with quotes from 19 sources, 3 claims dropped, 25 ideas and no charge. Still needed: one with every source, and the owner's opinion |
 | 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
 | 2. Newsletters and posts | Offline-tested | A real edition, and the owner's opinion of the drafts |
+| Plain words: the operator skill and preferences | Offline-tested | Every command it names exists. The owner still has to run a week with it in Claude Code, and once in Codex |
 | 3. Inbox | Offline-tested | A test that a cloud run can see a file sent from the phone, then one real item of each kind |
 | 4. Video from a recording | Offline-tested | Two or three real recordings, one of them in Hinglish, that the owner judges |
 | 4. Video with an AI avatar | Offline-tested | A HeyGen key, a price per minute and approval for one test video |
@@ -30,9 +46,9 @@
 |---|---|---|
 | Reading public feeds and pages | **Live-verified** 2026-12-28 | 85 of 86 feeds, from a Mac. The one that was empty, Inc42, had answered earlier the same day. Before that, 16 of 16 sampled articles |
 | Claude Code command, `subscription` | **Live-verified** 2026-12-28 | A whole edition on a Mac with the version before the improvements: 29 answers in 12 minutes, no charge beyond the plan. `paid_key` is offline-tested |
-| Codex command, `subscription` and `paid_key` | Offline-tested | The same |
+| Codex command, `subscription` | **Live-verified** 2026-12-28 | Two short questions with a ChatGPT plan, on its usual model and on `gpt-6.3-astra`: about six seconds each. `paid_key` is offline-tested |
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
-| Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
+| Gemini, YouTube videos | **Live-verified** 2026-12-28 | Two public videos of about two minutes with a free key: notes with times, about 95 seconds each, 5,500 tokens for each minute of video. A limit beyond the video's end is harmless |
 | Instagram, from another tool's report | Offline-tested | Muse's real report of 2026-12-28 was imported by hand: all 20 posts were recognized with their creators. The normal sign-in can't see Muse's folder: tried with a real request, answered 404. Still needed: this report in an edition, and the [research folder](SETUP.md#the-research-folder) shared with its reader |
 | YouTube Data API, lengths and views | **Live-verified** 2026-12-28 | From a Mac: 137 videos of the week from the followed channels, 50 of them chosen, with their lengths and no gaps |
 | X API, searching posts | Offline-tested | The first try was refused with 401, because the value wasn't a Bearer Token. Still to be measured: what one search really costs, and whether authors are charged |
@@ -66,9 +82,8 @@ Numbers are from `plan.md`.
 | 3.2, 3.3, 3.4, 3.6, 3.7 | Offline: `test_editions.py`, `test_workflows.py`, `test_research.py` |
 | 3.1, 3.5 | Need live runs |
 
-## What the first live runs must prove
+## What the live runs must still prove
 
-1. A week's edition fits the plan's limits, and how long it takes.
-2. Claims survive the quote check often enough. A high `claims_dropped` means the prompts need work.
-3. Google still lets an unattended run in after more than seven days.
-4. The public log really has nothing private in it.
+1. Google still lets an unattended run in after more than seven days.
+2. The public log of a cloud run really has nothing private in it.
+3. A week's edition from the cloud, with the same quality as one from the Mac.

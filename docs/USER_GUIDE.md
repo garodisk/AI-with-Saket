@@ -2,6 +2,30 @@
 
 How to use each workflow, with the actual commands. Set up first with [SETUP.md](SETUP.md). [STATUS.md](STATUS.md) says which parts have been proved with real services.
 
+## Just say it
+
+You don't have to remember any command below. Open this folder in Claude Code or Codex and say what you want:
+
+- "Make this week's research report" or "What happened in AI in the last 48 hours?"
+- "Turn this article into a LinkedIn post", with the link
+- "Make that script less technical" or "Remember that I like short openings"
+- "Edit my latest recording into a 40-second Reel"
+- "Show me everything that waits for my approval" or "What did best last month?"
+
+Both tools read the same instructions, `.agents/skills/saket/SKILL.md`, and run the commands in this guide for you. In Claude Code you can also start with `/saket`. They show you the exact post, channel and time and ask for a yes before anything is published, and show the price before anything that costs money.
+
+### What it remembers
+
+"Remember…" and "from now on…" save a **preference**, after you confirm its wording. Every edition, draft and post text written later follows it. What you ask for in the moment still comes first, and no preference changes what counts as a fact.
+
+```
+uv run saket preferences add "End LinkedIn posts with one question" --mode production
+uv run saket preferences list --mode production
+uv run saket preferences remove p-1 --mode production
+```
+
+They are private: in your Drive for `production`, and in `data/dry-run/` for `dry-run`. The two are separate. General rules that anyone may read belong in `config/voice.md`.
+
 ## Three kinds of run
 
 Every workflow command takes `--mode`:
@@ -41,6 +65,10 @@ Open `data/dry-run/editions/<Monday's date>/`:
 | `manifest.json` | Counts, gaps, usage and cost |
 
 In the cloud, open **Actions**, **Research**, **Run workflow**. It works from the GitHub app on a phone too. The email links to the Drive folder.
+
+### See what is new today
+
+`uv run saket research latest --hours 48 --mode dry-run` reads the feeds and shows the newest headlines, a few from each source. It asks no model and costs nothing. These are headlines, not checked claims.
 
 ### Check a claim
 
@@ -187,6 +215,8 @@ Share it to `Saket OS/drop-here` in the Google Drive app. `uv run saket inbox fo
 | A clip | The video. It waits for [video](#4-video) |
 
 To practise without Google, put files into `data/inbox/` and use `--mode dry-run`. On a Mac, voice memos need the [speech model](#4-video).
+
+From the keyboard, without a file: `uv run saket inbox draft "<a link, or your thought>" --mode production` writes the drafts at once and shows the item's name.
 
 ### Handle it
 

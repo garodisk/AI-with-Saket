@@ -23,6 +23,8 @@ Then run `make setup`, `make check` and `uv run saket research run`. They need n
 
 `.private/Saket-OS-Intent.md` is the owner's full private brief. Git ignores it, so a fresh clone or CI won't have it. Never copy its text into a tracked file. If the task needs it and it is missing, ask.
 
+**When the owner wants to use the product, not change it** (a report, a post, a video, an approval), follow `.agents/skills/saket/SKILL.md`.
+
 ## How work happens
 
 Work on `dev` and merge to `main`, which is what runs in the cloud. Add another branch only for an experiment, a risky change or a large feature that would block `dev`.
@@ -52,6 +54,7 @@ Feedback never counts as approval to publish or spend. `saket publish approve`, 
 
 - `make quick` while you work, and `make check` before you call anything done or push. `make format` fixes formatting.
 - `make review-diff`, then the `reviewer` subagent, before a merge.
+- A new or renamed command goes in the skill too, if the owner would ask for it in plain words.
 - `uv run saket setup` shows which credentials each workflow needs. `uv run saket --help` lists the workflows.
 
 ## Rules

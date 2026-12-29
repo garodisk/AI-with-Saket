@@ -12,6 +12,7 @@ from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
 from saket_os.google import commands as google
 from saket_os.inbox import commands as inbox
+from saket_os.preferences import commands as preferences
 from saket_os.publishing import commands as publishing
 from saket_os.research import commands as research
 from saket_os.research.settings import load_research_settings
@@ -49,6 +50,7 @@ def parser() -> argparse.ArgumentParser:
     video.add_commands(commands)
     publishing.add_commands(commands)
     analytics.add_commands(commands)
+    preferences.add_commands(commands, research.add_mode)
     return root
 
 

@@ -44,6 +44,8 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` |
 | `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `send.py`, `buffer.py`, `by_hand.py` |
 | `src/saket_os/analytics/` | `results.py` (numbers at the same ages), `report.py`, `experiments.py` |
+| `.agents/skills/saket/` | How an agent runs all of this from plain words. `.claude/skills/saket` is a link to it, so both tools read one file |
+| `src/saket_os/preferences/` | What the owner asked to remember, added to the instructions of every step that writes for them |
 | `src/saket_os/decisions.py` | What the owner accepted, which the next edition's ideas follow |
 | `src/saket_os/made_up/` | Made-up pages and answers for offline runs |
 | `config/` | Settings, prompts and the brand voice. The files you change most |

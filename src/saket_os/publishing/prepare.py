@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from saket_os.asking import ask, instructions, voice
+from saket_os.asking import ask, instructions
 from saket_os.drafts.book import Kind, load_book, read_text, state_of
 from saket_os.drafts.book import State as DraftState
 from saket_os.drafts.settings import load_draft_settings
@@ -13,6 +13,7 @@ from saket_os.drafts.writing import invented_experiences
 from saket_os.errors import OwnerError
 from saket_os.evidence import as_material, unsupported_numbers, without_links
 from saket_os.inbox.folder import file_checksum
+from saket_os.preferences import owners_voice
 from saket_os.providers import Request
 from saket_os.publishing.answers import PostText
 from saket_os.publishing.posts import (
@@ -203,7 +204,7 @@ def suggest_text(
         characters=longest,
         title_characters=TITLE_CHARACTERS,
         language=language,
-        voice=voice(),
+        voice=owners_voice(workspace.store),
     )
     provider = workspace.provider(Job.WRITE)
     answer = ask(provider, Request(prompt, PostText, as_material(said_in_the_video=heard)), wrong)

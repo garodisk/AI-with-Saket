@@ -22,6 +22,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 |---|---|---|---|---|
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
 | 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube gets a direct publisher of its own, after the first live edition, and is uploaded by hand until then. The publishing settings and guides still describe the earlier choice | One approved test post on each channel, and one private test upload on YouTube |
+| 33 | request | 2026-12-28 | Avatar videos through HeyGen's MCP connection in the product's own Codex sign-in, on the owner's HeyGen plan. Three ways to make a video: a real recording, an avatar that Codex then edits, or a mix with supporting pictures. Each ends in the usual review, revision, approval and publishing. Check the sign-in, avatar and voice first, ask before using credits, and never fall back to the paid API, which stays an option for unattended runs | One short avatar video and one mixed video, each approved before its credits were used |
 | 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
 
@@ -50,7 +51,6 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 31 | 2026-12-28 | The cloud can't read the research folder yet. It needs Workload Identity Federation, so that GitHub gets a short token without a key, and `id-token: write` in the workflow. Google's page asks for billing on the project, which has to be tried. Until then a cloud edition names the gap, unless the report was imported from the Mac |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
 | 29 | 2026-12-28 | The inbox and the research edition can run in the cloud at the same moment. If both spend, one of the two amounts can be lost from the month's count. The limit at the service itself still holds |
-| 30 | 2026-12-28 | A video whose length isn't known is asked for up to 45 minutes. We don't know yet what Gemini does if it is shorter |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
 | 8 | 2026-12-28 | If GitHub stops a run at its time limit of 150 minutes, no failure alert is sent. The next run still continues from the saved steps |
 
