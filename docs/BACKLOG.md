@@ -60,7 +60,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 
 ## Ideas
 
-- Muse or Seedance for B-roll, with the same approval and price rules as HeyGen.
+- Clips made by AI for B-roll, first with Veo 3.1 Lite at about $0.20 for four seconds, with the same approval and price rules as HeyGen. Prices and the order of sources are in `specs/video.md`.
 - Quiet background music from a folder of the owner's own licensed tracks.
 - Send an edit to a normal video editor, as an OpenTimelineIO or FCPXML file.
 - Look up a note's unsourced facts with web search, so they can be used with a source.

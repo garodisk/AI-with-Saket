@@ -412,6 +412,7 @@ Each request makes a new version, and the old ones stay. `--from 2` starts from 
 
 ```
 uv run saket video add wrong-plan ~/Movies/demo.mov --mode dry-run
+uv run saket video add wrong-plan chart-1 --mode dry-run   # a finished visual
 uv run saket video revise wrong-plan "replace the picture at 0:12 with demo" --mode dry-run
 ```
 

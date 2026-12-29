@@ -1,5 +1,6 @@
 """Carousels, pictures and documents as posts: the exact files, in order, once."""
 
+import argparse
 import io
 import json
 
@@ -9,12 +10,13 @@ from PIL import Image
 from saket_os.analytics.results import place_of
 from saket_os.analytics.settings import Where
 from saket_os.cli import main
-from saket_os.errors import ServiceError
+from saket_os.errors import OwnerError, ServiceError
 from saket_os.publishing.buffer import post_input
 from saket_os.publishing.pictures import how_many, opening_of
 from saket_os.publishing.posts import Picture, Post, Queue, State, load_queue, problems
 from saket_os.publishing.settings import PublishingSettings, Service
 from saket_os.store import checksum
+from saket_os.video.commands import _drawn
 from saket_os.visuals import commands as visuals
 from tests.test_publishing import Studio, public, settings, studio
 
@@ -196,3 +198,23 @@ def test_a_queue_from_before_pictures_still_opens(told: Studio) -> None:
     [post] = load_queue(told.world.store).posts
     assert isinstance(post, Post) and post.state is State.PREPARED
     assert Queue(posts=[post]).find(post.id) is post
+
+
+def test_a_finished_visual_can_be_shown_in_a_video(told: Studio) -> None:
+    workspace = told.world.workspace()
+
+    def wanted(file: str, page: int = 1) -> argparse.Namespace:
+        return argparse.Namespace(file=file, page=page, edition=None)
+
+    chosen = _drawn(workspace, wanted("story-1", 3))
+    assert chosen
+    page = told.world.store.files["visuals/2026-12-28/story-1/v1/page-3.png"]
+    assert chosen.path.read_bytes() == page
+    assert _drawn(workspace, wanted("desk.mov")) is None  # a file or a name from the inbox
+    with pytest.raises(OwnerError, match="no page 9"):
+        _drawn(workspace, wanted("story-1", 9))
+    shelf = json.loads(told.world.store.text("visuals/2026-12-28/visuals.json"))
+    claim = next(iter(shelf["visuals"][0]["versions"][-1]["claims"]))
+    assert main(["drafts", "correct", claim, "--withdraw"]) == 0
+    with pytest.raises(OwnerError, match="was corrected"):
+        _drawn(workspace, wanted("story-1"))

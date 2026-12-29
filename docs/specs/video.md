@@ -65,6 +65,30 @@ A length is different, because the owner asked for it. Then a whole sentence may
 - The voice goes on underneath. A picture covers the whole frame or its upper part.
 - **By someone else:** `video add … --origin licensed` needs the credit, licence and address. `--origin ai` needs what made it. `review.md` names the credit that must be given.
 - A file can be a name from `saket inbox media`. iPhone photos are converted.
+- **A finished visual:** `video add <project> chart-1`, with `--page 3` for a carousel. It is refused if one of its facts was corrected.
+
+### Where supporting footage comes from
+
+In this order, because the first two are free, true and the owner's own:
+
+| Source | Cost | Good for | State |
+|---|---|---|---|
+| The owner's photos, clips and screen recordings | None | Showing the tool, the place or the person. The most convincing | Built |
+| Graphics by code: cards, charts, diagrams, pages of a carousel | None, the plans they have | Numbers, comparisons, how something works. Every figure is checked | Built |
+| Licensed footage, brought by the owner | As licensed | Places and things they can't film | Built. Its credit, licence and address are required |
+| Clips made by AI | Money for each second | A scene that can't be filmed, or an imagined one. Never as proof that something happened | A clip the owner brings can be shown, with its label. Making one isn't built |
+
+What a clip of four seconds without sound would cost through OpenRouter, from its public price list on 2026-12-29:
+
+| Model | Size | One clip | Three in a Reel |
+|---|---|---|---|
+| Grok Imagine 1.5 Lite | 720p | $0.12 | $0.36 |
+| Veo 3.1 Lite | 1080p | $0.20 | $0.60 |
+| Veo 3.1 Fast | 1080p | $0.40 | $1.20 |
+| HappyWan | 1080p | $0.80 | $2.40 |
+| Veo 3.1 | 1080p | $0.80 | $2.40 |
+
+Three clips by Veo 3.1 Lite in each of 14 Reels a month would be $8.40, and all of OpenRouter has $5 a month. So a made clip is an exception, ordered one at a time after the owner saw its price. None has been made, so nothing is known about how good they are.
 
 ## Zooms and transitions
 

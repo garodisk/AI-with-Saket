@@ -1,6 +1,7 @@
 """`saket video …`"""
 
 import argparse
+import re
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -57,7 +58,9 @@ from saket_os.video.takes import (
     put_together,
     story_order,
 )
+from saket_os.visuals.book import is_outdated, load_shelf, version_place
 from saket_os.visuals.pictures import rights, taken_in
+from saket_os.visuals.plan import Kind as VisualKind
 from saket_os.visuals.plan import Origin, Picture
 from saket_os.workspace import Workspace, open_workspace
 
@@ -79,7 +82,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     new.add_argument("--seconds", type=int, help="about how long it should be")
     add = action("add", "add a picture or clip that a version can show", run_add)
     add.add_argument("project")
-    add.add_argument("file", help="a file, or a name from `saket inbox media`")
+    add.add_argument("file", help="a file, a name from `saket inbox media`, or a visual")
+    add.add_argument("--page", type=int, default=1, help="of a visual such as chart-1")
+    add.add_argument("--edition", help="the visual's, if it isn't the newest")
     add.add_argument("--name", help="what to call it. The file's own name if left out")
     add.add_argument("--origin", type=Origin, choices=list(Origin), default=Origin.OWN)
     add.add_argument("--credit", default="", help="who made it, if it wasn't you")
@@ -107,6 +112,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     avatar.add_argument("--approve-credits", type=float, help="the same, in your plan's credits")
     avatar.add_argument("--choices", action="store_true", help="list the avatars and voices")
     avatar.add_argument("--choose", nargs=2, metavar=("AVATAR", "VOICE"), help="use these two")
+
+
+VISUAL = re.compile(rf"(?:{'|'.join(VisualKind)})-\d+")
 
 
 @dataclass(frozen=True)
@@ -259,6 +267,24 @@ def _joined(
     return media_from(film, "recording"), words
 
 
+def _drawn(workspace: Workspace, options: argparse.Namespace) -> Chosen | None:
+    """A page of a finished visual, if that is what the owner named."""
+    if not VISUAL.fullmatch(options.file) or Path(options.file).is_file():
+        return None
+    batch = chosen_batch(workspace, options.edition)
+    made = load_shelf(workspace.store, batch).find(options.file)
+    if is_outdated(made, dict(batch_material(workspace.store, batch).claims)):
+        raise OwnerError("A fact in this visual was corrected. Revise the visual first")
+    place, page = version_place(batch, made.id, made.latest.number), f"page-{options.page}.png"
+    content = workspace.store.read(f"{place}/{page}")
+    if content is None:
+        raise OwnerError(f"{made.id} has no page {options.page}")
+    file = workspace.local.root / "media" / f"{batch}-{made.id}-{made.latest.number}-{page}"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(content)
+    return Chosen(file)
+
+
 def _chosen(workspace: Workspace, wanted: str) -> Chosen:
     """A file the owner named, here or in the inbox. Nothing else is looked at."""
     file = Path(wanted).expanduser()
@@ -309,7 +335,7 @@ def run_add(options: argparse.Namespace) -> int:
     allowed = rights(
         options.origin, options.credit, options.source_url, options.licence, options.made_with
     )
-    chosen = _chosen(workspace, options.file)
+    chosen = _drawn(workspace, options) or _chosen(workspace, options.file)
     media = media_from(
         chosen.path,
         options.name or Path(options.file).stem,
