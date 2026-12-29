@@ -29,14 +29,14 @@
 | Service | State | Evidence, or what is missing |
 |---|---|---|
 | Reading public feeds and pages | **Live-verified** 2026-12-28 | 85 of 86 feeds, from a Mac. The one that was empty, Inc42, had answered earlier the same day. Before that, 16 of 16 sampled articles |
-| Claude Code command, `subscription` and `paid_key` | Offline-tested | The real tool accepted our options and reported a made-up credential as we expect. No answer from a model yet |
+| Claude Code command, `subscription` | **Live-verified** 2026-12-28 | A whole edition on a Mac with the version before the improvements: 29 answers in 12 minutes, no charge beyond the plan. `paid_key` is offline-tested |
 | Codex command, `subscription` and `paid_key` | Offline-tested | The same |
 | Own sign-in kept apart from the coding agent's | **Live-verified** 2026-12-28 | With the empty home folder the product uses, both tools say they aren't signed in, on a Mac |
 | Gemini, YouTube videos | Offline-tested | Needs a key. Google's documentation shows this request without a YouTube example, so test it first |
-| Instagram, from another tool's report | Offline-tested | Muse made a real report on 2026-12-28. The normal sign-in can't see it: tried with a real request, answered 404. Still needed: the [research folder](SETUP.md#the-research-folder) shared with its reader, then this report in an edition |
+| Instagram, from another tool's report | Offline-tested | Muse's real report of 2026-12-28 was imported by hand: all 20 posts were recognized with their creators. The normal sign-in can't see Muse's folder: tried with a real request, answered 404. Still needed: this report in an edition, and the [research folder](SETUP.md#the-research-folder) shared with its reader |
 | YouTube Data API, lengths and views | **Live-verified** 2026-12-28 | From a Mac: 137 videos of the week from the followed channels, 50 of them chosen, with their lengths and no gaps |
-| X API, searching posts | Offline-tested | Needs a token and credit. Still to be measured: what one search really costs, and whether authors are charged |
-| OpenRouter, writing and Grok's X search | Offline-tested | Needs a key. Its real cost for one search is still to be measured |
+| X API, searching posts | Offline-tested | The first try was refused with 401, because the value wasn't a Bearer Token. Still to be measured: what one search really costs, and whether authors are charged |
+| OpenRouter, Grok's X search | **Live-verified** 2026-12-28 | One real search: 7 posts, all cited, in 43 seconds for $0.115. Writing through OpenRouter is offline-tested |
 | Grok directly, X search | Offline-tested | Needs a key. Not needed while OpenRouter is used |
 | Google sign-in, Drive and Gmail | Offline-tested | The sign-in works, and a folder was made in the real Drive on 2026-12-28. Still needed: a delivered file, an email, and a run more than a week later |
 | GitHub Actions: checks | **In use** | [CI runs](https://github.com/garodisk/AI-with-Saket/actions/workflows/ci.yml?query=branch%3Adev) |

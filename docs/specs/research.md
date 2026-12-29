@@ -68,7 +68,7 @@ This program never opens Instagram. A tool that may search it, such as Muse, wri
 - **Late or missing:** the edition is made without it, and that is a gap. The next run in the same week adds `instagram-additions.md` and `instagram-sources.jsonl`, once. The eight files stay as they are and there is no second alert. A report that comes even later goes into the next edition.
 - **Kept briefly:** an edition's copy of the posts is deleted when it is delivered, and the report itself after 28 days. What stays is the claims, each with the few words that support it.
 
-- Each post in the file becomes one source, by its address. The same post in two files counts once, with the newest words. Text that isn't about one post is kept without a link.
+- Each post in the file becomes one source, by its address. The same post in two files counts once, with the newest words. Text that isn't about one post is kept without a link, section by section.
 - Every number is the tool's word, so these claims have low confidence and say so.
 - They go only into the report's part "How creators present AI on Instagram". No claim in the rest of the report, the other files or later drafts may rest on them. No script, footage or design is copied.
 - They help in two other places, without being evidence. The web search gets them as leads, so that news they mention is found at its primary source. The ideas step gets what was learned about presentation, to choose an opening or a format.

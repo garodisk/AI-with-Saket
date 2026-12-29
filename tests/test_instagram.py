@@ -72,6 +72,16 @@ def test_each_post_becomes_one_source_and_the_rest_stays_without_a_link() -> Non
     assert "open with the result" in found[""].text
 
 
+def test_long_notes_about_the_whole_week_are_split_and_nothing_is_cut() -> None:
+    ideas = "\n".join(f"{number}. Idea {number} " + "x" * 300 for number in range(1, 16))
+    text = f"# Week\n\n## Summary\n1. Launches led.\n\n## Opportunities\n{ideas}\n"
+    found = sources_in(export(text))
+    whole = "\n".join(source.text for source in found)
+    assert all(f"Idea {number} " in whole for number in range(1, 16))
+    assert found[0].text.startswith("## Summary\n1. Launches led.")  # and no empty title
+    assert max(len(source.text) for source in found) <= 3000
+
+
 @pytest.mark.parametrize(
     "text",
     [

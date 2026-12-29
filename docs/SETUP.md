@@ -64,7 +64,7 @@ Make a key in [Google AI Studio](https://aistudio.google.com/), in a project **w
 The program searches public posts. It never posts, likes, follows or reads private messages.
 
 1. In the [X developer console](https://console.x.com/), sign up as a developer. Describe the use honestly: "Private weekly research about AI. Searches public posts, ranks them and links to them. No posting."
-2. Make an app and copy its **Bearer Token** into `SAKET_X_BEARER_TOKEN`. The other keys aren't needed.
+2. Make an app and copy its **Bearer Token** into `SAKET_X_BEARER_TOKEN`. It is over 100 characters long and starts with `AAAA`. The other keys aren't needed, and give the error 401.
 3. Buy $5 of credit. Set the **spending limit** for a billing cycle to $5 and leave **auto-recharge off**.
 
 X charges for each post it returns. Prices and searches are in `config/research.toml` and `config/sources.toml`.

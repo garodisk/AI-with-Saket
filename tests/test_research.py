@@ -67,7 +67,15 @@ from saket_os.research.settings import (
     load_sources,
 )
 from saket_os.research.steps import extract_claims
-from saket_os.research.writing import FILES, Material, cited, file_problems, words
+from saket_os.research.writing import (
+    FILES,
+    Coverage,
+    Material,
+    cited,
+    file_problems,
+    report_file,
+    words,
+)
 from saket_os.research.x_api import Post
 from saket_os.settings import Job
 from saket_os.store import load
@@ -472,6 +480,14 @@ def test_the_coverage_table_counts_what_is_cited_not_what_had_claims() -> None:
     ]
     assert len(used) > 0
     assert sum(line.cited for line in manifest.coverage.looked) == len(used)
+
+
+def test_an_interpretation_is_labelled_once() -> None:
+    passage = Passage(text="**Interpretation:** it may matter", claim_ids=[])
+    report = Report(title="T", sections=[Section(heading="H", passages=[passage])])
+    text = report_file(report, Material({}, {}), [], Coverage())
+    assert "*Interpretation:* it may matter" in text
+    assert text.count("nterpretation") == 1
 
 
 def test_a_source_with_a_fact_and_a_forecast_is_labelled_with_both() -> None:

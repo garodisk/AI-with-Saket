@@ -48,6 +48,9 @@ FILES = (
 )
 
 
+OWN_LABEL = re.compile(r"^[*_]*interpretation[*_]*:[*_]*\s*", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class Material:
     claims: Mapping[str, Claim]
@@ -345,8 +348,10 @@ def _section_parts(sections: Sequence[Section], material: Material, level: str) 
     for section in sections:
         parts.append(f"{level} {section.heading}")
         for passage in section.passages:
-            mark = "" if passage.claim_ids else "*Interpretation:* "
-            parts.append(mark + cited(passage, material))
+            text = cited(passage, material)
+            if not passage.claim_ids:  # the model sometimes writes the label too
+                text = f"*Interpretation:* {OWN_LABEL.sub('', text)}"
+            parts.append(text)
     return parts
 
 

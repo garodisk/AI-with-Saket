@@ -15,6 +15,7 @@ from saket_os.research.collect import Candidate, Gap, GapReason
 from saket_os.research.settings import XRanking, XSearchPlan, XSources
 from saket_os.research.x_api import Numbers, Post, XApi
 from saket_os.research.x_ranking import Ranked, rank
+from saket_os.safe_log import log_error
 from saket_os.store import Store, load, save
 
 SAVED = "x/posts.json"
@@ -68,7 +69,8 @@ def discover(
         since = saved.searched.get(plan.name, now - timedelta(days=7))
         try:
             found = api.search(plan.full_query, since, plan.posts)
-        except OwnerError:
+        except OwnerError as error:
+            log_error(error)
             gaps.append(Gap(source=f"X: {plan.name}", reason=GapReason.PROVIDER_FAILED))
             continue
         for post in found:

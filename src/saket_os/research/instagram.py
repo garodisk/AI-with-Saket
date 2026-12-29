@@ -84,9 +84,9 @@ def forget_old_reports(store: Store, today: date) -> None:
 
 
 def sources_in(export: Export) -> list[Source]:
-    """One source for each post, and one for whatever isn't about a single post."""
+    """One source for each post, and one for each section that isn't about a single post."""
     posts: dict[str, list[str]] = {}
-    general = []
+    general: list[str] = []
     for part in _parts(export.text):
         links = {
             f"https://instagram.com/{'p' if m[1] == 'p' else 'reel'}/{m[2]}"
@@ -95,10 +95,14 @@ def sources_in(export: Export) -> list[Source]:
         if len(links) == 1:
             posts.setdefault(links.pop(), []).append(part)
         else:
-            general.append(part)
-    if general:
-        posts[""] = general
-    return [_source(url, "\n".join(parts), export.received) for url, parts in posts.items()]
+            starts = not general or part.startswith("#")
+            if starts or len(general[-1]) + len(part) >= LONGEST_PART:
+                general.append(part)  # a new section, or more of a long one
+            else:
+                general[-1] += f"\n{part}"
+    about_posts = [_source(url, "\n".join(parts), export.received) for url, parts in posts.items()]
+    said = [text for text in general if "\n" in text or not text.startswith("#")]
+    return [*about_posts, *(_source("", text, export.received) for text in said)]
 
 
 def posts_in(text: str) -> int:
