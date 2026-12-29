@@ -1,5 +1,6 @@
 """Reads the tracked settings in config/. Each area defines its own model and loads it here."""
 
+import os
 import tomllib
 from decimal import Decimal
 from enum import StrEnum
@@ -101,13 +102,17 @@ class JobSettings(SettingsModel):
 
 class ProviderSettings(SettingsModel):
     jobs: dict[Job, JobSettings]
+    cloud: dict[Job, JobSettings] = Field(default_factory=dict)  # instead of those, on GitHub
 
     @model_validator(mode="after")
     def every_provider_can_do_its_job(self) -> Self:
-        for job, chosen in self.jobs.items():
+        for job, chosen in [*self.jobs.items(), *self.cloud.items()]:
             if job not in SUPPORTED_JOBS[chosen.provider]:
                 raise ValueError(f"{chosen.provider} can't do {job}")
         return self
+
+    def on_github(self) -> Self:
+        return self.model_copy(update={"jobs": self.jobs | self.cloud})
 
     def for_job(self, job: Job) -> JobSettings:
         if job not in self.jobs:
@@ -132,4 +137,5 @@ def load_settings[Model: SettingsModel](path: Path, model: type[Model]) -> Model
 
 
 def load_provider_settings(path: Path = PROVIDERS_FILE) -> ProviderSettings:
-    return load_settings(path, ProviderSettings)
+    settings = load_settings(path, ProviderSettings)
+    return settings.on_github() if os.environ.get("GITHUB_ACTIONS") == "true" else settings

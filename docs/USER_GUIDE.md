@@ -38,6 +38,40 @@ Every workflow command takes `--mode`:
 
 Forgetting `--mode` is always safe. Three kinds of command have no such choice: `saket setup` and `saket edition` only look, `saket google` always uses your real Google account, and `saket publish pause` and `resume` insist that you say the mode.
 
+### With your computer off
+
+Your Mac has the credentials, so an agent on it does everything. An agent in the cloud has none. It starts the same commands on GitHub, which has its own, and you get the answer by email with the Drive links and the cost.
+
+```
+uv run saket cloud where                        # can commands run here?
+uv run saket cloud commands                     # what GitHub may run
+uv run saket cloud start newsletter revise story-3 "Shorter"
+uv run saket cloud status                       # the last runs and how they ended
+```
+
+Without an agent: on GitHub or in its app, open **Actions**, **Operate**, **Run workflow**, and enter the command without `saket`. Set it up once with [Turn on the cloud](SETUP.md#turn-on-the-cloud).
+
+- **Publishing:** `publish send <post> --code <code>` waits until you press **Approve** on GitHub.
+- Nothing that costs money can be started there: no avatars, no paid search.
+- Only one runs at a time. If two are waiting, GitHub drops the older one, so start the next when one has ended.
+- Don't work with `--mode production` on your Mac during a run. Drive has no locks.
+
+**What works where.** "Built" means tested offline only.
+
+| | Mac: Claude Code or Codex | Your Mac from the phone (Codex Remote) | Claude Code or Codex in the cloud | GitHub alone (app or website) | ChatGPT with Drive |
+|---|---|---|---|---|---|
+| Weekly edition | Works | Same as the Mac | No. It has a workflow of its own | Built | Reads it |
+| Newsletter, posts, changes | Works | Same as the Mac | Built, through GitHub | Built | Reads them |
+| Carousels and visuals | Works, drawn from Codex's words | Same as the Mac | Built, from Claude's words | Built | Looks at them |
+| Voice notes, links, recordings from Drive | Built. Real recordings are untried | Same as the Mac | Built, through GitHub | Built | No |
+| Google Photos | Built. Needs your sign-in | Same as the Mac | No. You choose in a browser | No | No |
+| Editing a video | Built. Real recordings are untried | Same as the Mac | Built, through GitHub. Slower | Built | Looks at it |
+| Avatars | Built. Needs your yes to the price | Same as the Mac | No | No | No |
+| Approving and publishing | Built. No real post yet | Same as the Mac | Built. You release it on GitHub | Built | No |
+| Results and costs | Built | Same as the Mac | Results only | Built | Reads them |
+
+Codex Remote needs the Mac awake. Neither cloud agent nor `Operate` has been tried live: that needs `main` and the secrets.
+
 ## 1. Research
 
 ### Make an edition

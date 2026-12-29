@@ -31,6 +31,7 @@ If it could be two of them, choose by what they want to have at the end. "Three 
 - **Mode:** add `--mode production` for real work, which is saved in the owner's Google Drive. Use `--mode dry-run` when they say "try", "test" or "practice". Keep one mode for a whole job, and say which you used. What is made in one can't be seen in the other.
 - Run commands from the project folder, as `uv run saket …`. `--help` after any command shows its options.
 - Work on the newest edition, unless they name another: `--edition <name>`. Never research again to make a post, a visual or a video. The edition has the facts.
+- **In the cloud:** `cloud where` says if commands can run where you are. If not, put `cloud start` before the command, without `--mode`. The owner gets the answer by email, and `cloud status` shows how it ended. `cloud commands` lists what is possible. Start one at a time.
 - What takes minutes runs in the background: an edition takes 10 to 40, a story carousel about 8, a video a few.
 - If something fails, the message says what to do. `uv run saket setup` shows missing credentials. Never go to another provider or a paid one by yourself.
 

@@ -27,6 +27,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | Path | What it holds |
 |---|---|
 | `src/saket_os/cli.py` | The `saket` command. Each area adds its own commands in `commands.py` |
+| `src/saket_os/cloud.py`, `.github/workflows/operate.yml` | Runs one allowed command on GitHub, and emails the answer |
 | `src/saket_os/workspace.py` | Everything a command may touch, chosen once by the kind of run |
 | `src/saket_os/settings.py`, `credentials.py`, `setup_check.py` | Tracked settings, secret settings, and which workflow needs what |
 | `src/saket_os/providers/` | One interface, and one file for each model provider |

@@ -86,6 +86,16 @@ Only https pages at public addresses are read. The address is checked and then c
 - A log line is a named event with numbers, dates, true or false values and fixed names. Free text is refused, so source text can't leak by accident.
 - An unexpected error prints its type and where it happened, never its message. An error written for the owner prints its message, which never holds a credential, source text or model output.
 
+## Commands in the cloud
+
+`operate.yml` runs one of the program's own commands, asked for by an agent without credentials or by the owner's phone. There is no second set of logic.
+
+- **An allow-list** in `cloud.py` says which commands, and which of three jobs runs each. A job has only the credentials it needs. Making an edition, spending money, signing in and approving aren't on it.
+- **The command is checked twice** by the program's own parser: before it is started, and on GitHub. No shell sees it. Files are named by their inbox name, so a command can't read the computer's own files.
+- **Sending** is a job of its own, in an environment that waits for the owner's yes on GitHub. It also needs the post's approval, like everywhere.
+- **Private words:** GitHub doesn't list a run's inputs publicly, and the program takes the command from the event's file, because GitHub prints environment variables. Answers, errors, costs and links go to the owner by email. The log has names and counts.
+- **Providers:** `[cloud]` in `config/providers.toml` replaces a provider that can't sign in there. It is a setting, not a fallback: if it fails, nothing else is tried.
+
 ## Checks
 
 - `make quick`: formatting, linting, types and the fast tests.

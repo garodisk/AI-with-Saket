@@ -11,7 +11,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research reports` must find Muse's report and Grok's. The next ones come on 4 January 2027. What Grok calls its file, and how it writes it, is known only then.
 4. **A real recording for the video workflow:** two or three takes from the owner's phone. Editing decisions are made by Codex on the ChatGPT plan. Claude stays the provider for research and writing.
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
-6. **The cloud engine and the phone:** stages 6 and 7 in `plan.md`. Operator and developer modes (stage 5) are in place.
+6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can only be tried after the merge, with the secrets on GitHub.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
 8. **The later stages in `plan.md`,** then the cloud (backlog 31). The merge to `main` and the weekly schedule are the owner's.
 
@@ -73,6 +73,7 @@ Update this list in the same commit as the work.
 | HeyGen, ordering a video | Offline-tested | Through the plan: approval of credits. Through the API: a key and money |
 | Buffer: reading its channels | **Live-verified** 2026-12-29 | The key works. YouTube, X and Instagram are connected, LinkedIn isn't yet |
 | Google Chrome, PDF and PNG | **Live-verified** 2026-12-29 | On a Mac, about a second a file, without a network. GitHub's runners have it too, which isn't tried yet |
+| Commands in the cloud (`Operate`) | Offline-tested | The merge, the secrets, the environment `publishing`, and one run that is looked at signed out. Whether each cloud agent may start a workflow is unknown |
 | YouTube: uploading straight there | Offline-tested | The owner's sign-in, and one approved private upload. Its fields come from Google's documentation of December 2026 |
 | Buffer: uploads, posts and results | Offline-tested | An approved test post. Its guide and its reference disagree in places: see `BACKLOG.md` |
 | Drive, large files | **Live-verified** 2026-12-29, small ones only | A file sent in a resumable upload came back the same. A break in the middle is offline-tested |

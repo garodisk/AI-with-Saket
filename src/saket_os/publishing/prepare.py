@@ -279,7 +279,16 @@ def suggest_text(
 # The same checks again, just before sending
 
 
+def bring_video(workspace: Workspace, post: Post) -> None:
+    """The finished video from Drive, if the post was prepared on another computer."""
+    if post.file and not Path(post.file).is_file():
+        project = opened(workspace, post.origin.name)
+        version = project.version(post.origin.version)
+        post.file = str(bring_file(workspace, project, version, FINISHED).resolve())
+
+
 def check_origin(workspace: Workspace, post: Post) -> None:
+    bring_video(workspace, post)
     if post.origin.visual:
         check_visual(workspace, post.origin)
     if post.origin.batch:

@@ -35,3 +35,12 @@ auth = "subscription"
 [jobs.edit]
 provider = "codex"
 auth = "subscription"
+
+# On GitHub, instead of the above. A ChatGPT plan can't sign in there, so the Claude plan does it.
+[cloud.design]
+provider = "claude"
+auth = "subscription"
+
+[cloud.edit]
+provider = "claude"
+auth = "subscription"

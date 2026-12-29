@@ -193,6 +193,14 @@ Do this once, after a dry run on your computer looks right. The cloud runs only 
 6. For the inbox, also add the secrets that `uv run saket setup inbox` lists, start **Inbox** by hand once, then add `INBOX_SCHEDULE` in the same way.
 7. For results, once you publish with Buffer: add the secrets that `uv run saket setup analytics` lists, start **Analytics** by hand once, then add `ANALYTICS_SCHEDULE`.
 
+**To run single commands with your computer off** (`Operate`):
+
+1. Add the secrets that `uv run saket setup drafts`, `visuals`, `video`, `inbox` and `publishing` list to the `production` environment. Most are there already. Codex can't use a ChatGPT plan on GitHub, so `[cloud]` in `config/providers.toml` gives its work to Claude there.
+2. Make a second environment named `publishing`, also only for `main`. Under **Required reviewers**, add yourself. Then nothing is sent before you press **Approve** on GitHub, also in its app.
+3. Put only the Google settings, `SAKET_ALERT_EMAIL`, `SAKET_BUFFER_API_KEY` and, if you use it, `SAKET_YOUTUBE_UPLOAD_TOKEN` in `publishing`.
+4. Open **Actions**, **Operate**, **Run workflow**, choose `content`, and enter `newsletter show`. An email with the answer must arrive, and the public log must not contain it.
+5. Before you use it for private words, open the run in a private window, signed out, and make sure that the command can't be seen.
+
 A useful extra: under **Settings**, **Rules**, add a rule for `main` that requires the `check` job to pass.
 
 ## Change a schedule

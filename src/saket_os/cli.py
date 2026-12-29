@@ -6,7 +6,7 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from saket_os import costs, setup_check
+from saket_os import cloud, costs, setup_check
 from saket_os.analytics import commands as analytics
 from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
@@ -64,6 +64,7 @@ def parser() -> argparse.ArgumentParser:
     publishing.add_commands(commands)
     analytics.add_commands(commands)
     preferences.add_commands(commands, research.add_mode)
+    cloud.add_commands(commands, parser)
     return root
 
 
@@ -71,6 +72,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = parser().parse_args(arguments)
     # Libraries log what they read, and these logs can be public.
     logging.disable(logging.CRITICAL)
+    if options.run is cloud.run_asked and cloud.on_github():
+        try:
+            return cloud.run_on_github(main, parser)
+        except Exception as error:
+            log_error(error)
+            return 1
     METER.begin(costs.workflow_name(arguments if arguments is not None else sys.argv[1:]))
     finished = False
     try:

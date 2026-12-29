@@ -1,0 +1,109 @@
+name: Operate
+
+# Runs one command for the owner, asked for by an agent in the cloud or from a phone.
+# `saket cloud start` fills in the form. src/saket_os/cloud.py has the list of commands.
+#
+# Anyone can read these logs. Never use the command in an `env:`, a `run:` or a name here: GitHub
+# would print it. The program reads it from the event's file and answers by email.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: What kind of command it is. "saket cloud commands" lists them
+        type: choice
+        options: [content, media, send]
+        required: true
+      command:
+        description: The command without "saket", such as newsletter make
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# One at a time. Drive has no locks of its own.
+concurrency:
+  group: operate
+  cancel-in-progress: false
+
+jobs:
+  content:
+    if: github.ref == 'refs/heads/main' && inputs.job == 'content'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Run the command
+        env:
+          SAKET_CLAUDE_SUBSCRIPTION_TOKEN: ${{ secrets.SAKET_CLAUDE_SUBSCRIPTION_TOKEN }}
+          SAKET_CLAUDE_API_KEY: ${{ secrets.SAKET_CLAUDE_API_KEY }}
+          SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
+          SAKET_GEMINI_FREE_KEY: ${{ secrets.SAKET_GEMINI_FREE_KEY }}
+          SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_OPENROUTER_API_KEY: ${{ secrets.SAKET_OPENROUTER_API_KEY }}
+          SAKET_YOUTUBE_API_KEY: ${{ secrets.SAKET_YOUTUBE_API_KEY }}
+          SAKET_BUFFER_API_KEY: ${{ secrets.SAKET_BUFFER_API_KEY }}
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+        run: uv run --no-sync saket cloud run
+
+  media:
+    if: github.ref == 'refs/heads/main' && inputs.job == 'media'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Add speech to text
+        run: uv sync --locked --no-dev --extra transcribe
+
+      - name: Run the command
+        env:
+          SAKET_CLAUDE_SUBSCRIPTION_TOKEN: ${{ secrets.SAKET_CLAUDE_SUBSCRIPTION_TOKEN }}
+          SAKET_CLAUDE_API_KEY: ${{ secrets.SAKET_CLAUDE_API_KEY }}
+          SAKET_CODEX_API_KEY: ${{ secrets.SAKET_CODEX_API_KEY }}
+          SAKET_GEMINI_FREE_KEY: ${{ secrets.SAKET_GEMINI_FREE_KEY }}
+          SAKET_GEMINI_PAID_KEY: ${{ secrets.SAKET_GEMINI_PAID_KEY }}
+          SAKET_OPENROUTER_API_KEY: ${{ secrets.SAKET_OPENROUTER_API_KEY }}
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+          SAKET_DRIVE_INBOX_FOLDER: ${{ secrets.SAKET_DRIVE_INBOX_FOLDER }}
+        run: uv run --no-sync saket cloud run
+
+  # The environment "publishing" waits for the owner's own yes on GitHub before this starts.
+  send:
+    if: github.ref == 'refs/heads/main' && inputs.job == 'send'
+    runs-on: ubuntu-latest
+    environment: publishing
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Send what was approved
+        env:
+          SAKET_BUFFER_API_KEY: ${{ secrets.SAKET_BUFFER_API_KEY }}
+          SAKET_YOUTUBE_UPLOAD_TOKEN: ${{ secrets.SAKET_YOUTUBE_UPLOAD_TOKEN }}
+          SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}
+          SAKET_GOOGLE_CLIENT_SECRET: ${{ secrets.SAKET_GOOGLE_CLIENT_SECRET }}
+          SAKET_GOOGLE_REFRESH_TOKEN: ${{ secrets.SAKET_GOOGLE_REFRESH_TOKEN }}
+          SAKET_ALERT_EMAIL: ${{ secrets.SAKET_ALERT_EMAIL }}
+        run: uv run --no-sync saket cloud run

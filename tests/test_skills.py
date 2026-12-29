@@ -12,8 +12,11 @@ ROUTER = "saket"
 SKILLS = Path(".agents/skills")
 NAMES = sorted(folder.name for folder in SKILLS.iterdir())
 SPECIALISTS = [name for name in NAMES if name != ROUTER]
-AREAS = (
-    "research|inbox|drafts|preferences|video|publish|analytics|visuals|newsletter|photos|spending"
+AREAS = "|".join(
+    [
+        *("research", "inbox", "drafts", "preferences", "video", "publish", "analytics"),
+        *("visuals", "newsletter", "photos", "spending", "cloud"),
+    ]
 )
 
 

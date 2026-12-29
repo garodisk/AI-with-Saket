@@ -76,6 +76,7 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     action("drop", "remove a post that wasn't sent", run_drop, post=True)
     send = action("send", "send every approved post, or one", run_send)
     send.add_argument("post", nargs="?")
+    send.add_argument("--code", help="approve exactly this first, from `saket publish show`")
     action("check", "ask Buffer and YouTube what became of the posts", run_check)
     action("retry", "try an uncertain post again, after looking there", run_retry, post=True)
     action("copy", "print a post that goes by hand, ready to paste", run_copy, post=True)
@@ -298,6 +299,10 @@ def _note_videos(sender: Sender) -> None:
 
 
 def run_send(options: argparse.Namespace) -> int:
+    if options.code:
+        if not options.post:
+            raise OwnerError("A code is for one post, so name it")
+        run_approve(options)
     with _sender(options) as sender:
         done = sender.send(options.post)
         _note_videos(sender)
