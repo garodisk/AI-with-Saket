@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from saket_os.editions import NEW_YORK
 from saket_os.errors import OwnerError
 from saket_os.options import add_mode
-from saket_os.publishing.by_hand import as_page
+from saket_os.publishing.by_hand import as_page, package
 from saket_os.publishing.posts import (
     PAUSED,
     Paused,
@@ -57,8 +57,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
         time.add_argument("--at", type=moment, help='New York time, such as "2026-12-30 18:00"')
         return time
 
-    new = action("prepare", "make a post from a draft or a video", run_prepare)
-    new.add_argument("piece", help="a draft such as linkedin-1, or a video project")
+    new = action("prepare", "make a post from a draft, a visual or a video", run_prepare)
+    new.add_argument("piece", help="a draft such as linkedin-1, a visual or a video project")
+    new.add_argument("--visual", help="the pictures that go with a draft, such as carousel-1")
     new.add_argument("--channel", required=True, help="a name from config/publishing.toml")
     new.add_argument("--edition", help="its date, or an inbox item's name. For a draft")
     new.add_argument("--version", type=int, help="which version of a video. The newest if left out")
@@ -135,6 +136,11 @@ def described(post: Post) -> str:
         lines.append(f"State:      {post.state.value} {post.url}".rstrip())
     if post.file:
         lines.append(f"Video:      {post.file}")
+    if public.document_title:
+        lines.append(f"Document:   {post.files[0]}, with the title {public.document_title!r}")
+    for number, (file, picture) in enumerate(zip(post.files, public.pictures, strict=False), 1):
+        lines.append(f"Picture {number}:  {file}\n            {picture.alt_text}")
+    lines += [f"Check:      {doubt}" for doubt in post.to_check]
     if post.problem:
         lines.append(f"Problem:    {post.problem}")
     has_title = public.service in (Service.YOUTUBE, Service.SUBSTACK)
@@ -165,6 +171,7 @@ def run_prepare(options: argparse.Namespace) -> int:
         when=options.at,
         audience=options.audience or Audience.GENERAL,
         again=options.again,
+        visual=options.visual,
     )
     with alone(workspace.local):
         queue = load_queue(workspace.store)
@@ -174,8 +181,15 @@ def run_prepare(options: argparse.Namespace) -> int:
             post.public = with_destination(post.public, settings, workspace.publisher())
         save_queue(workspace.store, queue)
     _log(post)
-    show_private(described(post))
+    _show(workspace, post)
     return 0
+
+
+def _show(workspace: Workspace, post: Post) -> None:
+    show_private(described(post))
+    if post.files:
+        folder = post.files[0].rsplit("/", 1)[0]
+        show_private(f"Look at the files: {workspace.store.link(folder)}")
 
 
 def run_list(options: argparse.Namespace) -> int:
@@ -185,8 +199,9 @@ def run_list(options: argparse.Namespace) -> int:
 
 
 def run_show(options: argparse.Namespace) -> int:
-    post = load_queue(open_workspace(options.mode).store).find(options.post)
-    show_private(described(up_to_date(post, load_publishing_settings()) if is_open(post) else post))
+    workspace = open_workspace(options.mode)
+    post = load_queue(workspace.store).find(options.post)
+    _show(workspace, up_to_date(post, load_publishing_settings()) if is_open(post) else post)
     return 0
 
 
@@ -197,7 +212,7 @@ def run_approve(options: argparse.Namespace) -> int:
         if not sys.stdin.isatty():
             raise OwnerError("Add --code, from `saket publish show`")
         post = up_to_date(load_queue(workspace.store).find(options.post), settings)
-        show_private(described(post))
+        _show(workspace, post)
         if input("\nPublish exactly this? Type yes: ").strip().casefold() != "yes":
             raise OwnerError("Not approved")
         code = post.code
@@ -314,6 +329,9 @@ def run_copy(options: argparse.Namespace) -> int:
         )
     else:
         show_private(post.public.text)
+    if post.files:
+        folder = package(workspace, post)
+        show_private(f"\nThe files, the words and how to post them: {workspace.store.link(folder)}")
     if post.file:
         show_private(f"\nVideo: {post.file}")
     return 0

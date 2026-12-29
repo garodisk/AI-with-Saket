@@ -21,6 +21,7 @@ to_hours = 216
 # reactions, comments, reposts, shares, saves, follows, totalTimeWatched, averageTimeWatched.
 [main_number]
 instagram = "views"
+instagram_post = "reach"    # carousels and pictures, which are never compared with Reels
 youtube = "views"
 x = "impressions"
 linkedin = "impressions"
@@ -29,7 +30,7 @@ substack = "opens"
 
 # Pieces a week, from and to.
 [rhythm]
-instagram = [3, 4]
+instagram = [3, 4]          # Reels, carousels and pictures together
 youtube = [3, 4]
 x = [4, 6]
 linkedin = [3, 4]

@@ -179,10 +179,26 @@ class Arc(StrEnum):
     TECHNICAL = "technical"
 
 
+class Topic(StrEnum):
+    """What a story is about, so that results can be compared by it."""
+
+    TOOLS = "tools"
+    AGENTS = "agents"
+    SAFETY = "safety"
+    WORK = "work"
+    MONEY = "money"
+    HEALTH = "health"
+    POLICY = "policy"
+    ENGINEERING = "engineering"
+    RESEARCH = "research"
+    OTHER = "other"
+
+
 class Story(Record):
     """What a storytelling carousel has besides its pages."""
 
     arc: Arc
+    topic: str = ""
     look: str  # a template from config/visuals.toml
     audience: str
     language: str

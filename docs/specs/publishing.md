@@ -16,19 +16,28 @@ Instagram, YouTube and X go through Buffer. LinkedIn and Substack are posted by 
 
 ## From a piece to a post
 
-1. **Prepare:** `saket publish prepare` takes a draft or a video version and a channel, and makes a post with everything that will be public: text, title, file, time, visibility and the label for AI-made media. For a video, a model suggests the text from what is said in it, unless the owner gives one.
+1. **Prepare:** `saket publish prepare` takes a draft, a visual or a video version and a channel, and makes a post with everything that will be public: text, title, file, time, visibility and the label for AI-made media. For a video, a model suggests the text from what is said in it, unless the owner gives one.
 2. **Show:** `saket publish show` prints all of it, with a code of eight characters that stands for exactly this content.
 3. **Approve:** `saket publish approve <post> --code <code>`.
 4. **Send:** `saket publish send` sends every approved post.
+
+**Pictures and documents**
+
+- A carousel or another visual goes out by itself, with its own caption, or with a draft's words (`--visual`). On LinkedIn, several pages become the PDF. Elsewhere they are pictures in order.
+- The pictures are made as JPEG when the post is prepared, because Instagram takes nothing else. They are kept in `publishing/pictures/` in private storage, so that the exact files can be looked at on a phone.
+- The approval covers each file's checksum, their order, their alt text and a document's title. Before sending, every file is compared with it. Nothing is uploaded if one differs.
+- What the story's fact check still doubts is shown with the post.
+- By hand, `saket publish copy` makes one folder with the files in order, the words, the alt text and the steps.
 
 **What a post must pass before it can be prepared or sent:**
 
 - No open `[Your take: …]` or `[figure removed]` is left in it.
 - Its draft isn't outdated. A video's files are the ones that were rendered.
 - Its figures were said in the video, if a model wrote the text.
-- It fits the channel: length, a video where one is needed, and a title for YouTube.
+- It fits the channel: length, a video or pictures where they are needed, the number of pictures, alt text for each, their shape for Instagram, and a title for YouTube.
+- The visual is still the newest version, and none of its facts was corrected.
 
-**Approval ends** when anything that will be public changes: the text, title, file, time, channel, account, visibility or label, or the draft or video it came from. The account is the one connected in Buffer when the post was prepared. The code is worked out again just before sending. `[channels]` settings count too.
+**Approval ends** when anything that will be public changes: the text, title, files and their order, alt text, time, channel, account, visibility or label, or the draft or video it came from. The account is the one connected in Buffer when the post was prepared. The code is worked out again just before sending. `[channels]` settings count too.
 
 ## Never twice
 

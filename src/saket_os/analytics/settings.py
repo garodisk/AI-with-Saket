@@ -14,7 +14,8 @@ ANALYTICS_FILE = CONFIG / "analytics.toml"
 class Where(StrEnum):
     """A place whose posts can be compared with each other."""
 
-    INSTAGRAM = "instagram"
+    INSTAGRAM = "instagram"  # Reels
+    INSTAGRAM_POST = "instagram_post"  # carousels and pictures
     YOUTUBE = "youtube"
     X = "x"
     LINKEDIN = "linkedin"

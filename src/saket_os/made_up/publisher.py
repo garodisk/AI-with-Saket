@@ -1,7 +1,7 @@
 """A made-up Buffer, for offline runs. Nothing is sent anywhere."""
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 
 from saket_os.publishing.buffer import BufferState, Channel, Result, Seen
@@ -21,7 +21,7 @@ class MadeUpPublisher:
     def upload(self, name: str, film: bytes, most_wait_seconds: float) -> str:
         return f"made-up-{len(film)}"
 
-    def create(self, channel: str, public: Public, asset: str) -> str:
+    def create(self, channel: str, public: Public, assets: Sequence[str]) -> str:
         return "made-up-" + hashlib.sha256(public.model_dump_json().encode()).hexdigest()[:10]
 
     def find(self, channel: str, text: str, since: datetime) -> list[str]:

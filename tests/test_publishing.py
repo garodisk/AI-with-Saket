@@ -3,7 +3,7 @@
 import argparse
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -60,6 +60,7 @@ class Desk:
     lose_answer: bool = False
     problem: BaseException | None = None
     uploads: list[bytes] = field(default_factory=list)
+    attached: list[str] = field(default_factory=list)  # to the last post, in order
     accounts: str = "c"  # changes when other accounts are connected
     meanwhile: Callable[[], object] = field(default=lambda: None)  # happens during a slow request
     seen: Seen = field(default_factory=lambda: Seen(BufferState.WAITING))
@@ -77,8 +78,9 @@ class Desk:
         self.meanwhile()
         return f"asset-{len(self.uploads)}"
 
-    def create(self, channel: str, public: Public, asset: str) -> str:
+    def create(self, channel: str, public: Public, assets: Sequence[str]) -> str:
         self.meanwhile()
+        self.attached = list(assets)
         if self.problem:
             raise self.problem
         name = f"post-{len(self.posts) + 1}"
@@ -642,7 +644,7 @@ def test_a_video_goes_out_with_the_file_that_was_approved(
         studio.desk.meanwhile = lambda: None
         assert studio.run("resume", "--mode", "production") == 0
         queue = load_queue(studio.world.store)
-        queue.posts[-1].asset = ""
+        queue.posts[-1].uploaded = {}
         save_queue(studio.world.store, queue)
     assert len(studio.desk.posts) == 1
     listed = json.loads(studio.world.store.text("videos/talk/manifest.json"))["versions"][0][
@@ -685,7 +687,7 @@ def buffer(*answers: httpx.Response | Exception) -> tuple[Buffer, Connection]:
 def test_buffer_requests_match_its_documentation() -> None:
     client, sent = buffer(answer({"createPost": {"post": {"id": "p1", "status": "draft"}}}))
     when = datetime.fromisoformat("2026-12-30T23:00:00+00:00")
-    assert client.create("c1", public(when=when, made_with_ai=True), "a1") == "p1"
+    assert client.create("c1", public(when=when, made_with_ai=True), ["a1"]) == "p1"
     request = sent.requests[0]
     assert (request.method, str(request.url)) == ("POST", "https://api.buffer.com")
     assert request.headers["Authorization"] == "Bearer secret-key"
@@ -711,12 +713,12 @@ def test_buffer_requests_match_its_documentation() -> None:
         },
     }
     assert "secret-key" not in repr(client)
-    plain = post_input("c", public(service=Service.X, send=Send.SCHEDULE), "")
+    plain = post_input("c", public(service=Service.X, send=Send.SCHEDULE), [])
     assert (plain["mode"], plain["assets"], plain["saveToDraft"]) == ("addToQueue", [], False)
     assert "metadata" not in plain
-    reel = post_input("c", public(service=Service.INSTAGRAM), "a")
+    reel = post_input("c", public(service=Service.INSTAGRAM), ["a"])
     assert reel["metadata"] == {"instagram": {"type": "reel", "shouldShareToFeed": True}}
-    labelled = post_input("c", public(service=Service.X, made_with_ai=True), "")
+    labelled = post_input("c", public(service=Service.X, made_with_ai=True), [])
     assert labelled["metadata"] == {"twitter": {"isAiGenerated": True}}
 
 
@@ -754,7 +756,7 @@ def test_only_a_clear_refusal_counts_as_not_sent(
 ) -> None:
     client, sent = buffer(given)
     with pytest.raises(ServiceError) as caught:
-        client.create("c1", public(), "a1")
+        client.create("c1", public(), ["a1"])
     assert type(caught.value) is kind
     assert "private words" not in str(caught.value)
     assert len(sent.requests) == 1  # never repeated by the connection

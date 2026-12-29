@@ -485,6 +485,16 @@ One publish command runs at a time. While a video is being sent, the others say 
 5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel.
 6. Later, `uv run saket publish check` finds out whether it was published, and prints its address.
 
+### Send a carousel or a picture
+
+```
+uv run saket publish prepare story-1 --channel instagram
+```
+
+It goes with its own caption and comes back with every slide in order, its alt text, and what the fact check still doubts. The link at the end opens the exact files, on a phone too. From there it is approved and sent like any other post. A draft gets pictures with `--visual`: `prepare x-1 --channel x --visual chart-1`. X takes four at most. On LinkedIn, a carousel becomes a PDF.
+
+If you change the carousel afterwards, prepare the post again. It needs a new approval.
+
 ### Post by hand
 
 For LinkedIn and Substack:
@@ -495,7 +505,7 @@ uv run saket publish copy linkedin-2026-12-28-linkedin-2
 uv run saket publish done linkedin-2026-12-28-linkedin-2 --url https://www.linkedin.com/posts/…
 ```
 
-A newsletter is copied as a small web page. Open it, select all and paste, and its links and headings stay. `done` lets analytics count it.
+With pictures or a PDF, `copy` makes one folder with the files in order, the words, the alt text and the steps. A newsletter is copied as a small web page. Open it, select all and paste, and its links and headings stay. `done` lets analytics count it.
 
 ### Stop everything
 

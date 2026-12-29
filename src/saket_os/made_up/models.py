@@ -91,6 +91,7 @@ from saket_os.visuals.plan import (
     Placed,
     Plan,
     Shape,
+    Topic,
 )
 from saket_os.visuals.story import (
     Around,
@@ -636,6 +637,7 @@ def _story(material: Material, request: Request[Any]) -> StoryPlan:
 
     return StoryPlan(
         title="A made-up story",
+        topic=Topic.WORK,
         arc=Arc.DISCOVERY,
         hooks=["What did the desk say?", "It began on a Sunday", "Most people ask too late"],
         slides=[

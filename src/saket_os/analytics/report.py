@@ -11,7 +11,8 @@ from saket_os.editions import NEW_YORK, Edition, edition_for
 from saket_os.publishing.posts import About
 
 NAMES = {
-    Where.INSTAGRAM: "Instagram",
+    Where.INSTAGRAM: "Instagram Reels",
+    Where.INSTAGRAM_POST: "Instagram carousels and pictures",
     Where.YOUTUBE: "YouTube",
     Where.X: "X",
     Where.LINKEDIN: "LinkedIn posts",
@@ -55,7 +56,8 @@ def compared(
     for label in LABELS:
         by_value: dict[str, list[float]] = {}
         for about, number in measured:
-            by_value.setdefault(str(getattr(about, label)), []).append(number)
+            if value := about.labels().get(label):  # not every post has every label
+                by_value.setdefault(value, []).append(number)
         if len(by_value) < 2:
             continue
         groups += [
@@ -117,12 +119,16 @@ class Report:
     def _rhythm(self) -> list[str]:
         lines = []
         for where, (least, most) in self.settings.rhythm.items():
+            places = {where}
+            if where is Where.INSTAGRAM:
+                places.add(Where.INSTAGRAM_POST)
             count = sum(
-                track.where is where and edition_for(track.published) == self.week
+                track.where in places and edition_for(track.published) == self.week
                 for track in self.tracks
             )
             wanted = f"{least} to {most}" if least != most else str(least)
-            lines.append(f"{NAMES[where]}: {count}. The aim is {wanted}.")
+            name = "Instagram" if where is Where.INSTAGRAM else NAMES[where]
+            lines.append(f"{name}: {count}. The aim is {wanted}.")
         return lines
 
     def _new_results(self) -> list[str]:
@@ -206,4 +212,4 @@ def _posts(count: int) -> str:
 def _labels(track: Track) -> str:
     if track.about is None:
         return "no labels"
-    return " / ".join(str(value) for value in track.about.model_dump(mode="json").values())
+    return " / ".join(track.about.labels().values())

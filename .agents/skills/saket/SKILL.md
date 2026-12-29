@@ -68,8 +68,8 @@ The owner makes content about AI and doesn't want to remember commands. Work out
 
 Never approve for them. Approval is for one exact piece, on one channel, at one time.
 
-1. `publish prepare <draft or video> --channel <name> --at "2026-12-30 18:00"` for each channel they named. `publish channels` and `config/publishing.toml` have the names. Times are in New York.
-2. `publish show <post>` and show them **everything** it prints: text, file, channel, time and code.
+1. `publish prepare <draft, visual or video> --channel <name> --at "2026-12-30 18:00"` for each channel they named. `publish channels` and `config/publishing.toml` have the names. Times are in New York. A carousel: `publish prepare story-1 --channel instagram`. A draft with pictures: `--visual carousel-1`.
+2. `publish show <post>` and show them **everything** it prints: text, files in order, channel, time, code, and every `Check` line. For pictures, give the link and show the slides.
 3. Ask for a yes to exactly that. "Looks good" about an earlier version isn't one. A yes to several posts counts only for those you have just shown.
 4. After the yes: `publish approve <post> --code <code>`, then `publish send <post>`.
 5. Say what happened, in the words the command used. If a post is `uncertain`, don't send it again: ask them to look in Buffer.

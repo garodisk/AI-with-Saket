@@ -8,7 +8,7 @@ Once a day the program reads the results of recent posts. Every Sunday it writes
 - Each post is measured at two **ages**: about 24 hours and about seven days. The program keeps the numbers read closest to each age, with the real age. Numbers outside an age's window are ignored. Numbers entered by hand replace earlier ones for that age, so a mistake can be corrected.
 - Buffer sends 0 both for "none" and for "the site didn't say". So its zeros are shown as "0 or not reported" and never compared. A 0 entered by hand is a real 0.
 - Buffer refreshes numbers once a day, so the age is counted to Buffer's refresh, not to our reading.
-- A post made by this program carries its labels: audience, format, language and presenter. A post made directly in Buffer has none, and is counted but not compared by label.
+- A post made by this program carries its labels: audience, format, language and presenter. One with a visual also has its topic, kind of opening, arc, number of slides and look. A post made directly in Buffer has none, and is counted but not compared by label.
 - LinkedIn and Substack are entered by hand: `saket analytics add <post> impressions=900 reactions=12`. The post must be marked with `saket publish done` first.
 
 ## The report
@@ -17,13 +17,13 @@ Once a day the program reads the results of recent posts. Every Sunday it writes
 
 1. **Rhythm:** pieces published this week against the target for each place.
 2. **New results:** each post that reached an age this week.
-3. **Comparisons:** for each place, the middle result by audience, format, language and presenter, at seven days.
+3. **Comparisons:** for each place, the middle result by each label, at seven days.
 4. **Missing:** posts without numbers or labels, a reading that failed, and the numbers to enter by hand before the next report, each with the days on which it counts.
 5. **Experiment.**
 
 **Rules for comparing:**
 
-- Only posts of the same age, in the same place, by the same number (`main_number`). A LinkedIn newsletter and a LinkedIn post are different places.
+- Only posts of the same age, in the same place, by the same number (`main_number`). A LinkedIn newsletter and a LinkedIn post are different places, and so are Reels and Instagram's carousels and pictures.
 - The middle value (median), so that one lucky post doesn't decide.
 - Every group shows how many posts it has. One with fewer than `fewest_posts` is marked as too few.
 - The report never says why something did better. It can't know.

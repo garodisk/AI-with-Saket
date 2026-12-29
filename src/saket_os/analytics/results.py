@@ -16,6 +16,7 @@ from saket_os.workspace import Workspace
 FROM_BUFFER = "analytics/results.json"  # written by the daily run
 BY_HAND = "analytics/by_hand.json"  # written on the owner's Mac
 TITLE = 80
+PICTURES = {"carousel", "picture"}
 
 
 class Snapshot(Record):
@@ -71,6 +72,8 @@ def place_of(service: str, about: About | None) -> Where | None:
         return Where.X
     if service == Service.LINKEDIN and about and about.format == "newsletter":
         return Where.LINKEDIN_NEWSLETTER
+    if service == Service.INSTAGRAM and about and about.format in PICTURES:
+        return Where.INSTAGRAM_POST
     return Where(service) if service in list(Where) else None
 
 

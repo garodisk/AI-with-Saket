@@ -5,8 +5,9 @@ from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from saket_os.drafts.writing import NOT_REPORTED, PLACEHOLDER, x_length
 from saket_os.errors import OwnerError
@@ -25,7 +26,7 @@ LONGEST = {
     Service.SUBSTACK: 200_000,
 }
 LONGEST_ARTICLE = 100_000
-NEEDS_VIDEO = {Service.INSTAGRAM, Service.YOUTUBE}
+MOST_PICTURES = {Service.INSTAGRAM: 20, Service.X: 4, Service.LINKEDIN: 20}
 TITLE_CHARACTERS = 100
 
 
@@ -35,7 +36,14 @@ class Origin(Record):
     batch: str = ""  # empty for a video
     name: str
     version: int
-    checksum: str  # of the draft's file or the video
+    checksum: str  # of the draft's file, the video or the visual's files
+    visual: str = ""  # the visual whose pictures it shows, if any
+    visual_version: int = 0
+
+
+class Picture(Record):
+    checksum: str
+    alt_text: str
 
 
 class Public(Record):
@@ -49,7 +57,9 @@ class Public(Record):
     visibility: Visibility
     title: str
     text: str
-    file_checksum: str = ""
+    file_checksum: str = ""  # of the video or the document
+    document_title: str = ""  # only a document has one
+    pictures: list[Picture] = Field(default_factory=list)  # in the order they are shown
     when: datetime | None = None
     made_with_ai: bool = False
 
@@ -67,6 +77,15 @@ class About(Record):
     format: str
     language: str
     presenter: Presenter
+    # Only posts with pictures have these.
+    topic: str = ""
+    opening: str = ""  # the kind of first line
+    arc: str = ""
+    slides: str = ""
+    look: str = ""
+
+    def labels(self) -> dict[str, str]:
+        return {name: str(value) for name, value in self if value}
 
 
 class State(StrEnum):
@@ -89,15 +108,25 @@ class Post(Record):
     about: About
     made: datetime
     file: str = ""  # where the video is on this Mac
+    files: list[str] = Field(default_factory=list)  # pictures or a document, in private storage
+    to_check: list[str] = Field(default_factory=list)  # what no source clearly supports
     state: State = State.PREPARED
     approved_code: str = ""
     approved_at: datetime | None = None
-    asset: str = ""  # Buffer's copy of the video
+    uploaded: dict[str, str] = Field(default_factory=dict)  # Buffer's copies, by checksum
     attempted: datetime | None = None
     buffer_id: str = ""
     problem: str = ""  # private: it can hold a service's own words
     url: str = ""
     published: datetime | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def without_the_old_name(cls, data: Any) -> Any:
+        """Queues from before pictures had one `asset`. It would only be uploaded again."""
+        if isinstance(data, dict):
+            data.pop("asset", None)
+        return data
 
     @property
     def code(self) -> str:
@@ -152,6 +181,11 @@ def is_paused(store: Store) -> bool:
     return found is not None and found.since is not None
 
 
+def approved_files(public: Public) -> list[str]:
+    """The checksums of the pictures or the document, in order."""
+    return [p.checksum for p in public.pictures] or list(filter(None, [public.file_checksum]))
+
+
 def with_channel(public: Public, settings: ChannelSettings) -> Public:
     """The same content under the channel's settings as they are now."""
     return public.model_copy(
@@ -177,10 +211,24 @@ def problems(public: Public) -> list[str]:
         longest = LONGEST_ARTICLE  # only a person can publish an article or a newsletter there
     if length > longest:
         found.append(f"It has {length} characters. The limit there is {longest}")
-    if public.service in NEEDS_VIDEO and not public.file_checksum:
-        found.append(f"{public.service.value} needs a video")
+    has_video = bool(public.file_checksum) and not public.document_title
+    if public.service is Service.YOUTUBE and not has_video:
+        found.append("youtube needs a video")
+    if public.service is Service.INSTAGRAM and not (has_video or public.pictures):
+        found.append("instagram needs a video or pictures")
+    if public.pictures:
+        found += _wrong_pictures(public)
     if public.service is Service.YOUTUBE and not 0 < len(public.title) <= TITLE_CHARACTERS:
         found.append(f"YouTube needs a title of at most {TITLE_CHARACTERS} characters")
+    return found
+
+
+def _wrong_pictures(public: Public) -> list[str]:
+    found, most = [], MOST_PICTURES.get(public.service, 0)
+    if len(public.pictures) > most:
+        found.append(f"It has {len(public.pictures)} pictures. The limit there is {most}")
+    if any(not picture.alt_text for picture in public.pictures):
+        found.append("A picture has no alt text")
     return found
 
 

@@ -37,6 +37,7 @@ from saket_os.visuals.plan import (
     Shape,
     Size,
     Story,
+    Topic,
     Visual,
 )
 from saket_os.visuals.settings import Look
@@ -107,6 +108,7 @@ class Manifest(Record):
 
 class StoryPlan(Record):
     title: str
+    topic: Topic
     arc: Arc
     hooks: list[str]
     slides: list[Slide]
@@ -183,6 +185,7 @@ class StoryStudio(Studio):
         plan, doubts = self._checked_facts(orders, look, about, plan, exactly=count)
         story = Story(
             arc=plan.arc,
+            topic=plan.topic.value,
             look=look,
             audience=audience.value,
             language=language.value,
@@ -392,6 +395,7 @@ class StoryStudio(Studio):
                 "pages": pages,
                 "story": story.model_copy(
                     update={
+                        "topic": plan.topic.value,
                         "hooks": plan.hooks,
                         "caption": plan.caption,
                         "hashtags": _tags(plan.hashtags),
@@ -425,6 +429,7 @@ class StoryStudio(Studio):
         )
         about = {
             "title": current.title,
+            "topic": story.topic or Topic.OTHER,
             "arc": story.arc,
             "hooks": story.hooks,
             "caption": story.caption,

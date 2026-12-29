@@ -73,7 +73,7 @@ class Result:
 class Publisher(Protocol):
     def channels(self) -> list[Channel]: ...
     def upload(self, name: str, film: bytes, most_wait_seconds: float) -> str: ...
-    def create(self, channel: str, public: Public, asset: str) -> str: ...
+    def create(self, channel: str, public: Public, assets: Sequence[str]) -> str: ...
     def find(self, channel: str, text: str, since: datetime) -> list[str]: ...
     def look(self, post: str) -> Seen: ...
     def results(self, since: datetime) -> list[Result]: ...
@@ -149,7 +149,7 @@ class Buffer:
         ]
 
     def upload(self, name: str, film: bytes, most_wait_seconds: float) -> str:
-        """Sends a video and waits until Buffer can use it. A second copy would do no harm."""
+        """Sends a file and waits until Buffer can use it. A second copy would do no harm."""
         if len(film) > MOST_BYTES:
             raise ServiceError("Buffer", "takes at most 100 MB in one piece, and this is larger")
         about = {"filename": name, "organizationId": self.organization}
@@ -177,17 +177,17 @@ class Buffer:
             )
             asset = data["assets"][0]
         if asset.get("status") != "ready":
-            raise ServiceError("Buffer", "couldn't process the video, or needs longer")
+            raise ServiceError("Buffer", "couldn't process the file, or needs longer")
         return str(asset["id"])
 
-    def create(self, channel: str, public: Public, asset: str) -> str:
+    def create(self, channel: str, public: Public, assets: Sequence[str]) -> str:
         """Not repeatable: Buffer would make a second post."""
         data = self._ask(
             """mutation ($input: CreatePostInput!) { createPost(input: $input) {
                 ... on PostActionSuccess { post { id status } }
                 ... on MutationError { __typename message } } }""",
             changes=True,
-            input=post_input(channel, public, asset),
+            input=post_input(channel, public, assets),
         )
         answer = data.get("createPost") or {}
         if answer.get("__typename") in CLEAR_REFUSALS:
@@ -280,7 +280,18 @@ class Buffer:
         ]
 
 
-def post_input(channel: str, public: Public, asset: str) -> dict[str, Any]:
+def _assets(public: Public, ids: Sequence[str]) -> list[dict[str, Any]]:
+    if public.pictures:
+        return [
+            {"image": {"id": name, "metadata": {"altText": picture.alt_text}}}
+            for name, picture in zip(ids, public.pictures, strict=True)
+        ]
+    if public.document_title:
+        return [{"document": {"id": name, "title": public.document_title}} for name in ids]
+    return [{"video": {"id": name}} for name in ids]
+
+
+def post_input(channel: str, public: Public, assets: Sequence[str]) -> dict[str, Any]:
     if public.when:
         timing: dict[str, Any] = {"mode": "customScheduled", "dueAt": public.when.isoformat()}
     else:
@@ -292,7 +303,7 @@ def post_input(channel: str, public: Public, asset: str) -> dict[str, Any]:
         "schedulingType": "automatic",
         "saveToDraft": public.send is Send.DRAFT,
         "needsApproval": False,
-        "assets": [{"video": {"id": asset}}] if asset else [],
+        "assets": _assets(public, assets),
         **timing,
         **({"metadata": metadata} if metadata else {}),
     }
@@ -302,7 +313,8 @@ def _metadata(public: Public) -> dict[str, Any]:
     ai = {"isAiGenerated": True} if public.made_with_ai else {}
     match public.service:
         case Service.INSTAGRAM:
-            return {"instagram": {"type": "reel", "shouldShareToFeed": True, **ai}}
+            kind = "post" if public.pictures else "reel"
+            return {"instagram": {"type": kind, "shouldShareToFeed": True, **ai}}
         case Service.YOUTUBE:
             about = {
                 "title": public.title,

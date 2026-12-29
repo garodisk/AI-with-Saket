@@ -16,8 +16,10 @@ from saket_os.inbox.folder import file_checksum
 from saket_os.preferences import owners_voice
 from saket_os.providers import Request
 from saket_os.publishing.answers import PostText
+from saket_os.publishing.pictures import check_visual, is_visual, shown
 from saket_os.publishing.posts import (
     LONGEST,
+    MOST_PICTURES,
     TITLE_CHARACTERS,
     WENT_OUT,
     About,
@@ -31,7 +33,7 @@ from saket_os.publishing.posts import (
     refuse,
 )
 from saket_os.publishing.settings import ChannelSettings, Service
-from saket_os.research.answers import Audience
+from saket_os.research.answers import Audience, Language
 from saket_os.research.ledger import batch_material, chosen_batch
 from saket_os.research.versions import replaced
 from saket_os.settings import Job
@@ -59,14 +61,14 @@ class Wanted:
     when: datetime | None = None
     audience: Audience = Audience.GENERAL
     again: bool = False
+    visual: str | None = None  # the pictures that go with a draft
 
 
 def prepare(workspace: Workspace, queue: Queue, wanted: Wanted, settings: ChannelSettings) -> Post:
     """A new post, not approved. It takes the place of an unsent one for the same piece."""
     if not SAFE_NAME.fullmatch(wanted.piece):
         raise OwnerError("That isn't the name of a draft or a video project")
-    is_video = wanted.piece in all_names(workspace)
-    post = (_from_video if is_video else _from_draft)(workspace, wanted, settings)
+    post = _made_from(workspace, wanted, settings)
     if wanted.when and wanted.when <= workspace.now():
         raise OwnerError("That time has passed")
     refuse(problems(post.public))
@@ -86,6 +88,67 @@ def prepare(workspace: Workspace, queue: Queue, wanted: Wanted, settings: Channe
         post.id, number = f"{name}-{number}", number + 1
     queue.posts = [old for old in queue.posts if old not in same or old.state in WENT_OUT]
     queue.posts.append(post)
+    return post
+
+
+def _made_from(workspace: Workspace, wanted: Wanted, settings: ChannelSettings) -> Post:
+    if wanted.piece in all_names(workspace):
+        if wanted.visual:
+            raise OwnerError("--visual adds pictures to a draft, not to a video")
+        return _from_video(workspace, wanted, settings)
+    if is_visual(workspace, chosen_batch(workspace, wanted.edition), wanted.piece):
+        return _from_visual(workspace, wanted, settings)
+    post = _from_draft(workspace, wanted, settings)
+    return _with_visual(workspace, post, wanted.visual) if wanted.visual else post
+
+
+def _from_visual(workspace: Workspace, wanted: Wanted, settings: ChannelSettings) -> Post:
+    """A carousel or a picture by itself, with its own caption."""
+    if settings.service not in MOST_PICTURES:
+        raise OwnerError(f"Pictures alone aren't for {settings.service.value} here")
+    batch = chosen_batch(workspace, wanted.edition)
+    found = shown(workspace, batch, wanted.piece, settings.service)
+    if not (wanted.text or found.caption):
+        raise OwnerError("It has no caption. Give one with --text, or add it to a draft: --visual")
+    title = found.visual.title
+    public = _public(
+        wanted, settings, title, found.caption, found.document, made_with_ai=found.made_with_ai
+    )
+    return Post(
+        id=f"{wanted.channel}-{batch}-{wanted.piece}",
+        public=public.model_copy(
+            update={
+                "pictures": found.pictures,
+                "document_title": public.title if found.document else "",
+            }
+        ),
+        origin=found.origin(batch),
+        about=found.about(wanted.audience.value, Language.ENGLISH.value),
+        made=workspace.now(),
+        files=found.files,
+        to_check=found.to_check,
+    )
+
+
+def _with_visual(workspace: Workspace, post: Post, name: str) -> Post:
+    """A draft's words with a visual's pictures."""
+    if post.public.service not in MOST_PICTURES:
+        raise OwnerError(f"Pictures can't be added for {post.public.service.value} here")
+    found = shown(workspace, post.origin.batch, name, post.public.service)
+    number = found.made.latest.number
+    look = found.about(post.about.audience, post.about.language)
+    post.public = post.public.model_copy(
+        update={
+            "pictures": found.pictures,
+            "file_checksum": found.document,
+            "document_title": found.visual.title if found.document else "",
+            "made_with_ai": found.made_with_ai,
+        }
+    )
+    post.origin = post.origin.model_copy(update={"visual": name, "visual_version": number})
+    keep = {"audience": post.about.audience, "language": post.about.language}
+    post.about = look.model_copy(update=keep)
+    post.files, post.to_check = found.files, found.to_check
     return post
 
 
@@ -216,8 +279,11 @@ def suggest_text(
 
 
 def check_origin(workspace: Workspace, post: Post) -> None:
+    if post.origin.visual:
+        check_visual(workspace, post.origin)
     if post.origin.batch:
-        check_draft(workspace, post.origin)
+        if post.origin.name != post.origin.visual:
+            check_draft(workspace, post.origin)
     else:
         check_video(Path(post.file), post.origin)
 

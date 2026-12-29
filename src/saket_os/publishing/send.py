@@ -12,10 +12,12 @@ from saket_os.publishing.buffer import (
     RefusedError,
     the_channel,
 )
+from saket_os.publishing.pictures import stored
 from saket_os.publishing.posts import (
     Post,
     Public,
     State,
+    approved_files,
     is_paused,
     load_queue,
     problems,
@@ -89,20 +91,20 @@ class Sender:
             post.public = public
             self._withdraw_approval(post)
             raise OwnerError("It would go to another account now. Look at it and approve again")
-        if post.file and not post.asset:
-            film = Path(post.file).read_bytes()
-            if checksum(film) != public.file_checksum:
-                raise OwnerError("The video isn't the one that was approved. Render it again first")
-            seconds = self.settings.most_wait_minutes * 60
-            post.asset = self.publisher.upload(Path(post.file).name, film, seconds)
-            self.save()
-            # That can take minutes, so look at the clock and the switch again.
-            self._stop_if_late(post)
-            self._stop_if_paused()
+        files = self._files(post)
+        for name, content in files:
+            if checksum(content) not in post.uploaded:
+                seconds = self.settings.most_wait_minutes * 60
+                post.uploaded[checksum(content)] = self.publisher.upload(name, content, seconds)
+                self.save()
+                # That can take minutes, so look at the clock and the switch again.
+                self._stop_if_late(post)
+                self._stop_if_paused()
+        assets = [post.uploaded[checksum(content)] for _, content in files]
         post.state, post.attempted, post.problem = State.SENDING, self.workspace.now(), ""
         self.save()
         try:
-            post.buffer_id = self.publisher.create(public.destination, public, post.asset)
+            post.buffer_id = self.publisher.create(public.destination, public, assets)
             post.state = State.IN_BUFFER
         except UncertainError:
             post.state = State.UNCERTAIN
@@ -118,6 +120,16 @@ class Sender:
             raise
         finally:
             self.save()
+
+    def _files(self, post: Post) -> list[tuple[str, bytes]]:
+        """What goes with the words, in order, after making sure it is what was approved."""
+        public = post.public
+        if post.file:
+            film = Path(post.file).read_bytes()
+            if checksum(film) != public.file_checksum:
+                raise OwnerError("The video isn't the one that was approved. Render it again first")
+            return [(Path(post.file).name, film)]
+        return stored(self.workspace, post.files, approved_files(public))
 
     def _stop_if_paused(self) -> None:
         if is_paused(self.workspace.store):
