@@ -55,6 +55,11 @@ GOOGLE = {
     Setting.ALERT_EMAIL: Need.ALWAYS,
 }
 
+POSTS = GOOGLE | {
+    Setting.BUFFER_API_KEY: Need.ALWAYS,
+    Setting.YOUTUBE_UPLOAD_TOKEN: Need.OPTIONAL,  # only to go there without Buffer
+}
+
 NEEDS = {
     Workflow.RESEARCH: Needs(
         {
@@ -84,12 +89,8 @@ NEEDS = {
     Workflow.VIDEO: Needs(
         {Job.EDIT: Need.ALWAYS}, GOOGLE | {Setting.HEYGEN_API_KEY: Need.OPTIONAL}
     ),
-    Workflow.PUBLISHING: Needs(
-        {Job.WRITE: Need.OPTIONAL}, GOOGLE | {Setting.BUFFER_API_KEY: Need.ALWAYS}
-    ),
-    Workflow.ANALYTICS: Needs(
-        {Job.WRITE: Need.OPTIONAL}, GOOGLE | {Setting.BUFFER_API_KEY: Need.ALWAYS}
-    ),
+    Workflow.PUBLISHING: Needs({Job.WRITE: Need.OPTIONAL}, POSTS),
+    Workflow.ANALYTICS: Needs({Job.WRITE: Need.OPTIONAL}, POSTS),
 }
 
 

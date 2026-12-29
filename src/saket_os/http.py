@@ -134,12 +134,19 @@ class Http:
                 raise ServiceError(self.service, "couldn't send a file", status)
             self.sleep(2.0**attempt)
 
-    def upload(self, session: str, file: Path, headers: Callable[[], Mapping[str, str]]) -> Any:
+    def upload(
+        self,
+        session: str,
+        file: Path,
+        headers: Callable[[], Mapping[str, str]],
+        goes_on: bool = False,
+    ) -> Any:
         """Sends a file to a Google upload session, and carries on where a break left it.
 
-        The session's address is a key of its own, so it is never shown.
+        `goes_on` is for a session that may hold a part already. Its address is a key of its own,
+        so it is never shown.
         """
-        total, sent, failures, asking = file.stat().st_size, 0, 0, False
+        total, sent, failures, asking = file.stat().st_size, 0, 0, goes_on
         with file.open("rb") as content:
             while True:
                 content.seek(sent)
@@ -158,8 +165,9 @@ class Http:
                     return response.json()
                 if status == CARRY_ON:
                     arrived = _arrived(response)
-                    moved, sent, asking = arrived > sent, arrived, False
-                    if moved:
+                    moved, first, sent = arrived > sent, asking and not failures, arrived
+                    asking = False
+                    if moved or first:
                         failures = 0
                         continue
                 elif status is not None and status not in TRY_AGAIN:

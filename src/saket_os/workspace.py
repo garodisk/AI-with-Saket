@@ -20,11 +20,12 @@ from saket_os.made_up.media import MadeUpAvatars, MadeUpPhotos, MadeUpSpeech
 from saket_os.made_up.models import FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.printer import MadeUpPrinter
-from saket_os.made_up.publisher import MadeUpPublisher
+from saket_os.made_up.publisher import MadeUpPublisher, MadeUpUploads
 from saket_os.made_up.x import MadeUpX
 from saket_os.made_up.youtube import MadeUpYouTube
 from saket_os.providers import Budget, Metered, Provider, Usage, live_provider, openrouter
 from saket_os.publishing.buffer import Buffer, Publisher
+from saket_os.publishing.youtube import Uploader, YouTubeUploads
 from saket_os.research import x_api
 from saket_os.research.x_api import LiveX, XApi
 from saket_os.research.youtube import LiveYouTube, YouTube
@@ -66,6 +67,7 @@ class Workspace:
     now: Callable[[], datetime] = utc_now
     printer: Callable[[], Printer] = MadeUpPrinter
     photos: Callable[[], PhotoPicker] = MadeUpPhotos
+    uploader: Callable[[], Uploader] = MadeUpUploads  # straight to YouTube
     meter: Meter = field(default_factory=Meter)
     books: Store | None = None  # where money and use are written down, if not with the rest
     reports: Mapping[str, Callable[[], str]] = field(default_factory=dict)  # their own counts
@@ -131,6 +133,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
             account,
             printer=chrome,
             photos=lambda: photo_picker(environment),
+            uploader=lambda: youtube_uploads(environment),
             meter=METER,
             books=books,
             reports=own_counts(environment),
@@ -153,6 +156,7 @@ def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Wo
         account,
         printer=chrome,
         photos=lambda: photo_picker(environment),
+        uploader=lambda: youtube_uploads(environment),
         meter=METER,
         books=books,
         reports=own_counts(environment),
@@ -204,6 +208,16 @@ def youtube(environment: Mapping[str, str]) -> LiveYouTube:
 
 def buffer(environment: Mapping[str, str]) -> Buffer:
     return Buffer(need(Setting.BUFFER_API_KEY, environment, "Publishing and its results need it"))
+
+
+def youtube_uploads(environment: Mapping[str, str]) -> YouTubeUploads:
+    access = google_access(
+        environment,
+        Setting.YOUTUBE_UPLOAD_TOKEN,
+        "Uploading straight to YouTube needs it",
+        "saket google sign-in --youtube",
+    )
+    return YouTubeUploads(access)
 
 
 def drive_inbox(environment: Mapping[str, str]) -> DriveInbox:

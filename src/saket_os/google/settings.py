@@ -7,6 +7,11 @@ GOOGLE_FILE = CONFIG / "google.toml"
 DRIVE_FILES = "https://www.googleapis.com/auth/drive.file"
 DRIVE_READ = "https://www.googleapis.com/auth/drive.readonly"
 PHOTOS_PICKED = "https://www.googleapis.com/auth/photospicker.mediaitems.readonly"
+# Uploading, and reading which channel it is and what became of a video. Not changing or deleting.
+YOUTUBE = [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+]
 GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send"
 
 

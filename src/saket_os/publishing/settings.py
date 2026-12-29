@@ -2,7 +2,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from saket_os.research.settings import Count
 from saket_os.settings import CONFIG, SettingsModel, load_settings
@@ -32,11 +32,23 @@ class Visibility(StrEnum):
     PRIVATE = "private"
 
 
+class Route(StrEnum):
+    BUFFER = "buffer"
+    YOUTUBE = "youtube"  # straight there, with a sign-in of its own
+
+
 class ChannelSettings(SettingsModel):
     service: Service
     name: str
     send: Send
     visibility: Visibility = Visibility.PUBLIC
+    through: Route = Route.BUFFER
+
+    @model_validator(mode="after")
+    def only_youtube_goes_straight(self) -> "ChannelSettings":
+        if self.through is Route.YOUTUBE and self.service is not Service.YOUTUBE:
+            raise ValueError('only the service "youtube" can have through = "youtube"')
+        return self
 
 
 class PublishingSettings(SettingsModel):

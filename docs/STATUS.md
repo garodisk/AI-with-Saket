@@ -73,6 +73,7 @@ Update this list in the same commit as the work.
 | HeyGen, ordering a video | Offline-tested | Through the plan: approval of credits. Through the API: a key and money |
 | Buffer: reading its channels | **Live-verified** 2026-12-29 | The key works. YouTube, X and Instagram are connected, LinkedIn isn't yet |
 | Google Chrome, PDF and PNG | **Live-verified** 2026-12-29 | On a Mac, about a second a file, without a network. GitHub's runners have it too, which isn't tried yet |
+| YouTube: uploading straight there | Offline-tested | The owner's sign-in, and one approved private upload. Its fields come from Google's documentation of December 2026 |
 | Buffer: uploads, posts and results | Offline-tested | An approved test post. Its guide and its reference disagree in places: see `BACKLOG.md` |
 | Drive, large files | **Live-verified** 2026-12-29, small ones only | A file sent in a resumable upload came back the same. A break in the middle is offline-tested |
 | Drive inbox folder | Offline-tested | The app can see its own folder in the real Drive. Whether it sees a file that a phone or Muse adds is still open: see `BACKLOG.md` |

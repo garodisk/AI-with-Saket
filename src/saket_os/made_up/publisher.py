@@ -3,6 +3,7 @@
 import hashlib
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from saket_os.publishing.buffer import BufferState, Channel, Result, Seen
 from saket_os.publishing.posts import Public
@@ -47,3 +48,25 @@ class MadeUpPublisher:
             for age in ages
             for service, views in (("instagram", 900), ("youtube", 400), ("twitter", 300))
         ]
+
+
+class MadeUpUploads:
+    """A made-up YouTube, for offline runs."""
+
+    def channels(self) -> list[Channel]:
+        return [Channel("made-up-youtube", "youtube", "Made-up youtube", working=True)]
+
+    def start(self, public: Public, size: int) -> str:
+        return f"made-up-{size}"
+
+    def send(self, session: str, film: Path) -> str:
+        return session
+
+    def finished(self, session: str, size: int) -> str | None:
+        return session
+
+    def look(self, video: str) -> Seen:
+        return Seen(BufferState.WAITING)
+
+    def results(self, videos: Sequence[str]) -> list[Result]:
+        return []

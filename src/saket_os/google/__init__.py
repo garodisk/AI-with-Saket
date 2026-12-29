@@ -11,24 +11,27 @@ from saket_os.google.sign_in import Access
 from saket_os.http import Http
 
 
-def google_access(environment: Mapping[str, str]) -> Access:
-    why = "Google Drive and Gmail need it"
+def google_access(
+    environment: Mapping[str, str],
+    sign_in: Setting = Setting.GOOGLE_REFRESH_TOKEN,
+    why: str = "Google Drive and Gmail need it",
+    again: str = "saket google sign-in",
+) -> Access:
     return Access(
         client_id=need(Setting.GOOGLE_CLIENT_ID, environment, why),
         client_secret=need(Setting.GOOGLE_CLIENT_SECRET, environment, why),
-        refresh_token=need(Setting.GOOGLE_REFRESH_TOKEN, environment, why),
+        refresh_token=need(sign_in, environment, why),
         http=Http("Google sign-in"),
+        again=again,
     )
 
 
 def photo_picker(environment: Mapping[str, str]) -> GooglePhotos:
-    why = "Google Photos needs it"
-    access = Access(
-        client_id=need(Setting.GOOGLE_CLIENT_ID, environment, why),
-        client_secret=need(Setting.GOOGLE_CLIENT_SECRET, environment, why),
-        refresh_token=need(Setting.GOOGLE_PHOTOS_TOKEN, environment, why),
-        http=Http("Google sign-in"),
-        again="saket google sign-in --photos",
+    access = google_access(
+        environment,
+        Setting.GOOGLE_PHOTOS_TOKEN,
+        "Google Photos needs it",
+        "saket google sign-in --photos",
     )
     return GooglePhotos(access, Http("Google Photos"))
 

@@ -14,6 +14,13 @@ Each channel in `config/publishing.toml` names its service and how pieces get th
 
 Instagram, YouTube and X go through Buffer. LinkedIn and Substack are posted by hand.
 
+**Straight to YouTube:** `through = "youtube"` for the YouTube channel uploads there without Buffer, which leaves Buffer's third free place for another channel. It is off until one private test has worked.
+
+- It has a sign-in of its own, which can upload and read but not change or delete. The channel is the one chosen when signing in, and it is checked before each upload.
+- `draft` uploads the video as private, and the owner makes it public in YouTube Studio. `schedule` publishes at the approved time, or as soon as it is sent, because YouTube has no queue.
+- The title, the description, its hashtags as tags, the visibility, the time and the label for AI-made media are what was approved. "Not made for kids" is always said.
+- YouTube allows 100 uploads a day. Since 2 November 2026 videos by an app that Google hasn't checked can be public too.
+
 ## From a piece to a post
 
 1. **Prepare:** `saket publish prepare` takes a draft, a visual or a video version and a channel, and makes a post with everything that will be public: text, title, file, time, visibility and the label for AI-made media. For a video, a model suggests the text from what is said in it, unless the owner gives one.
@@ -45,6 +52,7 @@ Instagram, YouTube and X go through Buffer. LinkedIn and Substack are posted by 
 - Only one publish command can change the queue at a time. This covers one Mac: don't publish from two.
 - An answer that can't be read counts as lost. Only a clear refusal counts as not sent, and an error of Buffer's own isn't one.
 - Buffer has no key that makes repeating safe. So when an answer is lost, the post becomes `uncertain`. The program looks for it among the channel's posts. If it is there, it is marked as sent. If not, the owner looks in Buffer: `saket publish done` says it is there, and `saket publish retry` tries again, with a new approval.
+- **Straight to YouTube** is safer. The address of an upload is saved before the first byte goes out, and YouTube remembers for it what arrived. So after a break the program asks, and sends only the rest. If YouTube has forgotten the upload, the post stays `uncertain`, and the owner looks in YouTube Studio.
 - A post that was refused, or that the owner changes, needs a new approval too. If Buffer couldn't be reached or asked to wait, nothing was made, so the approval still holds and the next `send` tries again.
 - A piece that already went to a channel can't be prepared for it again, unless `--again` is given.
 

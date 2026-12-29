@@ -21,7 +21,7 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | # | Type | Added | What | Done when |
 |---|---|---|---|---|
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
-| 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube gets a direct publisher of its own, after the first live edition, and is uploaded by hand until then. The publishing settings and guides still describe the earlier choice | One approved test post on each channel, and one private test upload on YouTube |
+| 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube's direct publisher is built and offline-tested, and off (`through` in `config/publishing.toml`). Left: the owner's sign-in and LinkedIn in Buffer | One approved test post on each channel, and one private test upload on YouTube |
 | 33 | request | 2026-12-28 | Avatar videos through HeyGen's MCP connection in the product's own Codex sign-in, on the owner's HeyGen plan. Three ways to make a video: a real recording, an avatar that Codex then edits, or a mix with supporting pictures. Each ends in the usual review, revision, approval and publishing. Ordering through the plan is built and offline-tested. Left: a real order, and the other two ways | One short avatar video and one mixed video, each approved before its credits were used |
 | 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |

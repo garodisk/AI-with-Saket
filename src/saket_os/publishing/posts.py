@@ -12,7 +12,7 @@ from pydantic import Field, model_validator
 from saket_os.drafts.writing import NOT_REPORTED, PLACEHOLDER, x_length
 from saket_os.errors import OwnerError
 from saket_os.evidence import REMOVED, Record
-from saket_os.publishing.settings import ChannelSettings, Send, Service, Visibility
+from saket_os.publishing.settings import ChannelSettings, Route, Send, Service, Visibility
 from saket_os.store import LocalStore, Store, checksum, load, save
 
 QUEUE = "publishing/queue.json"
@@ -51,8 +51,9 @@ class Public(Record):
 
     channel: str
     service: Service
-    account: str  # its name in Buffer
+    account: str  # its name there
     destination: str  # its ID there, so that another account can't take its place
+    through: Route = Route.BUFFER
     send: Send
     visibility: Visibility
     title: str
@@ -91,14 +92,22 @@ class About(Record):
 class State(StrEnum):
     PREPARED = "prepared"  # approved or not: see `approved`
     SENDING = "sending"
-    UNCERTAIN = "uncertain"  # it may be in Buffer
+    UNCERTAIN = "uncertain"  # it may have gone through
     REFUSED = "refused"
-    IN_BUFFER = "in_buffer"
+    HANDED_OVER = "handed_over"  # Buffer or YouTube has it
     PUBLISHED = "published"
-    REMOVED = "removed"  # deleted in Buffer before it was published
+    REMOVED = "removed"  # deleted there
 
 
-WENT_OUT = {State.SENDING, State.UNCERTAIN, State.IN_BUFFER, State.PUBLISHED}
+WENT_OUT = {State.SENDING, State.UNCERTAIN, State.HANDED_OVER, State.PUBLISHED}
+
+
+class Upload(Record):
+    """An upload straight to YouTube that was started. Its address is a key of its own."""
+
+    address: str = Field(repr=False)
+    size: int
+    code: str  # of the content it was started for
 
 
 class Post(Record):
@@ -114,8 +123,9 @@ class Post(Record):
     approved_code: str = ""
     approved_at: datetime | None = None
     uploaded: dict[str, str] = Field(default_factory=dict)  # Buffer's copies, by checksum
+    upload: Upload | None = None
     attempted: datetime | None = None
-    buffer_id: str = ""
+    buffer_id: str = ""  # or YouTube's, if it went straight there
     problem: str = ""  # private: it can hold a service's own words
     url: str = ""
     published: datetime | None = None
@@ -191,6 +201,7 @@ def with_channel(public: Public, settings: ChannelSettings) -> Public:
     return public.model_copy(
         update={
             "service": settings.service,
+            "through": settings.through,
             "send": settings.send,
             "visibility": settings.visibility,
         }
@@ -220,6 +231,11 @@ def problems(public: Public) -> list[str]:
         found += _wrong_pictures(public)
     if public.service is Service.YOUTUBE and not 0 < len(public.title) <= TITLE_CHARACTERS:
         found.append(f"YouTube needs a title of at most {TITLE_CHARACTERS} characters")
+    if public.service is Service.YOUTUBE and any(set("<>") & set(text) for text in texts):
+        found.append("YouTube takes no < or >")
+    becomes_public = public.send is Send.SCHEDULE and public.visibility is Visibility.PUBLIC
+    if public.through is Route.YOUTUBE and public.when and not becomes_public:
+        found.append("Straight to YouTube, only a scheduled public video can have a time")
     return found
 
 

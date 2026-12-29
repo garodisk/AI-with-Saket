@@ -162,7 +162,7 @@ def test_an_approved_post_is_sent_once_and_followed_up(
 ) -> None:
     name = studio.approved()
     assert studio.run("send") == 0
-    assert studio.post().state is State.IN_BUFFER
+    assert studio.post().state is State.HANDED_OVER
     [(channel, public, _)] = studio.desk.posts.values()
     assert channel == "c-twitter"
     assert public == studio.post().public
@@ -176,7 +176,7 @@ def test_an_approved_post_is_sent_once_and_followed_up(
     assert len(studio.desk.posts) == 1
 
     assert studio.run("check") == 0
-    assert studio.post().state is State.IN_BUFFER
+    assert studio.post().state is State.HANDED_OVER
     studio.desk.seen = Seen(BufferState.PUBLISHED, "https://x.com/p/1", studio.world.now())
     assert studio.run("check") == 0
     assert (studio.post().state, studio.post().url) == (State.PUBLISHED, "https://x.com/p/1")
@@ -321,7 +321,7 @@ def test_a_lost_answer_is_found_in_buffer_and_not_sent_again(studio: Studio) -> 
     assert studio.post().state is State.UNCERTAIN
     assert studio.run("prepare", "x-1", "--channel", "x") == 1
     assert studio.run("send") == 0
-    assert (studio.post().state, studio.post().buffer_id) == (State.IN_BUFFER, "post-1")
+    assert (studio.post().state, studio.post().buffer_id) == (State.HANDED_OVER, "post-1")
     assert len(studio.desk.posts) == 1
 
 
@@ -436,7 +436,7 @@ def test_one_post_that_fails_does_not_stop_the_others(studio: Studio) -> None:
     second = studio.approved("x-2026-12-28-x-2")
     rewrite(studio, "x-1", "Changed")
     assert studio.run("send") == 1
-    assert studio.post(second).state is State.IN_BUFFER
+    assert studio.post(second).state is State.HANDED_OVER
     assert studio.post().state is State.PREPARED
 
 
@@ -650,7 +650,7 @@ def test_a_video_goes_out_with_the_file_that_was_approved(
     listed = json.loads(studio.world.store.text("videos/talk/manifest.json"))["versions"][0][
         "posts"
     ]
-    assert (listed[0]["channel"], listed[0]["state"]) == ("youtube", "in_buffer")
+    assert (listed[0]["channel"], listed[0]["state"]) == ("youtube", "handed_over")
 
 
 @pytest.mark.parametrize(

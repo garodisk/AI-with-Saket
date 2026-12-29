@@ -8,8 +8,9 @@ from pydantic import Field
 from saket_os.analytics.settings import Age, AnalyticsSettings, Where
 from saket_os.errors import OwnerError
 from saket_os.evidence import Record
+from saket_os.publishing.buffer import Result
 from saket_os.publishing.posts import About, Post, State, load_queue
-from saket_os.publishing.settings import Send, Service
+from saket_os.publishing.settings import Route, Send, Service
 from saket_os.store import Store, load, save
 from saket_os.workspace import Workspace
 
@@ -87,13 +88,14 @@ def _first_line(text: str) -> str:
 
 
 def collect(workspace: Workspace, settings: AnalyticsSettings) -> Results:
-    """Reads what Buffer knows about recent posts."""
+    """Reads what Buffer, and YouTube for its direct uploads, know about recent posts."""
     now, publisher = workspace.now(), workspace.publisher()
     results = load_results(workspace.store, FROM_BUFFER)
     known = {track.id: track for track in results.tracks}
     ours = {p.buffer_id: p for p in load_queue(workspace.store).posts if p.buffer_id}
     services = {channel.id: channel.service for channel in publisher.channels()}
-    for found in publisher.results(now - timedelta(days=settings.follow_days)):
+    since = now - timedelta(days=settings.follow_days)
+    for found in [*publisher.results(since), *_straight(workspace, ours, services, since)]:
         about = ours[found.id].about if found.id in ours else None
         where = place_of(services.get(found.channel, ""), about)
         if where is None:
@@ -121,6 +123,17 @@ def collect(workspace: Workspace, settings: AnalyticsSettings) -> Results:
     results.collected = now
     save(workspace.store, FROM_BUFFER, results)
     return results
+
+
+def _straight(
+    workspace: Workspace, ours: Mapping[str, Post], services: dict[str, str], since: datetime
+) -> list[Result]:
+    """Of the videos that we uploaded to YouTube ourselves. Buffer doesn't know those."""
+    uploads = [name for name, post in ours.items() if post.public.through is Route.YOUTUBE]
+    if not uploads:
+        return []
+    services |= {ours[name].public.destination: Service.YOUTUBE for name in uploads}
+    return [r for r in workspace.uploader().results(uploads) if r.published >= since]
 
 
 def _track_of(post: Post) -> Track | None:
@@ -168,7 +181,7 @@ def add_by_hand(
 
 
 def every_track(store: Store) -> list[Track]:
-    """Buffer's posts and those made by hand, also when their numbers are still missing."""
+    """The posts of Buffer and YouTube, and those made by hand, with numbers or without."""
     entered = load_results(store, BY_HAND).tracks
     known = {track.id for track in entered}
     waiting = [_track_of(post) for post in load_queue(store).posts if post.id not in known]

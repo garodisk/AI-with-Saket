@@ -47,7 +47,7 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone. `library.py` (recordings and pictures) and `photos.py` (bringing in what was picked) |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
 | `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` (orders, and HeyGen's API), `heygen_plan.py` (HeyGen through the owner's plan) |
-| `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `pictures.py` (carousels and documents), `send.py`, `buffer.py`, `by_hand.py` |
+| `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `pictures.py` (carousels and documents), `send.py`, `buffer.py`, `youtube.py` (straight there), `by_hand.py` |
 | `src/saket_os/analytics/` | `results.py` (numbers at the same ages), `report.py`, `experiments.py` |
 | `.agents/skills/` | How an agent runs all of this from plain words. `saket` has the common rules and says which of eight others to read, such as `saket-video`. `.claude/skills/` has links to them, so both tools read the same files |
 | `src/saket_os/research/versions.py`, `refresh.py`, `to_drive.py` | Which editions exist and which one counts, a new one from an old one, and the move from practice to Drive |
@@ -182,13 +182,14 @@ stateDiagram-v2
   [*] --> prepared
   prepared --> prepared: approve, change
   prepared --> sending: send, if the code still fits
-  sending --> in_buffer: Buffer says yes
-  sending --> refused: Buffer says no
+  sending --> handed_over: the service says yes
+  sending --> refused: the service says no
   sending --> uncertain: the answer is lost
-  uncertain --> in_buffer: found in Buffer
+  uncertain --> handed_over: found there
+  uncertain --> prepared: YouTube has only a part
   uncertain --> prepared: the owner looked, and says retry
   refused --> prepared: approve again
-  in_buffer --> published
+  handed_over --> published
 ```
 
 An approval is a fingerprint of everything public plus where it came from. Nothing has to remember to cancel it: change one letter, the time or a channel's setting, and the fingerprint no longer fits.

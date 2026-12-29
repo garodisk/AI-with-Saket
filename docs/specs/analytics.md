@@ -6,6 +6,7 @@ Once a day the program reads the results of recent posts. Every Sunday it writes
 
 - `saket analytics collect` asks Buffer for posts of the last days (`follow_days`). It needs no model.
 - Each post is measured at two **ages**: about 24 hours and about seven days. The program keeps the numbers read closest to each age, with the real age. Numbers outside an age's window are ignored. Numbers entered by hand replace earlier ones for that age, so a mistake can be corrected.
+- Videos that went straight to YouTube are read from YouTube, with views, likes and comments. A 0 there is a real 0, and a hidden number is left out.
 - Buffer sends 0 both for "none" and for "the site didn't say". So its zeros are shown as "0 or not reported" and never compared. A 0 entered by hand is a real 0.
 - Buffer refreshes numbers once a day, so the age is counted to Buffer's refresh, not to our reading.
 - A post made by this program carries its labels: audience, format, language and presenter. One with a visual also has its topic, kind of opening, arc, number of slides and look. A post made directly in Buffer has none, and is counted but not compared by label.

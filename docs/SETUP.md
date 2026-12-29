@@ -83,6 +83,14 @@ One prepaid balance for many companies' models. The product uses it for Grok's s
 
 In a [Google Cloud](https://console.cloud.google.com/) project, turn on the **YouTube Data API v3**. Under **Credentials**, make an **API key**, restrict it to that API, and put it in `SAKET_YOUTUBE_API_KEY`. It needs no billing and no sign-in, because it reads only public pages.
 
+**To upload straight to YouTube, without Buffer** (optional):
+
+1. In the project of your [Google app](#google-drive-and-gmail), turn on the **YouTube Data API v3**.
+2. On the consent screen, under **Data access**, add `https://www.googleapis.com/auth/youtube.upload` and `https://www.googleapis.com/auth/youtube.readonly`.
+3. Run `uv run saket google sign-in --youtube`, choose the channel, and tick both permissions. The program writes `SAKET_YOUTUBE_UPLOAD_TOKEN` into `.env` itself.
+4. In `config/publishing.toml`, set `through = "youtube"` for the YouTube channel. Leave `send = "draft"` for the first one: it is uploaded as private.
+5. `uv run saket publish channels --mode production` must show your channel under "youtube, straight there".
+
 ### Grok, without OpenRouter
 
 1. In the [xAI console](https://console.x.ai/), add a small prepaid balance, such as $5.

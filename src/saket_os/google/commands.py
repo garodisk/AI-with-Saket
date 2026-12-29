@@ -11,7 +11,7 @@ from dotenv import set_key
 from saket_os.credentials import ENV_FILE, Setting, local_environment, need
 from saket_os.errors import OwnerError
 from saket_os.google import drive_store, gmail_alerts
-from saket_os.google.settings import PHOTOS_PICKED, load_google_settings
+from saket_os.google.settings import PHOTOS_PICKED, YOUTUBE, load_google_settings
 from saket_os.google.sign_in import sign_in
 from saket_os.http import Http
 from saket_os.safe_log import Event, log
@@ -23,9 +23,11 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     google = commands.add_parser("google", help="sign in to Google Drive and Gmail")
     actions = google.add_subparsers(required=True)
     start = actions.add_parser("sign-in", help="open the browser once and save the sign-in")
-    start.add_argument(
+    only = start.add_mutually_exclusive_group()
+    only.add_argument(
         "--photos", action="store_true", help="only for picking files in Google Photos"
     )
+    only.add_argument("--youtube", action="store_true", help="only for uploading to YouTube")
     start.set_defaults(run=run_sign_in)
     test = actions.add_parser("test", help="write one test file to Drive and send one test alert")
     test.set_defaults(run=run_test)
@@ -56,13 +58,16 @@ def run_sign_in(
     why = "It comes from your Google Cloud project"
     client = need(Setting.GOOGLE_CLIENT_ID, environment, why)
     secret = need(Setting.GOOGLE_CLIENT_SECRET, environment, why)
-    # Two sign-ins, so that neither one can do what the other is for.
-    photos = getattr(options, "photos", False)
-    scopes = [PHOTOS_PICKED] if photos else load_google_settings().scopes
-    setting = Setting.GOOGLE_PHOTOS_TOKEN if photos else Setting.GOOGLE_REFRESH_TOKEN
+    # A sign-in for each use, so that none can do what another is for.
+    photos, youtube = getattr(options, "photos", False), getattr(options, "youtube", False)
+    scopes, setting = load_google_settings().scopes, Setting.GOOGLE_REFRESH_TOKEN
+    if photos:
+        scopes, setting = [PHOTOS_PICKED], Setting.GOOGLE_PHOTOS_TOKEN
+    elif youtube:
+        scopes, setting = YOUTUBE, Setting.YOUTUBE_UPLOAD_TOKEN
     token = ask(client, secret, scopes, _open, Http("Google sign-in"))
     save_refresh_token(token, env_file, setting)
-    log(Event.GOOGLE, signed_in=True, photos=photos)
+    log(Event.GOOGLE, signed_in=True, photos=photos, youtube=youtube)
     return 0
 
 

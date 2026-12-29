@@ -484,7 +484,7 @@ One publish command runs at a time. While a video is being sent, the others say 
    ```
 
 4. Send everything that is approved: `uv run saket publish send`.
-5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel.
+5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel. YouTube can also be reached [without Buffer](SETUP.md#youtube): then a draft is a private video, and you make it public in YouTube Studio.
 6. Later, `uv run saket publish check` finds out whether it was published, and prints its address.
 
 ### Send a carousel or a picture
@@ -515,7 +515,7 @@ With pictures or a PDF, `copy` makes one folder with the files in order, the wor
 uv run saket publish pause --mode production
 ```
 
-It stops all sending, also of a video that is being uploaded right now, until you run `uv run saket publish resume --mode production`. What Buffer already has must be stopped in Buffer.
+It stops all sending, also of a video that is being uploaded right now, until you run `uv run saket publish resume --mode production`. What Buffer already has must be stopped in Buffer. An upload straight to YouTube can't be stopped once it began, so make the video private there.
 
 ### If something is odd
 
@@ -523,8 +523,8 @@ It stops all sending, also of a video that is being uploaded right now, until yo
 |---|---|
 | `It still has a place to fill in` | Edit the draft's file, or revise it, until no `[Your take: …]` is left. Then prepare it again |
 | `Something changed since it was approved` | `publish show`, then approve again |
-| `state=uncertain` | Buffer's answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer yourself. If it is there, publish it there and run `publish done <post> --url …`. Only if it isn't: `publish retry <post>`, then approve and send |
-| `state=refused` | `publish show` has Buffer's reason. If Buffer kept the post as failed, delete it there before you approve it again here |
+| `state=uncertain` | The answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer or YouTube Studio yourself. If it is there, publish it there and run `publish done <post> --url …`. Only if it isn't: `publish retry <post>`, then approve and send |
+| `state=refused` | `publish show` has the reason. If Buffer kept the post as failed, delete it there before you approve it again here |
 | `It would go to another account now` | A different account is connected in Buffer. `publish show`, then approve again if it is the right one |
 | `already went to that channel` | On purpose? Add `--again` |
 | `must be connected again` | Sign in to that channel again in Buffer |

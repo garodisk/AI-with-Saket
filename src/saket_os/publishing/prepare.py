@@ -196,7 +196,8 @@ def _public(
         channel=wanted.channel,
         service=settings.service,
         account=settings.name,
-        destination="",  # filled in from Buffer
+        destination="",  # filled in from the service
+        through=settings.through,
         send=settings.send,
         visibility=settings.visibility,
         title=(wanted.title or title).strip(),
