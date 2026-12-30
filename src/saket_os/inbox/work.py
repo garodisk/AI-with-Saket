@@ -16,7 +16,7 @@ from pydantic import Field
 from saket_os.alerts import AlertRecord, AlertState, send_once
 from saket_os.asking import ask, instructions
 from saket_os.drafts.book import Kind as DraftKind
-from saket_os.drafts.commands import writer_for
+from saket_os.drafts.from_edition import writer_for
 from saket_os.drafts.writing import DraftWriter
 from saket_os.editions import NEW_YORK
 from saket_os.errors import OwnerError, ServiceError

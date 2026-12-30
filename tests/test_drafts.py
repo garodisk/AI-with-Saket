@@ -7,17 +7,23 @@ import pytest
 from saket_os.cli import main
 from saket_os.drafts import commands
 from saket_os.drafts.book import Kind, State, load_book, state_of
-from saket_os.drafts.commands import create, edition_ideas, writer_for
+from saket_os.drafts.commands import create
+from saket_os.drafts.from_edition import edition_ideas, usable_ideas, writer_for
 from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, Piece, Pieces, Script, x_length
 from saket_os.errors import OwnerError
 from saket_os.evidence import Passage
 from saket_os.providers import Request
+from saket_os.publishing.posts import State as PostState
+from saket_os.publishing.posts import load_queue, save_queue
+from saket_os.publishing.prepare import Wanted, prepare
+from saket_os.publishing.settings import load_publishing_settings
 from saket_os.research.answers import Audience, Language
 from saket_os.research.edition import run_edition
 from saket_os.research.ledger import batch_material, chosen_batch, correct
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import PublicId, show_private
+from saket_os.visuals import commands as visuals
 from tests.test_research import SOURCES
 from tests.world import World, made_up
 
@@ -112,6 +118,90 @@ def test_a_withdrawn_claim_cannot_be_cited(world: World) -> None:
     assert states(world)["x-1"] is State.OUTDATED
     with pytest.raises(OwnerError, match="no claim"):
         correct(world.workspace(), MONDAY, "c-0000000000", "")
+
+
+def with_a_bookmark(world: World) -> tuple[str, str]:
+    """The edition as an earlier version made it: idea 1 rests on a private bookmark."""
+    ideas = edition_ideas(world.workspace(), MONDAY)
+    path = f"editions/{MONDAY}/sources.jsonl"
+    lines = [json.loads(line) for line in world.store.text(path).splitlines()]
+    private = ideas.ideas[0].claim_ids[0]
+    for line in lines:
+        if private in {claim["id"] for claim in line["claims"]}:
+            line["access"] = "private_export"
+    world.store.files[path] = "".join(f"{json.dumps(line)}\n" for line in lines).encode()
+    ideas.ideas[0].angle = SAVED
+    world.store.files[f"editions/{MONDAY}/ideas.json"] = ideas.model_dump_json().encode()
+    return private, SAVED
+
+
+SAVED = "A made-up thing that was saved privately"
+
+
+def test_an_idea_from_a_bookmark_never_reaches_a_draft_a_script_or_a_visual(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with_a_bookmark(world)
+    for area in (commands, visuals):
+        monkeypatch.setattr(area, "open_workspace", lambda _mode: world.workspace())
+    world.model.asked.clear()
+    create(world.workspace(), MONDAY)
+    assert main(["drafts", "script", "1"]) == 1
+    assert main(["visuals", "make", "carousel", "--idea", "1"]) == 1
+    assert capsys.readouterr().err.count("private or was withdrawn") == 2
+    assert world.model.asked
+    assert SAVED not in str(world.model.asked)
+    # The others keep their numbers, which are their places in the file.
+    ideas = edition_ideas(world.workspace(), MONDAY).ideas
+    other = usable_ideas(world.workspace(), MONDAY)[-1]
+    assert main(["drafts", "script", str(ideas.index(other) + 1)]) == 0
+    assert f'"{other.title}"' in str(world.model.asked[-1].evidence)
+
+
+@pytest.mark.parametrize("text", ["", "It says something else now"])
+def test_an_idea_whose_fact_was_corrected_later_is_not_used(world: World, text: str) -> None:
+    idea = edition_ideas(world.workspace(), MONDAY).ideas[0]
+    world.pass_time(hours=1)
+    correct(world.workspace(), MONDAY, idea.claim_ids[0], text)
+    world.model.asked.clear()
+    create(world.workspace(), MONDAY)
+    written = [r for r in world.model.asked if r.output is Pieces]
+    assert written
+    seen = " ".join(str(r.evidence) for r in written)
+    assert f'"{idea.title}"' not in seen
+    assert '"Made-up idea 2"' in seen
+
+
+def test_correcting_a_fact_at_the_keyboard_takes_the_approval_back(
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    world.local = tmp_path
+    monkeypatch.setattr(commands, "open_workspace", lambda _mode: world.workspace())
+    create(world.workspace(), MONDAY)
+    queue, channel = load_queue(world.store), load_publishing_settings().channels["x"]
+    book = load_book(world.store, MONDAY)
+    [claim] = book.find("x-1").latest.claims
+    other = next(
+        d.id for d in book.drafts if d.kind is Kind.X_POST and claim not in d.latest.claims
+    )
+    for name in ("x-1", other):
+        post = prepare(world.workspace(), queue, Wanted(name, "x", MONDAY), channel)
+        post.approved_code = post.code
+    queue.find(f"x-{MONDAY}-x-1").state = PostState.PREPARED
+    save_queue(world.store, queue)
+    assert main(["drafts", "correct", claim, "--withdraw"]) == 0
+    assert "1 approved post" in capsys.readouterr().out
+    assert [bool(p.approved_code) for p in load_queue(world.store).posts] == [False, True]
+    # A post that Buffer already has can't be taken back from here, so the owner must hear of it.
+    queue = load_queue(world.store)
+    queue.posts[1].state = PostState.HANDED_OVER
+    save_queue(world.store, queue)
+    [claim] = book.find(other).latest.claims
+    assert main(["drafts", "correct", claim, "--withdraw"]) == 0
+    assert f"{queue.posts[1].id} is already at" in capsys.readouterr().out
 
 
 def says(text: str, claim: str) -> Any:

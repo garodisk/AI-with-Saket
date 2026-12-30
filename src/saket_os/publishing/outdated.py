@@ -2,8 +2,14 @@
 
 from saket_os.errors import OwnerError
 from saket_os.publishing.posts import State, alone, load_queue, save_queue
-from saket_os.publishing.prepare import check_origin, is_open
+from saket_os.publishing.prepare import check_origin, facts_hold, is_open
 from saket_os.workspace import Workspace
+
+
+def out_and_true(workspace: Workspace) -> set[str]:
+    """Posts that left for their channel, and that the evidence still supports."""
+    posts = load_queue(workspace.store).posts
+    return {post.id for post in posts if not is_open(post) and facts_hold(workspace, post)}
 
 
 def withdraw_outdated(workspace: Workspace) -> int:

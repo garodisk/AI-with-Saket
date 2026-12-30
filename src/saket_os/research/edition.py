@@ -563,7 +563,8 @@ class Run:
             trends=self.step("trends", Trends, writer.trends),
             learning=self.step("learning", Learning, writer.learning),
             experiments=self.step("experiments", Experiments, writer.experiments),
-            ideas=self.step("ideas", Ideas, lambda: writer.ideas(learned)),
+            # Ideas become posts and scripts, so what the owner saved privately isn't in them.
+            ideas=self.step("ideas", Ideas, lambda: public.ideas(learned)),
             carousels=self.step(
                 "carousels",
                 CarouselIdeas,
@@ -572,9 +573,8 @@ class Run:
             newsletter=self.step("newsletter", Newsletter, public.newsletter),
         )
 
-    def put(self, name: str, text: str) -> None:
+    def put(self, name: str, content: bytes) -> None:
         """Delivers one file and saves its receipt at once."""
-        content = text.encode()
         path = f"{self.folder}/{name}"
         done = deliver(self.workspace.store, path, content, self.manifest.files, name)
         if done is Delivered.KEPT_EDIT:
@@ -588,7 +588,7 @@ class Run:
         if problems := file_problems(files, wanted, sources_file):
             raise OwnerError(f"The edition failed its last check: {'; '.join(problems)}")
         for name, text in files.items():
-            self.put(name, text)
+            self.put(name, text.encode())
 
     def finish_edition(self) -> Outcome:
         manifest = self.manifest

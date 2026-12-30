@@ -3,15 +3,29 @@
 A batch is a research edition or one item from the inbox. Both keep their evidence the same way.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import datetime
 from urllib.parse import urlsplit
 
 from pydantic import Field
 
 from saket_os.errors import OwnerError
-from saket_os.evidence import Access, Claim, Confidence, Nature, Record, Source, SourceKind
-from saket_os.research.versions import FOLDER, latest_delivered, load_manifest
+from saket_os.evidence import (
+    Access,
+    Claim,
+    Confidence,
+    Nature,
+    Record,
+    Source,
+    SourceKind,
+    normalized,
+)
+from saket_os.research.versions import (
+    EDITION_NAME,
+    FOLDER,
+    latest_delivered,
+    load_manifest,
+)
 from saket_os.research.writing import LedgerLine, Material, presentation
 from saket_os.store import Store, load, save
 from saket_os.workspace import Workspace
@@ -121,8 +135,49 @@ def private_material(store: Store, batch: str) -> Material:
     return _read(store, batch, lambda _line: True)
 
 
+def _same_week(store: Store, batch: str) -> list[str]:
+    """The batch and, for an edition, all others of its week. They share their claims."""
+    if not EDITION_NAME.fullmatch(batch):
+        return [batch]
+    found = (n for n in store.names(FOLDER) if EDITION_NAME.fullmatch(n) and n[:10] == batch[:10])
+    return sorted({batch, *found})
+
+
+def corrections_for(store: Store, batch: str) -> dict[str, Correction]:
+    """The newest word on each claim, in whichever edition of the week the owner gave it.
+
+    Drafts and posts made from an earlier or a later edition must hear of it too.
+    """
+    newest: dict[str, Correction] = {}
+    for name in _same_week(store, batch):
+        for claim, change in (
+            load(store, _path(name), Corrections) or Corrections()
+        ).claims.items():
+            if claim not in newest or change.at > newest[claim].at:
+                newest[claim] = change
+    return newest
+
+
+def still_usable(
+    workspace: Workspace, batch: str, claims: Collection[str], written: datetime | None = None
+) -> bool:
+    """Whether an idea that rests on these claims may become something public.
+
+    An idea's own words can hold what was private, or what a claim said before it was corrected.
+    `written` is when the idea was, if not together with its edition.
+    """
+    manifest = load_manifest(workspace, batch) if written is None else None
+    since = written or (manifest.started if manifest else None)
+    changed = {
+        name
+        for name, change in corrections_for(workspace.store, batch).items()
+        if since and change.at > since
+    }
+    return set(claims) <= set(batch_material(workspace.store, batch).claims) - changed
+
+
 def corrected(store: Store, batch: str, claims: list[Claim]) -> dict[str, Claim]:
-    corrections = (load(store, _path(batch), Corrections) or Corrections()).claims
+    corrections = corrections_for(store, batch)
     current = {}
     for claim in claims:
         change = corrections.get(claim.id)
@@ -147,3 +202,30 @@ def correct(workspace: Workspace, batch: str, claim: str, text: str) -> None:
     corrections = load(workspace.store, _path(batch), Corrections) or Corrections()
     corrections.claims[claim] = Correction(text=text.strip(), at=workspace.now())
     save(workspace.store, _path(batch), corrections)
+
+
+def said_elsewhere(workspace: Workspace, batch: str, claim: str) -> list[tuple[str, str]]:
+    """Other claims of the week from the same words of the same page, with their editions.
+
+    An edition made whole again can word a fact differently, so its claim has another ID.
+    """
+    store = workspace.store
+    everything = {
+        name: _claims_in(store, name)
+        for name in _same_week(store, batch)
+        if store.read(f"{home(name)}/sources.jsonl") is not None
+    }
+    about = everything[batch][claim]
+    return [
+        (name, other)
+        for name, claims in everything.items()
+        for other, words in claims.items()
+        if other != claim and words == about
+    ]
+
+
+def _claims_in(store: Store, batch: str) -> dict[str, tuple[str, str]]:
+    """Each claim's page and the words it was taken from, before any correction."""
+    content = store.read(f"{home(batch)}/sources.jsonl") or b""
+    lines = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
+    return {claim.id: (line.id, normalized(claim.quote)) for line in lines for claim in line.claims}

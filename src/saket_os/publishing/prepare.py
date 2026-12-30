@@ -16,7 +16,7 @@ from saket_os.inbox.folder import file_checksum
 from saket_os.preferences import owners_voice
 from saket_os.providers import Request
 from saket_os.publishing.answers import PostText
-from saket_os.publishing.pictures import check_visual, is_visual, shown
+from saket_os.publishing.pictures import check_visual, is_visual, refuse_outdated, shown
 from saket_os.publishing.posts import (
     LONGEST,
     MOST_PICTURES,
@@ -301,6 +301,26 @@ def check_origin(workspace: Workspace, post: Post) -> None:
         check_video(Path(post.file), post.origin)
         project = opened(workspace, post.origin.name)
         check_facts(workspace, project, project.version(post.origin.version))
+
+
+def facts_hold(workspace: Workspace, post: Post) -> bool:
+    """Whether what it says is still what its sources say. It opens no picture and no video."""
+    origin = post.origin
+    try:
+        if not origin.batch:
+            project = opened(workspace, origin.name)
+            check_facts(workspace, project, project.version(origin.version))
+            return True
+        claims = dict(batch_material(workspace.store, origin.batch).claims)
+        if origin.visual:
+            refuse_outdated(workspace, origin.batch, origin.visual)
+        if origin.name == origin.visual:
+            return True
+        book = load_book(workspace.store, origin.batch)
+        draft = book.find(origin.name)
+        return state_of(workspace.store, book, draft, claims) is not DraftState.OUTDATED
+    except OwnerError:
+        return False
 
 
 def check_draft(workspace: Workspace, origin: Origin) -> None:

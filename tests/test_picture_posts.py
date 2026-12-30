@@ -16,6 +16,7 @@ from saket_os.publishing.pictures import how_many, opening_of
 from saket_os.publishing.posts import Picture, Post, Queue, State, load_queue, problems
 from saket_os.publishing.prepare import check_facts
 from saket_os.publishing.settings import PublishingSettings, Service
+from saket_os.research.ledger import correct
 from saket_os.research.versions import load_manifest, manifest_path
 from saket_os.settings import RunMode
 from saket_os.speech import Word
@@ -146,7 +147,7 @@ def test_a_corrected_fact_stops_the_carousel(told: Studio) -> None:
     approve(told, STORY)
     shelf = json.loads(told.world.store.text("visuals/2026-12-28/visuals.json"))
     claim = next(iter(shelf["visuals"][0]["versions"][-1]["claims"]))
-    assert main(["drafts", "correct", claim, "--withdraw"]) == 0
+    correct(told.world.workspace(), "2026-12-28", claim, "")
     assert told.run("send") == 1
     assert told.run("prepare", "story-1", "--channel", "instagram") == 1
     assert told.desk.posts == {}

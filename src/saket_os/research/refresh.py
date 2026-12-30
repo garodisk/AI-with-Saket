@@ -92,6 +92,10 @@ TITLES = {
 PROMPTS = {Component.X: "x_posts", Component.INSTAGRAM: "creators"}
 
 
+class NothingNewError(OwnerError):
+    """Everything worked, and there was nothing to add."""
+
+
 @dataclass(frozen=True)
 class Added:
     component: Component
@@ -230,7 +234,8 @@ class Refresh:
         run, store, base = self.run, self.workspace.store, self.base
         manifest, day = run.manifest, f"{self.workspace.now():%Y-%m-%d}"
         old = f"{FOLDER}/{base.edition}"
-        names = [name for name in store.names(old) if name not in OWN_FILES]
+        # Not only text: the owner may have put a picture there. The PDF is made again.
+        names = [n for n in store.names(old) if n not in OWN_FILES and not n.endswith(".pdf")]
         files = {name: store.read(f"{old}/{name}") or b"" for name in names}
         report = files["research.md"].decode()
         known = {line.id for line in ledger_lines(files["sources.jsonl"].decode())}
@@ -280,7 +285,7 @@ class Refresh:
         manifest.rewritten = ["research.md", "sources.jsonl", *rewritten]
         manifest.edits_left_behind = edited_files(self.workspace, base, rewritten)
         for name, content in files.items():
-            run.put(name, content.decode())
+            run.put(name, content)
 
     def _derived(self, news: Material, ledger: str, wanted: Collection[str]) -> dict[str, str]:
         """What rests on the research, written again from all of it."""
@@ -302,7 +307,7 @@ class Refresh:
             if line.kind == SourceKind.INSTAGRAM
             for claim in line.claims
         ]
-        ideas = run.step("ideas", Ideas, lambda: writer.ideas(learned))
+        ideas = run.step("ideas", Ideas, lambda: public.ideas(learned))
         carousels = run.step(
             "carousels", CarouselIdeas, lambda: public.carousels(looks_in_words(), learned)
         )
@@ -353,7 +358,9 @@ def refresh(
         raise (
             refused[0]
             if refused
-            else OwnerError(f"Nothing new was found, so {base.edition} stays the one that counts")
+            else NothingNewError(
+                f"Nothing new was found, so {base.edition} stays the one that counts"
+            )
         )
     work.write(parts)
     manifest.refreshed = [part.component for part in parts]

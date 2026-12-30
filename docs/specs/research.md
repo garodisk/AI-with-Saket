@@ -48,10 +48,10 @@ Two tools look where this program doesn't. Muse searches Instagram, and Grok sea
 - **Access:** the folder is read as a service account that only this folder is shared with, with a read-only token that ends after 15 minutes. There is no key. The normal sign-in stays as narrow as it was.
 - **Which edition:** the day in the file's name decides, or the day it was changed if the name has none. An edition uses reports up to its own last day, at most 14 days old, of days that no other week has used.
 - **Once:** the same words are saved once, whatever the file is called, and the same post in two files counts once, with the newest words. A file with `test` in its name is never used.
-- **Late or missing:** the edition is made without it, and that is a gap. No paid search takes its place. The next `research run` in the same week makes a [revision](#revisions) with it, without a second email.
+- **Late or missing:** the edition is made without it, and that is a gap. No paid search takes its place. The next `research run` in the same week makes a [revision](#revisions) with it, without a second email. If nothing in it can be used, that is no failure.
 - **Kept briefly:** an edition's copy of the posts is deleted when it is delivered, and the report itself after 28 days. What stays is the claims, each with the few words that support it.
 - **What it counts as:** a report is the tool's word, so its claims have low confidence and say so. On X, only posts with an address become evidence. What the tool says around them gives the web search leads.
-- **Bookmarks are private.** A post under a heading about bookmarks, in a list with that name or in a file with that name is marked. It can be in the private report. It never reaches the newsletter, a draft or a script, unless the open part of a report has the same post.
+- **Bookmarks are private.** A post under a heading about bookmarks, in a list with that name or in a file with that name is marked. It can be in the private report. It never reaches the newsletter, an idea, a draft or a script, unless the open part of a report has the same post. The names of earlier themes, which can come from one, are shown only to the private parts. Editions from before 2026-12-30 have ideas that may rest on one, so nothing public is made from those.
 
 ## Posts on X
 
@@ -114,7 +114,7 @@ A finished edition is never changed by the program. What renews it becomes a new
 
 - **A part at a time:** `research refresh` looks again at one or more of `news` (since the edition ended), `first-sources` (for its stories), `youtube`, `x` and `instagram`. Nothing else is collected or read again.
 - **What is written again:** the new claims join `sources.jsonl`, and a dated section joins `research.md`. The summary, trends, ideas and newsletter are written again from all claims. After Instagram alone, only the ideas are, for carousels too, because nothing else may rest on it. `learning.md` and `experiments.md` are copied.
-- **The owner's work:** `research.md` keeps their edits, and corrected or withdrawn claims stay so. Edits in a file that is written again stay in the older edition, and the manifest and the command name them.
+- **The owner's work:** `research.md` keeps their edits, and corrected or withdrawn claims stay so. A correction holds for every edition of its week, earlier and later ones and one made whole again, and the newest one counts. Edits in a file that is written again stay in the older edition, and the manifest and the command name them.
 - **Which one counts:** `editions/latest.json` names one edition for each week, the newest until the owner chooses another with `research use`. Drafts and posts are made from that one. `editions/history.md` lists every edition: what it came from, what was looked at, its claims, gaps and cost.
 - **Approvals:** if the newsletter was written again, posts made from the older one lose their approval. Other posts keep it. Going back with `research use` makes them valid again, but not approved.
 - **Cost:** `--estimate` says what the limits allow for that part. The manifest and the report hold what the revision itself used. `--paid` lets one refresh of `x` search X itself.

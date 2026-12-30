@@ -41,6 +41,7 @@ from saket_os.publishing.settings import (
     load_publishing_settings,
 )
 from saket_os.research.edition import run_edition
+from saket_os.research.ledger import correct
 from saket_os.research.settings import load_research_settings
 from saket_os.settings import RunMode
 from saket_os.video.commands import home, media_from, new_project, render
@@ -262,7 +263,9 @@ def test_a_draft_that_changed_or_has_a_corrected_fact_is_not_sent(studio: Studio
     assert studio.post().public.text == "The owner's new words"
     book = json.loads(studio.world.store.text("drafts/2026-12-28/drafts.json"))
     [claims] = [d["versions"][-1]["claims"] for d in book["drafts"] if d["id"] == "x-1"]
-    assert main(["drafts", "correct", next(iter(claims)), "--withdraw"]) == 0
+    # Straight in the record, as from another computer: no command took the approval back.
+    correct(studio.world.workspace(), "2026-12-28", next(iter(claims)), "")
+    assert studio.post().approved
     assert studio.run("send") == 1
     assert studio.run("prepare", "x-1", "--channel", "x") == 1
     assert studio.desk.posts == {}
