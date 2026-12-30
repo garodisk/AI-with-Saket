@@ -1,14 +1,17 @@
 """Reads public pages chosen by feeds and models, so every address and page is untrusted."""
 
 import ipaddress
+import re
 import socket
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 import trafilatura
+from pydantic import BaseModel
 
 from saket_os.http import trusted_certificates
 
@@ -31,6 +34,11 @@ class PageError(Exception):
 class Page:
     url: str
     content: bytes
+
+
+class Link(BaseModel):
+    words: str  # what the page calls it
+    url: str
 
 
 class Web(Protocol):
@@ -133,3 +141,35 @@ def readable_text(page: Page, limit: int) -> str:
         page.content, url=page.url, include_comments=False, include_tables=True
     )
     return (text or "").strip()[:limit]
+
+
+LINK = re.compile(r"\[([^\[\]]*)\]\((https?://[^)\s]+)\)")
+PICTURE = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".mp4")
+
+
+def links_in(page: Page) -> list[Link]:
+    """The links to other sites inside the article itself, without menus and adverts."""
+    text = trafilatura.extract(
+        page.content, url=page.url, include_comments=False, include_links=True
+    )
+    own = (urlsplit(page.url).hostname or "").removeprefix("www.")
+    found: dict[str, Link] = {}
+    for words, url in LINK.findall(text or ""):
+        address = canonical_url(url)
+        host = urlsplit(address).hostname or ""
+        if not host or host == own or host.endswith(f".{own}") or own.endswith(f".{host}"):
+            continue
+        if not urlsplit(address).path.lower().endswith(PICTURE):
+            found.setdefault(address, Link(words=words.strip()[:200], url=address))
+    return list(found.values())
+
+
+def page_facts(page: Page) -> tuple[str, date | None]:
+    """The page's title and day, if it says them."""
+    tree = trafilatura.load_html(page.content)
+    known = trafilatura.extract_metadata(tree, default_url=page.url) if tree is not None else None
+    try:
+        day = date.fromisoformat(known.date) if known and known.date else None
+    except ValueError:
+        day = None
+    return (known.title or "" if known else ""), day

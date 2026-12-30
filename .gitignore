@@ -26,8 +26,9 @@ auth.json
 .claude/worktrees/
 CLAUDE.local.md
 
-# Local data, reports and media
+# Local data, reports, preferences and media
 /data/
+preferences.json
 /inbox/
 /reports/
 /exports/

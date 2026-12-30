@@ -8,7 +8,8 @@ from datetime import UTC, datetime
 
 from saket_os.editions import NEW_YORK
 from saket_os.errors import OwnerError
-from saket_os.publishing.by_hand import as_page
+from saket_os.options import add_mode
+from saket_os.publishing.by_hand import as_page, package
 from saket_os.publishing.posts import (
     PAUSED,
     Paused,
@@ -23,18 +24,19 @@ from saket_os.publishing.posts import (
 from saket_os.publishing.prepare import Wanted, check_origin, is_open, prepare
 from saket_os.publishing.send import Sender, approve, up_to_date, with_destination
 from saket_os.publishing.settings import (
+    Route,
     Send,
     Service,
     load_publishing_settings,
 )
 from saket_os.research.answers import Audience
-from saket_os.research.commands import add_mode
 from saket_os.safe_log import Event, PublicId, log, log_error, show_private
 from saket_os.settings import RunMode
 from saket_os.store import save
+from saket_os.video.deliver import note_approvals
 from saket_os.workspace import Workspace, open_workspace
 
-WENT_WRONG = {State.UNCERTAIN, State.REFUSED, State.PREPARED}
+WENT_WRONG = {State.UNCERTAIN, State.REFUSED, State.PREPARED, State.SENDING}
 
 
 def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -56,8 +58,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
         time.add_argument("--at", type=moment, help='New York time, such as "2026-12-30 18:00"')
         return time
 
-    new = action("prepare", "make a post from a draft or a video", run_prepare)
-    new.add_argument("piece", help="a draft such as linkedin-1, or a video project")
+    new = action("prepare", "make a post from a draft, a visual or a video", run_prepare)
+    new.add_argument("piece", help="a draft such as linkedin-1, a visual or a video project")
+    new.add_argument("--visual", help="the pictures that go with a draft, such as carousel-1")
     new.add_argument("--channel", required=True, help="a name from config/publishing.toml")
     new.add_argument("--edition", help="its date, or an inbox item's name. For a draft")
     new.add_argument("--version", type=int, help="which version of a video. The newest if left out")
@@ -73,8 +76,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     action("drop", "remove a post that wasn't sent", run_drop, post=True)
     send = action("send", "send every approved post, or one", run_send)
     send.add_argument("post", nargs="?")
-    action("check", "ask Buffer what became of the posts it has", run_check)
-    action("retry", "try an uncertain post again, after looking in Buffer", run_retry, post=True)
+    send.add_argument("--code", help="approve exactly this first, from `saket publish show`")
+    action("check", "ask Buffer and YouTube what became of the posts", run_check)
+    action("retry", "try an uncertain post again, after looking there", run_retry, post=True)
     action("copy", "print a post that goes by hand, ready to paste", run_copy, post=True)
     done = action("done", "say that it is out: made by hand, or found there", run_done, post=True)
     done.add_argument("--url", required=True, help="its public address")
@@ -87,7 +91,7 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
         switch = actions.add_parser(name, help=text)
         switch.add_argument("--mode", type=RunMode, choices=list(RunMode), required=True)
         switch.set_defaults(run=run)
-    action("channels", "list the channels Buffer has", run_channels)
+    action("channels", "list the channels it can reach", run_channels)
 
 
 def moment(text: str) -> datetime:
@@ -117,7 +121,13 @@ def described(post: Post) -> str:
     """Everything that is approved, and nothing that isn't."""
     public = post.public
     account = public.account or "no account chosen yet"
+    straight = public.through is Route.YOUTUBE
+    how = f"{public.send.value}, {public.visibility.value}"
     when = "the queue's next free place"
+    if straight and public.send is Send.DRAFT:
+        how, when = "uploaded as private", "when you make it public in YouTube Studio"
+    elif straight:
+        how, when = f"straight to YouTube, {public.visibility.value}", "as soon as it is sent"
     if public.send is Send.BY_HAND:
         when = "when you post it"
     elif public.when:
@@ -125,7 +135,7 @@ def described(post: Post) -> str:
     lines = [
         f"Post:       {post.id}",
         f"Channel:    {public.channel} ({public.service.value}, {account})",
-        f"How:        {public.send.value}, {public.visibility.value}",
+        f"How:        {how}",
         f"Time:       {when}",
         f"From:       {post.origin.batch or 'video'} {post.origin.name}, v{post.origin.version}",
         f"Label:      {'made with AI' if public.made_with_ai else 'none'}",
@@ -134,6 +144,11 @@ def described(post: Post) -> str:
         lines.append(f"State:      {post.state.value} {post.url}".rstrip())
     if post.file:
         lines.append(f"Video:      {post.file}")
+    if public.document_title:
+        lines.append(f"Document:   {post.files[0]}, with the title {public.document_title!r}")
+    for number, (file, picture) in enumerate(zip(post.files, public.pictures, strict=False), 1):
+        lines.append(f"Picture {number}:  {file}\n            {picture.alt_text}")
+    lines += [f"Check:      {doubt}" for doubt in post.to_check]
     if post.problem:
         lines.append(f"Problem:    {post.problem}")
     has_title = public.service in (Service.YOUTUBE, Service.SUBSTACK)
@@ -164,17 +179,27 @@ def run_prepare(options: argparse.Namespace) -> int:
         when=options.at,
         audience=options.audience or Audience.GENERAL,
         again=options.again,
+        visual=options.visual,
     )
     with alone(workspace.local):
         queue = load_queue(workspace.store)
         post = prepare(workspace, queue, wanted, channel)
         # A dry run sends nothing, so it needs no Buffer key.
         if channel.send is not Send.BY_HAND and workspace.mode is not RunMode.DRY_RUN:
-            post.public = with_destination(post.public, settings, workspace.publisher())
+            straight = channel.through is Route.YOUTUBE
+            there = workspace.uploader() if straight else workspace.publisher()
+            post.public = with_destination(post.public, settings, there)
         save_queue(workspace.store, queue)
     _log(post)
-    show_private(described(post))
+    _show(workspace, post)
     return 0
+
+
+def _show(workspace: Workspace, post: Post) -> None:
+    show_private(described(post))
+    if post.files:
+        folder = post.files[0].rsplit("/", 1)[0]
+        show_private(f"Look at the files: {workspace.store.link(folder)}")
 
 
 def run_list(options: argparse.Namespace) -> int:
@@ -184,8 +209,9 @@ def run_list(options: argparse.Namespace) -> int:
 
 
 def run_show(options: argparse.Namespace) -> int:
-    post = load_queue(open_workspace(options.mode).store).find(options.post)
-    show_private(described(up_to_date(post, load_publishing_settings()) if is_open(post) else post))
+    workspace = open_workspace(options.mode)
+    post = load_queue(workspace.store).find(options.post)
+    _show(workspace, up_to_date(post, load_publishing_settings()) if is_open(post) else post)
     return 0
 
 
@@ -196,12 +222,14 @@ def run_approve(options: argparse.Namespace) -> int:
         if not sys.stdin.isatty():
             raise OwnerError("Add --code, from `saket publish show`")
         post = up_to_date(load_queue(workspace.store).find(options.post), settings)
-        show_private(described(post))
+        _show(workspace, post)
         if input("\nPublish exactly this? Type yes: ").strip().casefold() != "yes":
             raise OwnerError("Not approved")
         code = post.code
     with alone(workspace.local):
         post = approve(workspace, settings, options.post, code)
+        if post.file:
+            note_approvals(workspace, post.origin.name)
     _log(post)
     return 0
 
@@ -265,9 +293,19 @@ def _sender(options: argparse.Namespace) -> Generator[Sender]:
         yield Sender(workspace, workspace.publisher(), settings, _report)
 
 
+def _note_videos(sender: Sender) -> None:
+    for name in {post.origin.name for post in sender.queue.posts if post.file}:
+        note_approvals(sender.workspace, name)
+
+
 def run_send(options: argparse.Namespace) -> int:
+    if options.code:
+        if not options.post:
+            raise OwnerError("A code is for one post, so name it")
+        run_approve(options)
     with _sender(options) as sender:
         done = sender.send(options.post)
+        _note_videos(sender)
     log(Event.PUBLISH, posts=done.total(), **{state.value: count for state, count in done.items()})
     return 1 if any(done[state] for state in WENT_WRONG) else 0
 
@@ -276,6 +314,7 @@ def run_check(options: argparse.Namespace) -> int:
     with _sender(options) as sender:
         waiting = [post for post in sender.queue.posts if post.state is not State.PUBLISHED]
         done = sender.check()
+        _note_videos(sender)
     for post in waiting:
         if post.state is State.PUBLISHED:
             show_private(f"{post.id}: {post.url or 'published, without an address'}")
@@ -293,17 +332,20 @@ def run_copy(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
     post = load_queue(workspace.store).find(options.post)
     if post.public.send is not Send.BY_HAND:
-        raise OwnerError("That post goes through Buffer. Use `saket publish approve` and `send`")
+        raise OwnerError("That post doesn't go by hand. Use `saket publish approve` and `send`")
     check_origin(workspace, post)
     refuse(problems(post.public))
     if post.about.format == "newsletter":
         path = f"publishing/{post.id}.html"
-        workspace.local.write(path, as_page(post.public).encode())
+        workspace.local.write(path, as_page(post.public.title, post.public.text).encode())
         show_private(
             f"Open this in a browser, select all, copy and paste:\n{_place(workspace, path)}"
         )
     else:
         show_private(post.public.text)
+    if post.files:
+        folder = package(workspace, post)
+        show_private(f"\nThe files, the words and how to post them: {workspace.store.link(folder)}")
     if post.file:
         show_private(f"\nVideo: {post.file}")
     return 0
@@ -323,7 +365,7 @@ def run_done(options: argparse.Namespace) -> int:
         queue = load_queue(workspace.store)
         post = queue.find(options.post)
         if post.public.send is not Send.BY_HAND and post.state is not State.UNCERTAIN:
-            raise OwnerError("That goes through Buffer. `saket publish check` finds its address")
+            raise OwnerError("The program sends that one. `saket publish check` finds its address")
         post.state, post.url = State.PUBLISHED, options.url
         post.published = options.at or post.published or workspace.now()
         save_queue(workspace.store, queue)
@@ -345,7 +387,11 @@ def run_resume(options: argparse.Namespace) -> int:
 
 
 def run_channels(options: argparse.Namespace) -> int:
-    for channel in open_workspace(options.mode).publisher().channels():
+    workspace = open_workspace(options.mode)
+    for channel in workspace.publisher().channels():
         state = "" if channel.working else " (must be connected again)"
         show_private(f"{channel.service}: {channel.name}{state}")
+    if any(c.through is Route.YOUTUBE for c in load_publishing_settings().channels.values()):
+        for channel in workspace.uploader().channels():
+            show_private(f"{channel.service}, straight there: {channel.name}")
     return 0

@@ -7,14 +7,19 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from saket_os.alerts import Attachment
 from saket_os.editions import NEW_YORK
 from saket_os.inbox.folder import MadeUpInbox
 from saket_os.made_up.media import MadeUpAvatars, MadeUpSpeech
 from saket_os.made_up.models import ANSWERS, FakeProvider
 from saket_os.made_up.pages import MadeUpWeb
 from saket_os.made_up.publisher import MadeUpPublisher
+from saket_os.made_up.x import MadeUpX
+from saket_os.made_up.youtube import MadeUpYouTube
 from saket_os.providers import Budget, Metered, Provider, ProviderError, Request, Result, Usage
+from saket_os.research.settings import ResearchSettings
 from saket_os.settings import Job, RunMode
+from saket_os.spending import Account, load_spending_settings
 from saket_os.store import LocalStore
 from saket_os.workspace import Workspace
 
@@ -40,6 +45,14 @@ class MemoryStore:
         self.files[path] = content
         self.written.append(path)
 
+    def write_file(self, path: str, file: Path) -> None:
+        self.write(path, file.read_bytes())
+
+    def fetch_file(self, path: str, to: Path) -> bool:
+        if path in self.files:
+            to.write_bytes(self.files[path])
+        return path in self.files
+
     def names(self, folder: str) -> list[str]:
         inside = [
             name.removeprefix(f"{folder}/") for name in self.files if name.startswith(f"{folder}/")
@@ -56,12 +69,14 @@ class MemoryStore:
 @dataclass
 class Mailbox:
     sent: list[tuple[str, str]] = field(default_factory=list)
+    attached: list[Attachment | None] = field(default_factory=list)
     error: Exception | None = None
 
-    def send(self, subject: str, body: str) -> None:
+    def send(self, subject: str, body: str, attachment: Attachment | None = None) -> None:
         if self.error:
             raise self.error
         self.sent.append((subject, body))
+        self.attached.append(attachment)
 
 
 @dataclass
@@ -91,9 +106,12 @@ class World:
     missing: set[Job] = field(default_factory=set)
     web: Any = None
     inbox: Any = None
+    reports: Any = None
     speech: Any = None
     avatars: Any = None
     publisher: Any = None
+    x: Any = None
+    youtube: Any = None
     local: Path = Path("absent")  # a test that makes videos gives a folder
 
     def now(self) -> datetime:
@@ -118,13 +136,23 @@ class World:
             self.mail,
             make,
             lambda: self.inbox or MadeUpInbox(self.now),
+            lambda: self.reports,
             lambda: self.speech or MadeUpSpeech(),
             lambda: self.avatars or MadeUpAvatars(),
             lambda: self.publisher or MadeUpPublisher(self.now),
+            lambda: self.x or MadeUpX(self.now),
+            lambda: self.youtube or MadeUpYouTube(),
             LocalStore(self.local),
             LocalStore(self.local),
+            lambda service: Account(service, load_spending_settings(), self.store, self.now),
             self.now,
         )
+
+
+def paid_x(settings: ResearchSettings) -> ResearchSettings:
+    """With the two searches that cost money, which the tracked settings leave off."""
+    use = settings.use.model_copy(update={"paid_x_api": True, "paid_x_search": True})
+    return settings.model_copy(update={"use": use})
 
 
 def made_up(shape: type[BaseModel], request: Request[Any]) -> Any:

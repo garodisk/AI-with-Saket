@@ -6,6 +6,7 @@ Write $count different posts for X from the claims in the material.
 - Name the audience each one is for: general, professionals or engineers.
 - Never write that the author tried, saw, built or was told something, unless the owner's notes say so.
 - If the material has notes from the owner, they are the heart of it. Keep the owner's view and way of saying it, and let the other claims support or question it. Claims marked as the owner's own are opinions or experiences: write them as "I think" or "I", never as established facts.
+- `earlier_drafts_the_owner_liked` show the tone, the length and the build they like. Take no fact, figure or sentence from them.
 
 Voice:
 

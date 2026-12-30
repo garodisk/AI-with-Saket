@@ -1,0 +1,17 @@
+# The most each paid service may cost in a calendar month, in US dollars.
+#
+# A paid service that isn't listed can't be used at all. Set the same limit at the service
+# itself, with automatic recharge off: docs/SETUP.md says where.
+
+warn_from = 0.8   # say so once this share of a limit is used
+
+[monthly_usd]
+x = 5             # the X API
+openrouter = 5
+
+[x_prices]
+# From https://docs.x.com/x-api/getting-started/pricing. X doesn't report what a request cost,
+# so it is worked out from these. An author that comes with a post is charged too. Asking again
+# for the same post or author on one UTC day is charged once.
+usd_per_post = 0.005
+usd_per_author = 0.010

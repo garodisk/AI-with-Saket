@@ -1,6 +1,5 @@
 """Grok, over its Responses API. It is used only to search X, and every search costs money."""
 
-import json
 from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
@@ -17,8 +16,8 @@ from saket_os.providers.base import (
     Usage,
     checked,
     prompt,
-    strict_schema,
 )
+from saket_os.providers.responses import text_and_citations, text_format
 from saket_os.settings import JobSettings
 
 ADDRESS = "https://api.grok.com/v1/responses"
@@ -58,13 +57,7 @@ class GrokProvider:
             "max_turns": MAX_TURNS,
             "max_output_tokens": MAX_OUTPUT_TOKENS,
             "store": False,
-            "text": {
-                "format": {
-                    "type": "json_schema",
-                    "name": "answer",
-                    "schema": strict_schema(request.output),
-                }
-            },
+            "text": text_format(request.output),
         }
         # Never repeated by itself: a request that timed out may already have been charged.
         answer = self.http.json(
@@ -76,7 +69,7 @@ class GrokProvider:
             timeout=self.settings.timeout_minutes * 60,
         )
         usage = self._usage(answer)
-        text, cited = _text_and_citations(answer)
+        text, cited = text_and_citations(answer)
         if not text:
             raise CostlyError("grok gave no answer", usage)
         return Result(checked("grok", request.output, text, usage), usage, cited)
@@ -90,19 +83,3 @@ class GrokProvider:
             cap = self.settings.max_usd_per_run or Decimal(0)
             raise CostlyError("grok didn't report its cost", Usage(1, read, wrote, cap))
         return Usage(1, read, wrote, Decimal(ticks) / TICKS_PER_USD)
-
-
-def _text_and_citations(answer: dict[str, Any]) -> tuple[str, frozenset[str]]:
-    texts: list[str] = []
-    cited = {url for url in answer.get("citations") or [] if isinstance(url, str)}
-    for item in answer.get("output") or []:
-        for part in (item.get("content") or []) if item.get("type") == "message" else []:
-            if part.get("type") == "output_text":
-                texts.append(part.get("text", ""))
-                cited |= {note["url"] for note in part.get("annotations") or [] if "url" in note}
-    text = "".join(texts)
-    try:
-        json.loads(text)
-    except ValueError:
-        return "", frozenset(cited)
-    return text, frozenset(cited)

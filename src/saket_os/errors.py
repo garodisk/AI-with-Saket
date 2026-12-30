@@ -5,12 +5,20 @@ class OwnerError(Exception):
     """
 
 
+class MissingError(OwnerError):
+    """A credential that this command needs isn't set here."""
+
+
 class ServiceError(OwnerError):
     """An outside service refused a request or couldn't be reached."""
 
     def __init__(self, service: str, problem: str, status: int | None = None) -> None:
         super().__init__(f"{service} {problem}" + (f" (HTTP {status})" if status else ""))
         self.status = status
+
+
+class NotSentError(ServiceError):
+    """The request certainly never left, so sending it again is safe."""
 
 
 class UncertainError(ServiceError):

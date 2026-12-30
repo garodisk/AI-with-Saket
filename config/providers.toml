@@ -2,9 +2,10 @@
 #
 #   auth = "subscription"  a personal plan (claude, or codex on a Mac)
 #   auth = "free_key"      an API key with no billing behind it (gemini)
-#   auth = "paid_key"      an API key that costs money. Needs max_usd_per_run
+#   auth = "paid_key"      an API key that costs money. Needs max_usd_per_run, and a monthly
+#                          limit under the provider's name in config/spending.toml
 #
-# model is optional. Without it, the provider's own default is used.
+# model is optional, except for openrouter. Without it, the provider's own default is used.
 # codex and gemini with a paid_key also need input_usd_per_million and output_usd_per_million.
 
 [jobs.write]
@@ -20,6 +21,26 @@ provider = "gemini"
 auth = "free_key"
 
 [jobs.search_x]
-provider = "grok"
+provider = "openrouter"
+model = "x-ai/grok-4.3"
 auth = "paid_key"
-max_usd_per_run = 0.75
+max_usd_per_run = 0.60
+
+# The words and structure of carousels, diagrams and charts. Code draws them.
+[jobs.design]
+provider = "codex"
+auth = "subscription"
+
+# Editing decisions for videos: which take, what to cut, and what a request means.
+[jobs.edit]
+provider = "codex"
+auth = "subscription"
+
+# On GitHub, instead of the above. A ChatGPT plan can't sign in there, so the Claude plan does it.
+[cloud.design]
+provider = "claude"
+auth = "subscription"
+
+[cloud.edit]
+provider = "claude"
+auth = "subscription"

@@ -13,6 +13,7 @@ from saket_os.providers.base import (
     ProviderError,
     Request,
     Result,
+    UnknownCostError,
     Usage,
     checked,
     prompt,
@@ -48,7 +49,9 @@ class ClaudeProvider:
         except ValueError:
             answer = None
         if not isinstance(answer, dict):
-            raise ProviderError(f"claude stopped with code {finished.code} and no answer")
+            raise UnknownCostError(f"claude stopped with code {finished.code} and no answer")
+        if self.settings.auth is Auth.PAID_KEY and answer.get("total_cost_usd") is None:
+            raise UnknownCostError("claude didn't say what its answer cost")
         usage = self._usage(answer)
         if answer.get("is_error") or "structured_output" not in answer:
             status = answer.get("api_error_status")
@@ -80,4 +83,15 @@ class ClaudeProvider:
         # On a plan the tool still reports an API price, but nothing is charged.
         paid = self.settings.auth is Auth.PAID_KEY
         cost = Decimal(str(answer.get("total_cost_usd") or 0)) if paid else Decimal(0)
-        return Usage(1, read, int(counts.get("output_tokens") or 0), cost)
+        said = answer.get("total_cost_usd")
+        worth = None if paid or said is None else Decimal(str(said))
+        wrote = int(counts.get("output_tokens") or 0)
+        return Usage(1, read, wrote, cost, _model(answer) or self.settings.model or "", worth)
+
+
+def _model(answer: dict[str, object]) -> str:
+    """The one that wrote the most. The tool may use a small one for its own chores."""
+    models = answer.get("modelUsage")
+    if not isinstance(models, dict) or not models:
+        return ""
+    return str(max(models, key=lambda name: (models[name] or {}).get("outputTokens") or 0))

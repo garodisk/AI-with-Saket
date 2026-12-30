@@ -4,18 +4,23 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
-from saket_os.errors import OwnerError, ServiceError, UncertainError
+from saket_os.errors import MissingError, OwnerError, ServiceError, UncertainError
 from saket_os.publishing.buffer import (
     BufferState,
+    Channel,
     Publisher,
     RefusedError,
     the_channel,
 )
+from saket_os.publishing.pictures import stored
 from saket_os.publishing.posts import (
     Post,
     Public,
     State,
+    Upload,
+    approved_files,
     is_paused,
     load_queue,
     problems,
@@ -24,12 +29,18 @@ from saket_os.publishing.posts import (
     with_channel,
 )
 from saket_os.publishing.prepare import check_origin, is_open
-from saket_os.publishing.settings import PublishingSettings, Send
+from saket_os.publishing.settings import PublishingSettings, Route, Send
+from saket_os.safe_log import show_private
 from saket_os.settings import RunMode
 from saket_os.store import checksum
 from saket_os.workspace import Workspace
 
 TOO_MANY_REQUESTS = 429
+REFUSALS = {400, 401, 403, 413}  # to an upload. 404 means that its session is over
+
+
+class HasChannels(Protocol):
+    def channels(self) -> list[Channel]: ...
 
 
 class PausedError(OwnerError):
@@ -84,26 +95,29 @@ class Sender:
         check_origin(self.workspace, post)
         refuse(problems(post.public))
         self._stop_if_late(post)
-        public = with_destination(public, self.settings, self.publisher)
+        public = with_destination(public, self.settings, self._accounts(public))
         if public != post.public:
             post.public = public
             self._withdraw_approval(post)
             raise OwnerError("It would go to another account now. Look at it and approve again")
-        if post.file and not post.asset:
-            film = Path(post.file).read_bytes()
-            if checksum(film) != public.file_checksum:
-                raise OwnerError("The video isn't the one that was approved. Render it again first")
-            seconds = self.settings.most_wait_minutes * 60
-            post.asset = self.publisher.upload(Path(post.file).name, film, seconds)
-            self.save()
-            # That can take minutes, so look at the clock and the switch again.
-            self._stop_if_late(post)
-            self._stop_if_paused()
+        files = self._files(post)
+        if public.through is Route.YOUTUBE:
+            self._straight_to_youtube(post, len(files[0][1]))
+            return
+        for name, content in files:
+            if checksum(content) not in post.uploaded:
+                seconds = self.settings.most_wait_minutes * 60
+                post.uploaded[checksum(content)] = self.publisher.upload(name, content, seconds)
+                self.save()
+                # That can take minutes, so look at the clock and the switch again.
+                self._stop_if_late(post)
+                self._stop_if_paused()
+        assets = [post.uploaded[checksum(content)] for _, content in files]
         post.state, post.attempted, post.problem = State.SENDING, self.workspace.now(), ""
         self.save()
         try:
-            post.buffer_id = self.publisher.create(public.destination, public, post.asset)
-            post.state = State.IN_BUFFER
+            post.buffer_id = self.publisher.create(public.destination, public, assets)
+            post.state = State.HANDED_OVER
         except UncertainError:
             post.state = State.UNCERTAIN
             raise
@@ -118,6 +132,41 @@ class Sender:
             raise
         finally:
             self.save()
+
+    def _accounts(self, public: Public) -> HasChannels:
+        return self.workspace.uploader() if public.through is Route.YOUTUBE else self.publisher
+
+    def _straight_to_youtube(self, post: Post, size: int) -> None:
+        """The upload is what publishes. Its session is saved before the first byte goes out."""
+        uploader = self.workspace.uploader()
+        if post.upload is None or post.upload.code != post.code:
+            address = uploader.start(post.public, size)
+            post.upload = Upload(address=address, size=size, code=post.code)
+        self._stop_if_paused()
+        post.state, post.attempted, post.problem = State.SENDING, self.workspace.now(), ""
+        self.save()
+        try:
+            post.buffer_id = uploader.send(post.upload.address, Path(post.file))
+            post.state = State.HANDED_OVER
+        except ServiceError as error:
+            if error.status not in REFUSALS:
+                post.state = State.UNCERTAIN  # the next `send` or `check` asks how much arrived
+                raise
+            post.state, post.problem, post.upload = State.REFUSED, str(error), None
+            self._withdraw_approval(post)
+            raise
+        finally:
+            self.save()
+
+    def _files(self, post: Post) -> list[tuple[str, bytes]]:
+        """What goes with the words, in order, after making sure it is what was approved."""
+        public = post.public
+        if post.file:
+            film = Path(post.file).read_bytes()
+            if checksum(film) != public.file_checksum:
+                raise OwnerError("The video isn't the one that was approved. Render it again first")
+            return [(Path(post.file).name, film)]
+        return stored(self.workspace, post.files, approved_files(public))
 
     def _stop_if_paused(self) -> None:
         if is_paused(self.workspace.store):
@@ -140,6 +189,9 @@ class Sender:
         known = {post.buffer_id for post in self.queue.posts if post.buffer_id}
         for post in lost:
             post.state = State.UNCERTAIN
+            if post.public.through is Route.YOUTUBE:
+                self._ask_youtube(post)
+                continue
             since = post.attempted or post.made
             found = [
                 name
@@ -147,28 +199,46 @@ class Sender:
                 if name not in known
             ]
             if found:
-                post.state, post.buffer_id = State.IN_BUFFER, found[0]
+                post.state, post.buffer_id = State.HANDED_OVER, found[0]
                 known.add(found[0])
         self.save()
 
+    def _ask_youtube(self, post: Post) -> None:
+        if post.upload is None:
+            return
+        try:
+            video = self.workspace.uploader().finished(post.upload.address, post.upload.size)
+        except (ServiceError, MissingError):
+            return  # the session is over or nobody answers, so the owner looks in YouTube Studio
+        if video:
+            post.state, post.buffer_id = State.HANDED_OVER, video
+        else:
+            post.state = State.PREPARED  # a part is there, so nothing exists. `send` goes on
+
     def retry(self, name: str) -> Post:
-        """For the owner, after looking in Buffer. The post needs a new approval."""
+        """For the owner, after looking in Buffer or YouTube. It needs a new approval."""
         self.reconcile()
         post = self.queue.find(name)
         if post.state is not State.UNCERTAIN:
             raise OwnerError("Only an uncertain post can be tried again, and this one isn't")
-        post.state = State.PREPARED
+        post.state, post.upload = State.PREPARED, None
         self._withdraw_approval(post)
         return post
 
     def check(self) -> Counter[State]:
-        """Asks Buffer what became of the posts it has."""
+        """Asks Buffer and YouTube what became of the posts they have."""
         self.reconcile()
         done: Counter[State] = Counter()
         for post in self.queue.posts:
-            if post.state is not State.IN_BUFFER:
+            if post.state is not State.HANDED_OVER:
                 continue
-            seen = self.publisher.look(post.buffer_id)
+            straight = post.public.through is Route.YOUTUBE
+            try:
+                there = self.workspace.uploader() if straight else self.publisher
+            except MissingError:
+                show_private(f"{post.id} wasn't looked at. That needs the sign-in to YouTube")
+                continue
+            seen = there.look(post.buffer_id)
             match seen.state:
                 case BufferState.PUBLISHED:
                     post.state, post.url, post.published = (
@@ -196,10 +266,10 @@ def up_to_date(post: Post, settings: PublishingSettings) -> Post:
     return post
 
 
-def with_destination(public: Public, settings: PublishingSettings, publisher: Publisher) -> Public:
+def with_destination(public: Public, settings: PublishingSettings, there: HasChannels) -> Public:
     """The same content, with the account it would reach right now."""
     channel = settings.channels[public.channel]
-    found = the_channel(publisher.channels(), channel.service, channel.name)
+    found = the_channel(there.channels(), channel.service, channel.name)
     return public.model_copy(update={"account": found.name, "destination": found.id})
 
 

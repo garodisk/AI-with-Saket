@@ -1,5 +1,6 @@
 """Reads the tracked settings in config/. Each area defines its own model and loads it here."""
 
+import os
 import tomllib
 from decimal import Decimal
 from enum import StrEnum
@@ -31,6 +32,8 @@ class Job(StrEnum):
     SEARCH_WEB = "search_web"
     WATCH_VIDEO = "watch_video"
     SEARCH_X = "search_x"
+    DESIGN = "design"
+    EDIT = "edit"
 
 
 class ProviderName(StrEnum):
@@ -38,6 +41,7 @@ class ProviderName(StrEnum):
     CODEX = "codex"
     GEMINI = "gemini"
     GROK = "grok"
+    OPENROUTER = "openrouter"
 
 
 class Auth(StrEnum):
@@ -51,13 +55,15 @@ SUPPORTED_AUTH = {
     ProviderName.CODEX: {Auth.SUBSCRIPTION, Auth.PAID_KEY},
     ProviderName.GEMINI: {Auth.FREE_KEY, Auth.PAID_KEY},
     ProviderName.GROK: {Auth.PAID_KEY},
+    ProviderName.OPENROUTER: {Auth.PAID_KEY},
 }
 
 SUPPORTED_JOBS = {
-    ProviderName.CLAUDE: {Job.WRITE, Job.SEARCH_WEB},
-    ProviderName.CODEX: {Job.WRITE, Job.SEARCH_WEB},
-    ProviderName.GEMINI: {Job.WRITE, Job.WATCH_VIDEO},
+    ProviderName.CLAUDE: {Job.WRITE, Job.SEARCH_WEB, Job.DESIGN, Job.EDIT},
+    ProviderName.CODEX: {Job.WRITE, Job.SEARCH_WEB, Job.DESIGN, Job.EDIT},
+    ProviderName.GEMINI: {Job.WRITE, Job.WATCH_VIDEO, Job.DESIGN, Job.EDIT},
     ProviderName.GROK: {Job.SEARCH_X},
+    ProviderName.OPENROUTER: {Job.WRITE, Job.SEARCH_X, Job.DESIGN, Job.EDIT},
 }
 
 # These report tokens but not a price, so a cap needs the price from the settings.
@@ -84,6 +90,8 @@ class JobSettings(SettingsModel):
             return self
         if self.max_usd_per_run is None:
             raise ValueError("a paid_key needs max_usd_per_run")
+        if self.provider is ProviderName.OPENROUTER and not self.model:
+            raise ValueError("openrouter needs a model, such as x-ai/grok-4.3")
         if self.provider in NEEDS_PRICES and not all(prices):
             raise ValueError(
                 f"a paid_key for {self.provider} needs input_usd_per_million "
@@ -94,13 +102,17 @@ class JobSettings(SettingsModel):
 
 class ProviderSettings(SettingsModel):
     jobs: dict[Job, JobSettings]
+    cloud: dict[Job, JobSettings] = Field(default_factory=dict)  # instead of those, on GitHub
 
     @model_validator(mode="after")
     def every_provider_can_do_its_job(self) -> Self:
-        for job, chosen in self.jobs.items():
+        for job, chosen in [*self.jobs.items(), *self.cloud.items()]:
             if job not in SUPPORTED_JOBS[chosen.provider]:
                 raise ValueError(f"{chosen.provider} can't do {job}")
         return self
+
+    def on_github(self) -> Self:
+        return self.model_copy(update={"jobs": self.jobs | self.cloud})
 
     def for_job(self, job: Job) -> JobSettings:
         if job not in self.jobs:
@@ -125,4 +137,5 @@ def load_settings[Model: SettingsModel](path: Path, model: type[Model]) -> Model
 
 
 def load_provider_settings(path: Path = PROVIDERS_FILE) -> ProviderSettings:
-    return load_settings(path, ProviderSettings)
+    settings = load_settings(path, ProviderSettings)
+    return settings.on_github() if os.environ.get("GITHUB_ACTIONS") == "true" else settings

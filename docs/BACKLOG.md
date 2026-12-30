@@ -10,42 +10,57 @@ Types: `bug`, `request`, `experiment`, `limit`.
 
 ## Now
 
-Nothing yet.
+| # | Type | Added | What | Done when |
+|---|---|---|---|---|
+| 22 | request | 2026-12-28 | Compare the baseline edition with one from the improved research | The owner says which is more useful, and why |
+| 23 | experiment | 2026-12-28 | Compare the price of X searches with X's console. X's own count of posts is the same as ours, and its price page says authors are charged too, but its API doesn't tell the amount | The amount in the console matches ours: $0.93 for the searches of 2026-12-28 |
+| 24 | experiment | 2026-12-28 | Check whether the posts Grok finds through OpenRouter are real. The cost is known: about $0.35 for an edition | A sample is opened by hand and noted in `STATUS.md` |
 
 ## Next
 
 | # | Type | Added | What | Done when |
 |---|---|---|---|---|
 | 1 | request | 2026-12-28 | WhatsApp alerts. They need a Meta business account and cost a little per message | An edition's alert arrives on WhatsApp |
+| 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube's direct publisher is built and offline-tested, and off (`through` in `config/publishing.toml`). Left: the owner's sign-in and LinkedIn in Buffer | One approved test post on each channel, and one private test upload on YouTube |
+| 33 | request | 2026-12-28 | Avatar videos through HeyGen's MCP connection in the product's own Codex sign-in, on the owner's HeyGen plan. Three ways to make a video: a real recording, an avatar that Codex then edits, or a mix with supporting pictures. Each ends in the usual review, revision, approval and publishing. Ordering through the plan is built and offline-tested. Left: a real order, and the other two ways | One short avatar video and one mixed video, each approved before its credits were used |
+| 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
 | 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
 
 ## Known limits
 
 | # | Added | Limit |
 |---|---|---|
+| 36 | 2026-12-29 | `research refresh first-sources` opens the articles again to find their links, for editions made before links were kept |
+| 37 | 2026-12-29 | Google Photos gives a video only as Google's own copy, not the original. The Picker offers nothing else. For full quality, share the recording to Drive |
+| 38 | 2026-12-29 | A recording that came from Photos and the same one from Drive are two different files, so they aren't recognized as copies |
+| 39 | 2026-12-29 | `newsletter to-drive` takes about five minutes, because it copies about 150 small files one after another |
+| 28 | 2026-12-28 | Search words on X are English, so posts in Hindi script are rarely found. Grok's search covers some |
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
 | 5 | 2026-12-28 | Drive has no locking, so don't run production on a Mac during a cloud run, and publish from one Mac only |
 | 6 | 2026-12-28 | Saved headlines and steps in Drive are never cleaned up. They are small |
 | 11 | 2026-12-28 | The speech model often leaves out "um" without a trace, so some fillers stay in the video. Ask for a cut by the words around it |
-| 12 | 2026-12-28 | Video projects stay in `data/` on one Mac. Copy that folder to move them |
+| 12 | 2026-12-28 | Projects from practice runs stay in `data/` on one Mac. Those made with `--mode production` are in Drive |
+| 40 | 2026-12-29 | The best take is chosen from its words. The program doesn't look at the picture, the light or the tone of voice |
+| 41 | 2026-12-29 | Sentences can't be put in another order, except that a later take moves to the place of the one it replaces |
 | 13 | 2026-12-28 | Captions follow the times the speech model gives, which can be a tenth of a second off |
 | 14 | 2026-12-28 | A landscape recording is cropped to its middle. It doesn't follow the speaker |
 | 15 | 2026-12-28 | More than about a second without words is always shortened, also when something is being shown silently. `review.md` lists it, and `longest_pause` in `config/video.toml` changes it for every video |
-| 16 | 2026-12-28 | HEIC photos can't be shown in a video. Save them as JPEG |
 | 17 | 2026-12-28 | Buffer's guide and reference disagree: whether a new post must say `needsApproval` and `assets`, and whether posts are sorted by one rule or a list. We send the first two and don't sort. The first test draft settles it |
 | 18 | 2026-12-28 | A video over 100 MB can't be sent, because it goes to Buffer in one piece. That is about ten minutes at our quality |
-| 19 | 2026-12-28 | Posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
+| 19 | 2026-12-28 | Until the cloud engine is live, posts can be approved only on the Mac. On a phone, Buffer's own draft screen is the last check |
 | 20 | 2026-12-28 | A post made directly in Buffer has no audience, format or language, so it is counted but not compared. Make posts with `saket publish` to have labels |
 | 21 | 2026-12-28 | A piece published on Sunday evening isn't in that Sunday's count of pieces |
-| 9 | 2026-12-28 | Google doesn't say whether an app limited to its own files can see what a phone adds to a folder. If it can't, the inbox needs permission to read all of Drive. `saket inbox look` settles it |
+| 9 | 2026-12-28 | An app limited to its own files can't see a file that Muse made, in Muse's own folder. That was tried. Whether it sees one that a phone adds to our folder is still open: `saket inbox look` settles it. If not, share that folder with the research reader too |
+| 31 | 2026-12-28 | The cloud can't read the research folder yet. It needs Workload Identity Federation, so that GitHub gets a short token without a key, and `id-token: write` in the workflow. Google's page asks for billing on the project, which has to be tried. Until then a cloud edition names the gap, unless the report was imported from the Mac |
 | 10 | 2026-12-28 | Posts on X and pages behind a login can't be opened from the inbox. Paste the text into a note |
+| 29 | 2026-12-28 | Two runs that ask for money at the same moment can each get the last of a month's limit, because Drive has no locking. No amount is lost from the count, and the limit at the service itself still holds |
 | 7 | 2026-12-28 | News that breaks after an early Monday edition is in `late-additions.md` only, not in the newsletter |
 | 8 | 2026-12-28 | If GitHub stops a run at its time limit of 150 minutes, no failure alert is sent. The next run still continues from the saved steps |
 
 ## Ideas
 
-- Muse or Seedance for B-roll, with the same approval and price rules as HeyGen.
+- Clips made by AI for B-roll, first with Veo 3.1 Lite at about $0.20 for four seconds, with the same approval and price rules as HeyGen. Prices and the order of sources are in `specs/video.md`.
 - Quiet background music from a folder of the owner's own licensed tracks.
 - Send an edit to a normal video editor, as an OpenTimelineIO or FCPXML file.
 - Look up a note's unsourced facts with web search, so they can be used with a source.
@@ -54,4 +69,8 @@ Nothing yet.
 
 ## Done
 
-Nothing yet.
+| # | Done | What |
+|---|---|---|
+| 35 | 2026-12-28 | An edition follows the links in the articles it reads to the maker's own page, the paper or the law, at most two for each story. Tried on the stories of the first full edition: six more first sources, for four stories. News sites that don't link to their source, such as some Indian ones, still leave a story without one |
+| 34 | 2026-12-28 | One record of what every service uses, with summaries, an estimate, a comparison with the services' own numbers and a warning at 80%. HeyGen through MCP joins it with 33 |
+| 27 | 2026-12-28 | Dry runs and production share one record of the month's spending in Drive |

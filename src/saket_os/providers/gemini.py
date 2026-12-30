@@ -37,14 +37,18 @@ class GeminiProvider:
     ) -> None:
         self.settings = settings
         self.credential = credential
-        self.http = http or Http("Gemini")
+        # A busy free tier can take minutes to say so, so it isn't asked four times.
+        self.http = http or Http("Gemini", attempts=2)
 
     def run[Output: BaseModel](self, request: Request[Output]) -> Result[Output]:
         if request.web_search or request.x_search:
             raise ProviderError("gemini is only set up to read text and videos")
         parts: list[dict[str, Any]] = [{"text": prompt(request)}]
         if request.video_url:
-            parts.insert(0, {"fileData": {"fileUri": request.video_url}})
+            video: dict[str, Any] = {"fileData": {"fileUri": request.video_url}}
+            if request.video_minutes:
+                video["videoMetadata"] = {"endOffset": f"{request.video_minutes * 60}s"}
+            parts.insert(0, video)
         body = {
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {
@@ -72,7 +76,8 @@ class GeminiProvider:
         read = int(counts.get("promptTokenCount") or 0)
         wrote = int(counts.get("candidatesTokenCount") or 0)
         wrote += int(counts.get("thoughtsTokenCount") or 0)
-        return Usage(1, read, wrote, priced(self.settings, read, wrote))
+        model = str(answer.get("modelVersion") or self.settings.model or DEFAULT_MODEL)
+        return Usage(1, read, wrote, priced(self.settings, read, wrote), model)
 
 
 def _text(answer: dict[str, Any]) -> str:

@@ -2,7 +2,8 @@
 
 import json
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 from pydantic import BaseModel
 
 from saket_os.credentials import find_credential
-from saket_os.errors import OwnerError, UncertainError
+from saket_os.errors import OwnerError, ServiceError, UncertainError
 from saket_os.http import Http
 from saket_os.providers import Budget, Metered, ProviderError, Request, XSearch, live_provider
 from saket_os.providers.base import CostlyError, strict_schema
@@ -22,7 +23,10 @@ from saket_os.providers.codex import CodexProvider
 from saket_os.providers.command import Finished, run_command
 from saket_os.providers.gemini import GeminiProvider
 from saket_os.providers.grok import GrokProvider
+from saket_os.providers.openrouter import OpenRouterProvider
 from saket_os.settings import Auth, Job, JobSettings, ProviderName, load_provider_settings
+from saket_os.spending import Account, load_spending_settings
+from tests.world import World
 
 
 class Line(BaseModel):
@@ -36,6 +40,7 @@ EVERY_KEY = {
     "SAKET_CODEX_API_KEY": "key",
     "SAKET_GEMINI_FREE_KEY": "key",
     "SAKET_GROK_API_KEY": "key",
+    "SAKET_OPENROUTER_API_KEY": "key",
     "PATH": "/usr/bin",
 }
 GOOD = {"title": "Hello", "count": 3}
@@ -45,6 +50,10 @@ def settings(provider: ProviderName, auth: Auth, **more: Any) -> JobSettings:
     if auth is Auth.PAID_KEY:
         more = {"max_usd_per_run": 1, **more}
     return JobSettings(provider=provider, auth=auth, **more)
+
+
+def no_account(service: str) -> Account:
+    raise AssertionError(f"{service} isn't used")
 
 
 class Command:
@@ -152,6 +161,16 @@ def test_codex_without_an_answer_still_counts_its_cost() -> None:
     assert error.value.usage.cost_usd == 3
 
 
+def test_a_used_up_plan_says_until_when_and_costs_nothing() -> None:
+    said = "You've hit your usage limit. Upgrade (https://x.test/private) or try again at 7:43 PM."
+    for words, until in ((said, "until 7:43 PM"), ("usage limit <b>x</b>", "limit. Nothing")):
+        output = json.dumps({"type": "error", "message": words})
+        with pytest.raises(ProviderError, match=until) as error:
+            codex(Command(output, code=1)).run(Request("Summarize", Line))
+        assert type(error.value) is ProviderError  # refused, so nothing is counted as spent
+        assert "private" not in str(error.value) and "<b>" not in str(error.value)
+
+
 class Service:
     """Stands in for a service on the internet."""
 
@@ -201,6 +220,14 @@ def test_gemini_watches_a_video() -> None:
     assert service.requests[0].headers["x-goog-api-key"] == "key"
 
 
+def test_gemini_is_asked_for_only_the_beginning_of_a_long_video() -> None:
+    service = Service(httpx.Response(200, json={"promptFeedback": {}}))
+    request = Request("Watch", Line, video_url="https://youtube.com/watch?v=abc", video_minutes=45)
+    with pytest.raises(ProviderError):
+        gemini(service).run(request)
+    assert service.sent()["contents"][0]["parts"][0]["videoMetadata"] == {"endOffset": "2700s"}
+
+
 def test_a_video_gemini_refuses_is_an_error() -> None:
     service = Service(httpx.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}}))
     with pytest.raises(ProviderError, match="no answer"):
@@ -236,6 +263,111 @@ def test_grok_searches_x_and_reports_its_cost_and_sources() -> None:
             "allowed_x_handles": ["a"],
         }
     ]
+
+
+KEY = httpx.Response(200, json={"data": {"limit": 5, "limit_remaining": 4.5}})
+
+
+def openrouter(service: Service) -> OpenRouterProvider:
+    chosen = settings(ProviderName.OPENROUTER, Auth.PAID_KEY, model="x-ai/grok-4.3")
+    return OpenRouterProvider(chosen, find_credential(chosen, EVERY_KEY), {}, service.http)
+
+
+def test_openrouter_searches_x_itself_and_never_moves_to_another_company() -> None:
+    usage = {"input_tokens": 1, "output_tokens": 2, "cost": 0.0712}
+    service = Service(KEY, grok_says(usage), grok_says(usage))
+    provider = openrouter(service)
+    result = provider.run(SEARCH)
+    assert result.usage.cost_usd == Decimal("0.0712")
+    assert result.cited_urls == {"https://x.com/i/status/1"}
+    sent = service.sent()
+    dates = {"from_date": "2026-12-21", "to_date": "2026-12-29"}
+    x_search = dates | {"allowed_x_handles": ["a"]}
+    assert sent["plugins"] == [{"id": "web", "engine": "native", "x_search": x_search}]
+    assert sent["provider"]["allow_fallbacks"] is False
+    provider.run(Request("Summarize", Line, evidence="the owner's note"))
+    assert "plugins" not in service.sent()
+    assert service.sent()["provider"]["data_collection"] == "deny"
+    assert len(service.requests) == 3  # the key is looked at once
+
+
+def test_an_openrouter_key_without_a_limit_is_refused_before_anything_is_bought() -> None:
+    service = Service(httpx.Response(200, json={"data": {"limit": None}}))
+    with pytest.raises(OwnerError, match="no credit limit"):
+        openrouter(service).run(SEARCH)
+    assert [request.method for request in service.requests] == ["GET"]
+
+
+def test_openrouter_without_a_cost_uses_up_the_cap() -> None:
+    metered = Metered(openrouter(Service(KEY, grok_says({"input_tokens": 1}))), Budget(Decimal(1)))
+    for _ in range(2):
+        with pytest.raises(ProviderError):
+            metered.run(SEARCH)
+
+
+def test_openrouter_needs_a_model() -> None:
+    with pytest.raises(ValueError, match="needs a model"):
+        settings(ProviderName.OPENROUTER, Auth.PAID_KEY)
+
+
+# The month's money
+
+
+def month(world: World, limit: str) -> Account:
+    limits = load_spending_settings().model_copy(
+        update={"monthly_usd": {"openrouter": Decimal(limit)}}
+    )
+    return Account("openrouter", limits, world.store, world.now)
+
+
+def month_for(world: World) -> Callable[[str], Account]:
+    return lambda service: replace(month(world, "5"), service=service)
+
+
+def test_a_months_limit_covers_every_run_and_starts_again_next_month() -> None:
+    world = World()
+    usage = {"cost": 0.6}
+    for _ in range(2):  # two runs, each with its own cap
+        service = Service(KEY, grok_says(usage))
+        Metered(openrouter(service), Budget(Decimal(1)), month(world, "1.10")).run(SEARCH)
+    account = month(world, "1.10")
+    assert account.spent == Decimal("1.2")  # one search can cost more than what was left
+    assert account.is_nearly_used
+    with pytest.raises(OwnerError, match="limit for openrouter is used up"):
+        Metered(openrouter(Service()), Budget(Decimal(1)), account).run(SEARCH)
+    world.pass_time(days=7)
+    assert account.spent == 0
+
+
+def test_a_lost_answer_stays_counted_and_a_refusal_costs_nothing() -> None:
+    world = World()
+    refused = Service(KEY, httpx.Response(402))
+    with pytest.raises(ServiceError):
+        Metered(openrouter(refused), Budget(Decimal(1)), month(world, "5")).run(SEARCH)
+    assert month(world, "5").spent == 0
+    lost = Service(KEY, httpx.ReadTimeout("slow"))
+    with pytest.raises(UncertainError):
+        Metered(openrouter(lost), Budget(Decimal(1)), month(world, "5")).run(SEARCH)
+    assert month(world, "5").spent == 1
+
+
+def test_a_paid_service_without_a_monthly_limit_cannot_be_used() -> None:
+    unknown = replace(month(World(), "5"), service="grok")
+    with pytest.raises(OwnerError, match="no monthly limit for grok"):
+        Metered(grok(Service()), Budget(Decimal(1)), unknown).run(SEARCH)
+
+
+def test_a_paid_tool_that_says_nothing_about_its_cost_stays_counted() -> None:
+    silent = (
+        claude(Command(""), Auth.PAID_KEY),
+        claude(Command('{"is_error": true}'), Auth.PAID_KEY),
+        codex(Command("")),
+    )
+    for provider in silent:
+        account = month(World(), "5")
+        with pytest.raises(ProviderError):
+            Metered(provider, Budget(Decimal(1)), account).run(Request("Look", Line))
+        assert account.spent == 1
 
 
 def test_grok_without_a_cost_uses_up_the_cap() -> None:
@@ -321,6 +453,11 @@ def test_a_provider_refuses_a_job_it_cannot_do(request_: Request[Line]) -> None:
             CodexProvider,
         ),
         ('provider = "gemini"\nauth = "free_key"\n', GeminiProvider),
+        (
+            'provider = "openrouter"\nauth = "paid_key"\nmax_usd_per_run = 1\n'
+            'model = "meta/muse-spark-1.3"\n',
+            OpenRouterProvider,
+        ),
     ],
 )
 def test_switching_provider_changes_only_the_settings(
@@ -328,14 +465,15 @@ def test_switching_provider_changes_only_the_settings(
 ) -> None:
     path = tmp_path / "providers.toml"
     path.write_text(f"[jobs.write]\n{text}")
-    provider = live_provider(Job.WRITE, load_provider_settings(path), EVERY_KEY)
+    account = month_for(World())
+    provider = live_provider(Job.WRITE, load_provider_settings(path), EVERY_KEY, account)
     assert isinstance(provider, Metered)
     assert isinstance(provider.provider, kind)
 
 
 def test_a_missing_credential_stops_a_live_provider() -> None:
     with pytest.raises(OwnerError, match="SAKET_CLAUDE_SUBSCRIPTION_TOKEN is missing"):
-        live_provider(Job.WRITE, load_provider_settings(), {})
+        live_provider(Job.WRITE, load_provider_settings(), {}, no_account)
 
 
 def test_the_schema_is_strict_and_keeps_a_field_called_title() -> None:

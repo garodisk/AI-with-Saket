@@ -16,6 +16,7 @@ service = "youtube"
 name = ""
 send = "draft"
 visibility = "public"      # public, unlisted or private
+through = "buffer"         # or "youtube": straight there, after `saket google sign-in --youtube`
 
 [channels.x]
 service = "twitter"

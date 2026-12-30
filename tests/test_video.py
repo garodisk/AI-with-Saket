@@ -29,16 +29,14 @@ from saket_os.video.answers import (
     LatinWords,
     Visuals,
 )
+from saket_os.video.changes import ChangeError, ask_for_changes, changed
 from saket_os.video.commands import media_from, new_project
 from saket_os.video.draw import Drawing
 from saket_os.video.ffmpeg import look_at, run, sound_of
 from saket_os.video.plan import (
     LINES,
-    ChangeError,
     aside_cuts,
-    ask_for_changes,
     caption_words,
-    changed,
     filler_cuts,
     first_version,
     repeat_cuts,
@@ -113,6 +111,7 @@ def change(action: Action, **fields: Any) -> Change:
         "place": Place.FULL,
         "template": Template.POINTS,
         "lines": [],
+        "amount": 0,
     }
     return Change.model_validate({"action": action} | empty | fields)
 
@@ -272,7 +271,9 @@ def test_a_card_may_only_say_figures_that_were_said(world: World) -> None:
 
     made = project(text)
     for title, wanted in (("$20", 1), ("$25", 0)):
-        world.model.answers[Visuals] = Visuals(cards=[idea(title)], cover_title="Save 90% now")
+        world.model.answers[Visuals] = Visuals(
+            cards=[idea(title)], zooms=[], cover_title="Save 90% now"
+        )
         first = first_version(made, SETTINGS, world.model, world.now())
         assert len(first.inserts) == wanted
         assert first.cover_title == ""  # nobody said 90%
@@ -576,7 +577,7 @@ def test_a_clip_from_the_inbox_becomes_a_video(
         for name in re.findall(r"inbox-[\d-]+-[0-9a-f]{8}", world.store.text("inbox/handled.json"))
         if "demo.mov" in world.store.text("inbox/handled.json").split(name)[1][:200]
     )
-    copy = tmp_path / "video" / "originals" / f"{clip}.mov"
+    copy = tmp_path / "media" / f"{clip}.mov"
     made_up_recording(copy)  # the made-up inbox has no real video in it
     assert main(["video", "new", clip, "--plain"]) == 0
     assert "in_video" in world.store.text("inbox/handled.json")
@@ -633,6 +634,17 @@ def test_the_review_names_silence_that_was_removed() -> None:
     review = review_file(made, made.latest, line, SETTINGS)
     assert "0:00 to 0:11 of the recording: no words" in review
     assert "0:12 to 0:20 of the recording: no words" in review
+
+
+def test_the_review_does_not_call_a_dropped_take_silent() -> None:
+    made = project("one two three four five six", seconds=20)
+    times = [(0, 0.4), (1.2, 1.6), (2.4, 2.8), (3.6, 4), (6, 6.4), (6.5, 6.9)]
+    for number, (start, end) in enumerate(times):
+        made.words[number] = made.words[number].model_copy(update={"start": start, "end": end})
+    made.latest.cuts = [Cut(first=1, last=4, reason=CutReason.TAKE)]
+    review = review_file(made, made.latest, version_timeline(made, made.latest, SETTINGS), SETTINGS)
+    assert "0:00 to" not in review  # its short pauses aren't a missed sentence
+    assert "0:04 to 0:05 of the recording: no words" in review
 
 
 def test_an_offline_run_does_not_caption_a_real_recording(tmp_path: Path) -> None:

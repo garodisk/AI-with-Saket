@@ -9,7 +9,9 @@ from pathlib import Path
 import imageio_ffmpeg
 
 from saket_os.errors import OwnerError
+from saket_os.visuals.pictures import size_of
 
+IPHONE_PHOTOS = {".heic", ".heif"}
 PICTURES = {".png", ".jpg", ".jpeg", ".webp"}
 HDR_CURVES = ("arib-std-b67", "smpte2084")  # what an iPhone and most HDR cameras record
 # Mobius leaves everything but the brightest parts as it is. Hable makes the whole picture darker.
@@ -18,6 +20,7 @@ TO_NORMAL_COLOURS = (
     "zscale=t=bt709:m=bt709:r=tv,"
 )
 LONGEST_RUN_SECONDS = 3600
+SOUND_RATE = 48_000
 ERRORS = "ffmpeg-error.txt"
 
 
@@ -54,6 +57,16 @@ def run(step: str, arguments: Sequence[str], folder: Path, errors: Path | None =
         raise OwnerError(f"FFmpeg couldn't finish: {step}. {ERRORS} in its folder says why")
 
 
+def whole_frame(size: tuple[int, int], hdr: bool) -> str:
+    """Fills the frame. What doesn't fit is cut off at the edges."""
+    width, height = size
+    return (
+        f"{TO_NORMAL_COLOURS if hdr else ''}"
+        f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+        f"crop={width}:{height},setsar=1"
+    )
+
+
 def sound_of(path: Path, to: Path) -> None:
     """The sound as the video plays it. If it starts late, there is silence first."""
     lined_up = ["-af", "aresample=16000:async=1:first_pts=0", "-ac", "1"]
@@ -62,8 +75,9 @@ def sound_of(path: Path, to: Path) -> None:
 
 def look_at(path: Path) -> About:
     """What FFmpeg says about a file, as it will be shown: a turned phone's video is turned back."""
-    if path.suffix.lower() in (".heic", ".heif"):
-        raise OwnerError("Save this photo as a JPEG first. HEIC photos don't work here")
+    if path.suffix.lower() in IPHONE_PHOTOS:  # FFmpeg sees only one tile of it
+        width, height = size_of(path)
+        return About(seconds=0, width=width, height=height, sound=False, hdr=False)
     text = _ffmpeg(["-i", str(path)]).stderr
     video = re.search(r"Stream #.*?Video: (.*)", text)
     size = re.search(r"\b(\d{2,5})x(\d{2,5})\b", video[1]) if video else None

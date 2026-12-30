@@ -18,8 +18,12 @@ def _pattern(text: str) -> str:
     return text
 
 
-class Newsletters(SettingsModel):
+class Newsletter(SettingsModel):
     words: Range
+    stories: Count
+    pictures: Count  # besides the cover
+    perspective: str
+    recommended: str
 
 
 class LinkedInPosts(SettingsModel):
@@ -37,18 +41,18 @@ class VideoScript(SettingsModel):
     hooks: Count
 
 
-class Experience(SettingsModel):
+class Phrases(SettingsModel):
     patterns: tuple[Annotated[str, AfterValidator(_pattern)], ...]
 
 
 class DraftSettings(SettingsModel):
     after_research: bool
-    substack: Newsletters
-    linkedin_newsletter: Newsletters
+    newsletter: Newsletter
     linkedin_posts: LinkedInPosts
     x_posts: XPosts
     video_script: VideoScript
-    claims_of_experience: Experience
+    claims_of_experience: Phrases
+    claims_of_opinion: Phrases
 
 
 def load_draft_settings(path: Path = DRAFTS_FILE) -> DraftSettings:

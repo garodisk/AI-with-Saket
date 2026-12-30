@@ -9,20 +9,39 @@ from pydantic import BaseModel
 
 from saket_os.analytics.answers import Proposal
 from saket_os.drafts.writing import Piece, Pieces, Script
-from saket_os.evidence import Confidence, Passage
+from saket_os.evidence import Confidence, Nature, Passage, numbers
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
+from saket_os.newsletter.answers import (
+    EmailWords,
+    Issue,
+    OwnParagraph,
+    OwnPart,
+    OwnParts,
+    PartText,
+    PictureIdea,
+    Recommended,
+    RecommendedList,
+    Shows,
+    Told,
+    Worth,
+)
 from saket_os.providers.base import ProviderError, Request, Result, Usage
 from saket_os.publishing.answers import PostText
 from saket_os.research.answers import (
     Audience,
+    CarouselIdea,
+    CarouselIdeas,
     ClaimFound,
     ClaimList,
     Concept,
     Development,
+    Discussed,
+    Discussions,
     Effort,
     Event,
     Experiment,
     Experiments,
+    FirstPages,
     Format,
     FoundPage,
     FoundPages,
@@ -44,6 +63,7 @@ from saket_os.research.answers import (
     VideoNote,
     VideoNotes,
 )
+from saket_os.research.reading import Priority, Reading, ReadingList
 from saket_os.video.answers import (
     Action,
     Aside,
@@ -53,9 +73,34 @@ from saket_os.video.answers import (
     Changes,
     LatinWord,
     LatinWords,
+    Moment,
+    Shorter,
+    Take,
+    Takes,
     Visuals,
 )
 from saket_os.video.project import Place, Template
+from saket_os.visuals.plan import (
+    Arc,
+    Arrow,
+    Draws,
+    Figure,
+    Item,
+    Layout,
+    Page,
+    Placed,
+    Plan,
+    Shape,
+    Topic,
+)
+from saket_os.visuals.story import (
+    Around,
+    Doubts,
+    Illustrations,
+    Scene,
+    Slide,
+    StoryPlan,
+)
 
 type Material = dict[str, Any]
 type MakeAnswer = Callable[[Material, Request[Any]], BaseModel]
@@ -114,6 +159,11 @@ def _selection(material: Material, _request: Request[Any]) -> Selection:
     )
 
 
+@answers(FirstPages)
+def _first_pages(material: Material, _request: Request[Any]) -> FirstPages:
+    return FirstPages(link_ids=[event["links"][0]["id"] for event in material["events"]])
+
+
 @answers(VideoNotes)
 def _notes(_material: Material, _request: Request[Any]) -> VideoNotes:
     text = "The made-up presenter shows a search that finishes in 9 seconds"
@@ -125,6 +175,17 @@ def _posts(_material: Material, _request: Request[Any]) -> FoundPosts:
     text = "I tried the made-up model on 40 invoices and it misread 3 of them"
     url = "https://x.com/made_up_user/status/1000000000000000001"
     return FoundPosts(posts=[FoundPost(url=url, published="", text=text, event=1)])
+
+
+@answers(Discussions)
+def _discussions(_material: Material, _request: Request[Any]) -> Discussions:
+    post = Discussed(
+        url="https://x.com/made_up_talker/status/1000000000000000002",
+        published="",
+        text="Half of my made-up team uses AI for notes and the other half does not trust it",
+        about="Whether people trust made-up notes",
+    )
+    return Discussions(posts=[post])
 
 
 @answers(ClaimList)
@@ -141,6 +202,7 @@ def _claim_list(material: Material, _request: Request[Any]) -> ClaimList:
                         text=quote,
                         source_id=source["id"],
                         quote=quote,
+                        nature=Nature.FACT,
                         confidence=Confidence.MEDIUM,
                         caveat="Made up for testing.",
                     )
@@ -231,6 +293,28 @@ def _ideas(material: Material, _request: Request[Any]) -> Ideas:
     return Ideas(ideas=ideas, shortlist=picks, reason_for_shortfall="The week is made up.")
 
 
+@answers(CarouselIdeas)
+def _carousels(material: Material, _request: Request[Any]) -> CarouselIdeas:
+    idea = CarouselIdea(
+        title="A made-up story",
+        hooks=["The desk was empty by noon", "Everybody blamed the tool", "What did we miss?"],
+        audience=Audience.GENERAL,
+        language=Language.ENGLISH,
+        tone="calm and curious",
+        appeal="Relief that the answer is simple",
+        why_share="It helps a friend with the same problem",
+        arc=Arc.DISCOVERY,
+        slides=6,
+        beats=["hook", "situation", "turn", "reason", "insight", "takeaway"],
+        look="warm",
+        claim_ids=[_claims(material)[0]["id"]],
+        ask_owner="",
+    )
+    names = ["one", "two", "three", "four", "five"]
+    ideas = [idea.model_copy(update={"title": f"A made-up story, {name}"}) for name in names]
+    return CarouselIdeas(ideas=ideas, reason_for_shortfall="")
+
+
 @answers(Newsletter)
 def _newsletter(material: Material, _request: Request[Any]) -> Newsletter:
     sections = [
@@ -243,6 +327,64 @@ def _newsletter(material: Material, _request: Request[Any]) -> Newsletter:
         sections=sections,
         closing="One idea to learn: an index.",
     )
+
+
+@answers(Issue)
+def _issue(material: Material, _request: Request[Any]) -> Issue:
+    claims = _claims(material)
+
+    def told(claim: dict[str, Any], kind: Shows) -> Told:
+        thought = Passage(text="It matters if you read a lot of documents.", claim_ids=[])
+        idea = PictureIdea(kind=kind, shows="What goes in and what comes out")
+        return Told(heading=claim["event"], passages=[_passage(claim), thought], picture=idea)
+
+    def line(text: str) -> list[Passage]:
+        return [Passage(text=text, claim_ids=[])]
+
+    return Issue(
+        title="A made-up week in AI",
+        subjects=["A made-up subject", "Another made-up subject"],
+        preview="A made-up line that follows the subject",
+        opening=line("These made-up events point the same way."),
+        opening_linkedin=line("Made-up work changes a little this week."),
+        stories=[told(claim, Shows.NONE) for claim in claims[:3]],
+        deep_dive=told(claims[3 % len(claims)], Shows.DIAGRAM),
+        recommended=[
+            Recommended(source_id=source["id"], kind=worth, why="A made-up reason to open it")
+            for source, worth in zip(material["sources"], Worth, strict=False)
+        ],
+        closing=line("Try one of them, and reply with what happened."),
+        closing_linkedin=line("What would you try first?"),
+        questions=["What would you check first?", "Where would it fail?"],
+    )
+
+
+@answers(PartText)
+def _part_text(material: Material, _request: Request[Any]) -> PartText:
+    passages = [_passage(_claims(material)[0])]
+    return PartText(heading="A changed heading", passages=passages)
+
+
+@answers(EmailWords)
+def _email_words(_material: Material, _request: Request[Any]) -> EmailWords:
+    return EmailWords(subjects=["A changed subject"], preview="A changed made-up preview")
+
+
+@answers(RecommendedList)
+def _recommended(material: Material, _request: Request[Any]) -> RecommendedList:
+    source = material["sources"][0]["id"]
+    why = "A changed made-up reason"
+    return RecommendedList(items=[Recommended(source_id=source, kind=Worth.PAPER, why=why)])
+
+
+@answers(OwnParts)
+def _own_parts(material: Material, _request: Request[Any]) -> OwnParts:
+    parts = []
+    for name, text in material["the_authors_text"].items():
+        blocks = [re.sub(r"^> ?", "", b.strip(), flags=re.M) for b in text.split("\n\n")]
+        found = [OwnParagraph(text=block, own_words=[block]) for block in blocks if block]
+        parts.append(OwnPart(part=name, paragraphs=found))
+    return OwnParts(parts=parts)
 
 
 @answers(Piece)
@@ -322,6 +464,36 @@ def _asides(material: Material, _request: Request[Any]) -> Asides:
     return Asides(asides=[Aside(first=s["first"], last=s["last"]) for s in found])
 
 
+@answers(Takes)
+def _takes(material: Material, _request: Request[Any]) -> Takes:
+    """Keeps the last one of sentences that are the same."""
+    said: dict[str, Any] = {s["words"]: s for s in material["sentences"]}
+    takes = [
+        Take(
+            first=s["first"],
+            last=s["last"],
+            kept_first=said[s["words"]]["first"],
+            kept_last=said[s["words"]]["last"],
+            why="the later one",
+        )
+        for s in material["sentences"]
+        if said[s["words"]] is not s
+    ]
+    return Takes(takes=takes)
+
+
+@answers(Shorter)
+def _shorter(material: Material, request: Request[Any]) -> Shorter:
+    """Leaves out sentences from the end, but never the first."""
+    wanted = float(request.instructions.split(" seconds must go")[0].split()[-1])
+    cuts, gone = [], 0.0
+    for sentence in reversed(material["transcript"][1:]):
+        if gone < wanted:
+            cuts.append(Moment(first=sentence["first"], last=sentence["last"]))
+            gone += sentence["seconds"]
+    return Shorter(cuts=cuts)
+
+
 @answers(Visuals)
 def _visuals(material: Material, _request: Request[Any]) -> Visuals:
     first = material["transcript"][0]
@@ -332,7 +504,9 @@ def _visuals(material: Material, _request: Request[Any]) -> Visuals:
         title="Which plan first?",
         lines=["Free: enough for most people", "Paid: for client files"],
     )
-    return Visuals(cards=[card], cover_title="Try the free plan first")
+    last = material["transcript"][-1]
+    zoom = Moment(first=last["first"], last=last["last"])
+    return Visuals(cards=[card], zooms=[zoom], cover_title="Try the free plan first")
 
 
 @answers(LatinWords)
@@ -359,5 +533,173 @@ def _changes(_material: Material, request: Request[Any]) -> Changes:
         place=Place.FULL,
         template=Template.POINTS,
         lines=[],
+        amount=0,
     )
     return Changes(changes=[change], cannot_do="")
+
+
+@answers(Plan)
+def _plan(material: Material, request: Request[Any]) -> Plan:
+    if "visual" in material:  # a change: the new words go into the first page asked for
+        pages = [Page.model_validate(page) for page in material["visual"]["pages"]]
+        number = re.search(r"page to change: (\d+)", request.instructions)
+        at = int(number[1]) - 1 if number else 0
+        pages[at] = pages[at].model_copy(update={"heading": "A changed heading"})
+        return Plan(title=material["visual"]["title"], pages=[pages[at]] if number else pages)
+    kind = request.instructions.split("Plan one ")[1].split()[0]
+    claim = material["claims"][0]["id"] if material["claims"] else ""
+    # A chart needs the claim with the most figures, because it may show no others.
+    source = max(material["claims"], key=lambda one: len(numbers(one["text"])), default=None)
+    figures = sorted(numbers(source["text"] if source else ""), key=float)[:2]
+
+    def item(name: str, text: str, row: int = 1, value: float = 0, cells: int = 0) -> Item:
+        full = ["A made-up cell"] * cells
+        return Item(name=name, text=text, cells=full, value=value, row=row, important=row == 1)
+
+    def page(layout: Layout, *items: Item, columns: int = 0) -> Page:
+        arrows = [Arrow(from_name="In", to_name="Out", label="then")]
+        return Page(
+            layout=layout,
+            heading=f"A made-up {layout.value}",
+            body="One made-up line",
+            columns=["One way", "Another"][:columns],
+            items=list(items),
+            arrows=arrows if layout is Layout.DIAGRAM else [],
+            claim_ids=[claim] if claim else [],
+            alt_text=f"A made-up {layout.value}",
+        )
+
+    single = {
+        "infographic": page(Layout.POINTS, item("First", "A point"), item("Second", "Another")),
+        "diagram": page(Layout.DIAGRAM, item("In", "It starts"), item("Out", "It ends", row=2)),
+        "chart": page(
+            Layout.CHART, *(item(f"Bar {n}", f"{n} made up", value=float(n)) for n in figures)
+        ).model_copy(update={"claim_ids": [source["id"]] if source else []}),
+        "comparison": page(
+            Layout.COMPARE, item("Price", "", cells=2), item("Limit", "", cells=2), columns=2
+        ),
+        "cover": page(Layout.COVER),
+    }
+    whole = [
+        page(Layout.COVER),
+        single["infographic"],
+        single["diagram"],
+        page(Layout.CLOSING),
+    ]
+    return Plan(title="A made-up visual", pages=[single[kind]] if kind in single else whole)
+
+
+@answers(ReadingList)
+def _reading(material: Material, _request: Request[Any]) -> ReadingList:
+    skipped = {"x_post", "instagram", "owner"}
+    ids = [source["id"] for source in material["sources"] if source["kind"] not in skipped]
+    order = [Priority.FIRST, Priority.NEXT, Priority.LATER]
+    return ReadingList(
+        items=[
+            Reading(source_id=name, priority=order[min(n, 2)], why="A made-up reason to read it")
+            for n, name in enumerate(ids[:8])
+        ]
+    )
+
+
+MADE_UP_CAPTION = (
+    "A made-up first line that stands alone.\n\nThis caption adds one thing that is not on the "
+    "slides, and it says that the facts come from the sources of the made-up edition.\n\n"
+    "What would you ask first?"
+)
+
+
+@answers(StoryPlan)
+def _story(material: Material, request: Request[Any]) -> StoryPlan:
+    if "story" in material:  # a change: the new words go into the first slide asked for
+        old = material["story"]
+        slides = [Slide.model_validate(slide) for slide in old["slides"]]
+        number = re.search(r"slide to change: (\d+)", request.instructions)
+        at = int(number[1]) - 1 if number else 0
+        slides[at] = slides[at].model_copy(update={"heading": "A changed heading", "marked": ""})
+        return StoryPlan.model_validate({**old, "slides": [slides[at]] if number else slides})
+    claim = material["claims"][0]["id"] if material["claims"] else ""
+
+    def slide(layout: Layout, beat: str, *items: Item, scene: str = "") -> Slide:
+        return Slide(
+            beat=beat,
+            layout=layout,
+            heading=f"{beat.capitalize()} in a made-up story",
+            marked="made-up story",
+            body="One made-up line",
+            items=list(items),
+            columns=[],
+            arrows=[],
+            scene=scene,
+            claim_ids=[claim] if claim else [],
+            alt_text=f"A made-up {beat}",
+        )
+
+    def item(name: str, text: str, row: int = 1) -> Item:
+        return Item(name=name, text=text, cells=[], value=0, row=row, important=row == 2)
+
+    return StoryPlan(
+        title="A made-up story",
+        topic=Topic.WORK,
+        arc=Arc.DISCOVERY,
+        hooks=["What did the desk say?", "It began on a Sunday", "Most people ask too late"],
+        slides=[
+            slide(Layout.FULL, "hook", scene="A person at a desk at night"),
+            slide(Layout.SPLIT, "situation", scene="The same person with a pile of paper"),
+            slide(Layout.CHAT, "turn", item("You", "A question"), item("AI", "An answer", 2)),
+            slide(Layout.VERSUS, "reason", item("Before", "Slow"), item("After", "Quick", 2)),
+            slide(Layout.TYPE, "insight"),
+            slide(Layout.CLOSING, "takeaway", scene="The desk in the morning"),
+        ],
+        caption=MADE_UP_CAPTION,
+        hashtags=["MadeUp", "Desk"],
+    )
+
+
+@answers(Illustrations)
+def _illustrations(material: Material, _request: Request[Any]) -> Illustrations:
+    def shape(draws: Draws, fill: str, x: float, y: float, w: float, h: float) -> Shape:
+        path = "M0 0C10 40 60 40 80 0Z" if draws is Draws.PATH else ""
+        return Shape(
+            draws=draws, x=x, y=y, width=w, height=h, round=8, path=path,
+            fill=fill, line="", line_width=0, opacity=1,
+        )  # fmt: skip
+
+    person = Figure(
+        name="person",
+        width=200,
+        height=400,
+        shapes=[
+            shape(Draws.ELLIPSE, "skin_2", 60, 0, 80, 90),
+            shape(Draws.PATH, "teal", 60, 90, 0, 0),
+        ],
+    )
+    return Illustrations(
+        cast=[person],
+        scenes=[
+            Scene(
+                slide=wanted["slide"],
+                background="slate",
+                shapes=[
+                    shape(Draws.RECT, "steel", 0, wanted["height"] * 0.6, wanted["width"], 300),
+                    shape(Draws.ELLIPSE, "amber", 700, 100, 120, 120),
+                    shape(Draws.RECT, "sand", 100, 300, 300, 20),
+                ],
+                figures=[Placed(figure="person", x=300, y=200, scale=1.2, mirrored=False)],
+                front=[shape(Draws.RECT, "navy", 0, wanted["height"] - 60, 400, 60)],
+                alt_text="",
+            )
+            for wanted in material["slides"]
+        ],
+    )
+
+
+@answers(Doubts)
+def _doubts(_material: Material, _request: Request[Any]) -> Doubts:
+    return Doubts(doubts=[])
+
+
+@answers(Around)
+def _around(material: Material, _request: Request[Any]) -> Around:
+    hooks = ["What changed on Sunday?", "One desk and one question", "Most people skip this"]
+    return Around(hooks=hooks, caption=MADE_UP_CAPTION, hashtags=material["now"]["hashtags"])

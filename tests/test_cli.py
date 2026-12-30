@@ -31,12 +31,36 @@ def test_setup_lists_what_one_workflow_needs_without_showing_values(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("SAKET_CLAUDE_SUBSCRIPTION_TOKEN", "a-private-token")
-    assert main(["setup", "video"]) == 0
+    assert main(["setup", "inbox"]) == 1  # Google is always needed, and missing
     shown = capsys.readouterr()
     assert "setting=SAKET_CLAUDE_SUBSCRIPTION_TOKEN needed=always state=ready" in shown.out
-    assert "setting=SAKET_HEYGEN_API_KEY needed=optional state=missing" in shown.out
-    assert "GOOGLE" not in shown.out
+    assert "setting=SAKET_GOOGLE_PHOTOS_TOKEN needed=optional state=missing" in shown.out
+    assert "HEYGEN" not in shown.out
     assert "a-private-token" not in shown.out + shown.err
+
+
+@pytest.mark.parametrize(
+    ("value", "state", "said"),
+    [
+        ("AAAA" + "made-up" * 15, "ready", ""),
+        ("xai-" + "made-up" * 10, "wrong", "holds a Grok key"),
+        ("Bearer AAAA", "wrong", "without the word Bearer"),
+        ("made-up", "wrong", "starts with AAAA"),
+    ],
+)
+def test_setup_recognizes_a_wrong_x_token_without_showing_it(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    value: str,
+    state: str,
+    said: str,
+) -> None:
+    monkeypatch.setenv("SAKET_X_BEARER_TOKEN", value)
+    main(["setup", "research"])
+    shown = capsys.readouterr()
+    assert f"setting=SAKET_X_BEARER_TOKEN needed=optional state={state}" in shown.out
+    assert said in shown.err
+    assert "made-up" not in shown.out + shown.err
 
 
 def test_setup_fails_when_something_needed_is_missing(capsys: pytest.CaptureFixture[str]) -> None:
@@ -70,8 +94,8 @@ def test_an_offline_edition_logs_only_counts(
         assert title not in text
         assert body[:30] not in text
     assert "http" not in text
-    [edition] = (tmp_path / "data/offline/editions").iterdir()
-    assert (edition / "newsletter.md").exists()
+    [newsletter] = (tmp_path / "data/offline/editions").glob("*/newsletter.md")
+    assert newsletter.read_text()
 
 
 @pytest.mark.parametrize("mode", ["dry-run", "production"])
@@ -100,7 +124,7 @@ def test_only_the_last_try_sends_an_alert_about_a_failure(
     del world.model.answers[Report]
     assert main(["research", "run"]) == 0
     assert [subject for subject, _ in world.mail.sent][1:] == [
-        "Research edition 2026-12-28 is ready"
+        "This Week in AI — December 28, 2026"
     ]
 
 
@@ -112,3 +136,10 @@ def test_a_failed_revision_uses_its_own_alert(monkeypatch: pytest.MonkeyPatch) -
     assert main(["research", "run", "--new-revision", "--last-try"]) == 1
     assert "2026-12-28-r2 needs attention" in world.mail.sent[-1][0]
     assert 'failure_alert": null' in world.store.text("editions/2026-12-28/manifest.json")
+
+
+def test_spending_shows_each_limit(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["spending"]) == 0
+    assert "spending service=openrouter month_usd=0.00 limit_usd=5 nearly_used=False" in (
+        capsys.readouterr().out
+    )

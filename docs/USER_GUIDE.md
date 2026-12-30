@@ -2,6 +2,39 @@
 
 How to use each workflow, with the actual commands. Set up first with [SETUP.md](SETUP.md). [STATUS.md](STATUS.md) says which parts have been proved with real services.
 
+## Just say it
+
+You don't have to remember any command below. Open this folder in Claude Code or Codex and say what you want:
+
+- "Make this week's research report" or "What happened in AI in the last 48 hours?"
+- "Turn this article into a LinkedIn post", with the link
+- "Make that script less technical" or "Remember that I like short openings"
+- "Edit my latest recording into a 40-second Reel"
+- "Show me everything that waits for my approval" or "What did best last month?"
+
+Both tools read the same instructions in `.agents/skills/`: `saket` first, then the one for the job, such as `saket-story-carousel`. They run the commands in this guide for you. In Claude Code you can also start with `/saket`. They show you the exact post, channel and time and ask for a yes before anything is published, and show the price before anything that costs money.
+
+### What it remembers
+
+"Remember…" and "from now on…" save a **preference**, after you confirm its wording. Every edition, draft and post text written later follows it. What you ask for in the moment still comes first, and no preference changes what counts as a fact.
+
+```
+uv run saket preferences add "End LinkedIn posts with one question" --mode production
+uv run saket preferences list --mode production
+uv run saket preferences remove p-1 --mode production
+```
+
+They are private: in your Drive for `production`, and in `data/dry-run/` for `dry-run`. The two are separate. General rules that anyone may read belong in `config/voice.md`.
+
+### What you liked
+
+Every change you ask for is kept with its piece. You can also say "I like this one" or "too stiff". Drafts you liked become examples for the next ones.
+
+```
+uv run saket feedback add linkedin-2 "short and concrete" --liked --mode production
+uv run saket feedback list --mode production
+```
+
 ## Three kinds of run
 
 Every workflow command takes `--mode`:
@@ -13,6 +46,40 @@ Every workflow command takes `--mode`:
 | `--mode production` | The real thing. Results go to Google Drive, with one email |
 
 Forgetting `--mode` is always safe. Three kinds of command have no such choice: `saket setup` and `saket edition` only look, `saket google` always uses your real Google account, and `saket publish pause` and `resume` insist that you say the mode.
+
+### With your computer off
+
+Your Mac has the credentials, so an agent on it does everything. An agent in the cloud has none. It starts the same commands on GitHub, which has its own, and you get the answer by email with the Drive links and the cost.
+
+```
+uv run saket cloud where                        # can commands run here?
+uv run saket cloud commands                     # what GitHub may run
+uv run saket cloud start newsletter revise story-3 "Shorter"
+uv run saket cloud status                       # the last runs and how they ended
+```
+
+Without an agent: on GitHub or in its app, open **Actions**, **Operate**, **Run workflow**, and enter the command without `saket`. Set it up once with [Turn on the cloud](SETUP.md#turn-on-the-cloud).
+
+- **Publishing:** `publish send <post> --code <code>` waits until you press **Approve** on GitHub.
+- Nothing that costs money can be started there: no avatars, no paid search.
+- Only one runs at a time. If two are waiting, GitHub drops the older one, so start the next when one has ended.
+- Don't work with `--mode production` on your Mac during a run. Drive has no locks.
+
+**What works where.** "Built" means tested offline only.
+
+| | Mac: Claude Code or Codex | Your Mac from the phone (Codex Remote) | Claude Code or Codex in the cloud | GitHub alone (app or website) | ChatGPT with Drive |
+|---|---|---|---|---|---|
+| Weekly edition | Works | Same as the Mac | No. It has a workflow of its own | Built | Reads it |
+| Newsletter, posts, changes | Works | Same as the Mac | Built, through GitHub | Built | Reads them |
+| Carousels and visuals | Works, drawn from Codex's words | Same as the Mac | Built, from Claude's words | Built | Looks at them |
+| Voice notes, links, recordings from Drive | Built. Real recordings are untried | Same as the Mac | Built, through GitHub | Built | No |
+| Google Photos | Built. Needs your sign-in | Same as the Mac | No. You choose in a browser | No | No |
+| Editing a video | Built. Real recordings are untried | Same as the Mac | Built, through GitHub. Slower | Built | Looks at it |
+| Avatars | Built. Needs your yes to the price | Same as the Mac | No | No | No |
+| Approving and publishing | Built. No real post yet | Same as the Mac | Built. You release it on GitHub | Built | No |
+| Results and costs | Built | Same as the Mac | Results only | Built | Reads them |
+
+Codex Remote needs the Mac awake. Neither cloud agent nor `Operate` has been tried live: that needs `main` and the secrets.
 
 ## 1. Research
 
@@ -35,12 +102,46 @@ Open `data/dry-run/editions/<Monday's date>/`:
 | `executive-summary.md` | Start here. Five minutes, with what is missing at the end |
 | `research.md` | The depth behind it, with doubts listed at the end |
 | `ideas.json` | 20 to 30 ideas, and a shortlist of five |
+| `carousel-ideas.md` | 5 to 10 stories for carousels, the strongest first |
 | `newsletter.md` | The base for the newsletter |
 | `learning.md`, `experiments.md`, `trends.md` | What to study, try and watch |
 | `sources.jsonl` | The proof: every source, its claims and the exact words |
 | `manifest.json` | Counts, gaps, usage and cost |
 
 In the cloud, open **Actions**, **Research**, **Run workflow**. It works from the GitHub app on a phone too. The email links to the Drive folder.
+
+### Read it as one PDF
+
+Each edition also has `this-week-in-ai-private-<edition>.pdf` in its folder: the highlights, a reading list in order, the whole report, X, Instagram and YouTube, experiments, learning, ideas and costs. The weekly email has it attached. Keep it to yourself: it isn't the newsletter.
+
+After you edit a file, `uv run saket research pdf --mode production` makes the PDF again. Add `--email` to have it sent to your own address.
+
+### Look again at a part of it
+
+You don't have to make a week again because one source was missing or late:
+
+```
+uv run saket research refresh x --mode dry-run
+```
+
+Name one or more of `news`, `first-sources`, `youtube`, `x` and `instagram`. You get a new edition next to the old one, such as `2026-12-28-r3`. The new part has its own dated section in `research.md`, and the summary, trends, ideas and newsletter are written again with it. The old edition stays exactly as it was, with your edits.
+
+| You want | Do this |
+|---|---|
+| To know what it may cost | Add `--estimate`. It then does nothing else |
+| To search X itself, which costs up to about $1.30 | `refresh x --paid`. Without it, only Grok's saved report is read |
+| To see every version and which one counts | `uv run saket research versions` |
+| To go back to an older one | `uv run saket research use 2026-12-28` |
+
+A newsletter that you had approved needs a new approval when its research was renewed. Other posts keep theirs.
+
+### Move a practice edition to Drive
+
+`uv run saket research to-drive 2026-12-28-r2` copies a finished dry-run edition to your Drive. The first one of a week becomes that week's edition and sends the usual email with the PDF. A later one is added next to it as a revision.
+
+### See what is new today
+
+`uv run saket research latest --hours 48 --mode dry-run` reads the feeds and shows the newest headlines, a few from each source. It asks no model and costs nothing. These are headlines, not checked claims.
 
 ### Check a claim
 
@@ -52,22 +153,27 @@ Each fact ends with a link and an ID such as `s-1a2b3c4d5e`. Find that ID in `so
 |---|---|
 | To finish a run that stopped | The same command. Finished steps are read back, not paid for again |
 | To see if this week is done | The same command. It says `outcome=already_delivered` |
-| A second version of this week | Add `--new-revision` |
+| Only a part of it again | [Look again at a part of it](#look-again-at-a-part-of-it) |
+| The whole week again | Add `--new-revision` |
 
 You can edit any delivered file. A later run never overwrites your version.
 
 ### Change what it reads
 
-Edit `config/sources.toml`. For a YouTube channel, open its page, view the page source and search for `channel_id`:
+Edit `config/sources.toml`. Its first lines explain every word. For a YouTube channel, open its page, view the page source and search for `channel_id`:
 
 ```toml
 [[feeds]]
 name = "A channel you like"
 url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC…"
 kind = "video"
+who = "educator"
+audience = "engineers"
 ```
 
-Try it with `uv run saket research collect --mode dry-run`, which needs no credentials. Amounts are in `config/research.toml`, prompts in `config/prompts/`, and the voice in `config/voice.md`.
+Add `priority = 1` for a source you never want to miss, `only_ai = true` for one that covers other things too, and `language = "hindi"` or `"hinglish"` if it isn't in English.
+
+Try it with `uv run saket research collect --mode dry-run`, which needs no credentials and spends nothing. Amounts are in `config/research.toml`, prompts in `config/prompts/`, and the voice in `config/voice.md`.
 
 ### If something is odd
 
@@ -77,6 +183,36 @@ Try it with `uv run saket research collect --mode dry-run`, which needs no crede
 | `kept_edits=1` | A file you changed was left as it is |
 | Many `claims_dropped` | The model quoted loosely. A few are normal. If most are dropped, try another model |
 | A gap for a feed that "no longer listed the start of the period" | It publishes a lot. Daily collection covers it |
+
+### Search X yourself
+
+Grok's weekly report is the normal way. This one costs money.
+
+```
+uv run saket research x --mode dry-run --searches 1
+```
+
+It pays for at most one search, then shows the best posts so far, with X's own numbers and how each score was made. Without `--searches` it buys nothing and only shows what is there.
+
+To follow someone, add their name to a `[[x.watch]]` list in `config/sources.toml`. To find new people, change the words in an `[[x.open]]` search. If the order feels wrong, change the weights in `config/research.toml`. Then run the command again.
+
+### The weekly reports from Grok and Muse
+
+Grok looks at X and your bookmarks, and Muse at Instagram. Both save a report in your Drive research folder on Monday afternoon, before the edition starts at 21:00. Once [the folder is shared](SETUP.md#the-research-folder), an edition made **on your Mac** reads them without any step from you. The cloud can't read that folder yet, so for a cloud edition import them first, as below.
+
+Name the files `x-research-YYYY-MM-DD` and `instagram-research-YYYY-MM-DD`, as Markdown or a Google Doc. Ask Grok to give the full address of every post and to put your bookmarks under a heading with the word "Bookmarks". Those posts stay in your private report and never reach a draft.
+
+- `uv run saket research reports --mode production` shows what is there, which day each report is for and whether an edition would use it. A file with `test` in its name is left alone.
+- If a report is late, the edition is made without it and names the gap. Run `uv run saket research run --mode production` again later: it makes a revision with it.
+
+By hand, if the folder can't be read:
+
+1. Save the report on this computer under a name as above.
+2. Run `uv run saket research import-report <file>`, with the same `--mode` as the edition. From a phone, put the file in `Saket OS/drop-here` instead.
+
+`uv run saket research instagram-prompt` shows the request to paste into Muse, or another tool that may search Instagram. The accounts are under `[instagram]` in `config/sources.toml`, and the words in `config/prompts/instagram_export.md`.
+
+What Instagram shows appears in the report under "How creators present AI on Instagram", and helps to choose openings and formats for the ideas. Its numbers are what the tool reported. They are never used as news.
 
 ## 2. Newsletters and posts
 
@@ -91,7 +227,28 @@ uv run saket drafts create --mode production
 draft edition=2026-12-28 newsletters=2 linkedin_posts=4 x_posts=6 wanted=12 paragraphs_dropped=0
 ```
 
+The two newsletters are one issue, for Substack and for LinkedIn. See below.
+
 Once the [schedule is on](SETUP.md#turn-on-the-cloud), this happens by itself in the cloud after the weekly edition. The files are in `drafts/<edition>/`: start with `overview.md`. It also lists every paragraph that names no source, because the program can't check those. If fewer posts arrive than wanted, some couldn't be supported or were too long. Run it again to fill the gaps.
+
+### Make the newsletter
+
+| You want | Do this |
+|---|---|
+| The issue with its pictures | `uv run saket newsletter make --mode production`. It takes about two minutes |
+| To say what you think | `… newsletter take "nobody owns the override, that is the scary bit"`. Rough is fine. It goes in your perspective |
+| Your words exactly as they are | Add `--exact` |
+| Your view on one story | Add `--on story-2` |
+| To use a note from your phone, or a file | `… newsletter take --from-inbox inbox-2026-12-28-ab12cd34`, or `--file notes.txt` |
+| A change to one part | `… newsletter revise story-3 "Shorter, and start with the price"` |
+| Another picture | `… newsletter illustrate deep-dive diagram --shows "how the two checks connect"` |
+| To edit it yourself | Change `newsletter.md` or `my-take.md`. Then `… newsletter pack`, or `… newsletter take` for `my-take.md` |
+| The names of the parts, and where the files are | `… newsletter show` |
+| To put a practice issue in Drive, with every version and picture | `uv run saket newsletter to-drive 2026-12-28`, after `research to-drive` |
+
+Open `substack-preview.html` or `linkedin-preview.html` in the newest `v…` folder to see it as a reader would. On a phone, open the PDF with the same name. Yellow marks a place that waits for your words. If you don't want that part this week, delete it from `newsletter.md`.
+
+To publish, follow `how-to-publish.md` in the same folder: it has the title, the subject, the page to paste and where each numbered picture goes. The system never sends it to subscribers.
 
 ### Turn an idea into a video script
 
@@ -113,6 +270,47 @@ You get seven first lines, two of them recommended, what to show, what to say an
 | To read it in the terminal | `uv run saket drafts show linkedin-2 --mode production` |
 
 `[Your take: …]` marks a place for a personal line. Fill it in or delete it.
+
+The newsletter has its own command for changes, above.
+
+### Make a carousel, a diagram or a chart
+
+The kinds are `carousel`, `infographic`, `diagram`, `chart`, `comparison` and `cover`. Google Chrome must be installed.
+
+| You want | Do this |
+|---|---|
+| One for a draft | `uv run saket visuals make carousel --draft linkedin-2 --mode production` |
+| One for an idea of the edition | `… visuals make diagram --idea 3` |
+| One about anything | `… visuals make chart --about "What the three plans cost"`. Its facts still come from the edition |
+| Another shape or language | Add `--size square`, `portrait` or `wide`, and `--language hindi` or `hinglish`. English is usual |
+| A change | `… visuals revise carousel-1 "Say it more simply" --page 3`. Without `--page` it may change any page |
+| To edit it yourself | Change `visual.json` in its folder, then `… visuals render carousel-1` |
+| A photo on a cover | `… visuals picture cover-1 photo.jpg --origin own`. For a licensed one, add `--credit`, `--source-url` and `--licence` |
+| To see what there is | `… visuals list`, `… visuals show carousel-1` |
+
+Each version has a PDF for a LinkedIn document post, a PNG and an SVG of each page, and `about.md` with the alt text to paste. To edit an SVG in a drawing program, install the font from `src/saket_os/visuals/fonts/` first.
+
+Colours and the line at the end of a carousel are in `config/visuals.toml`.
+
+### Storytelling carousels
+
+A story for Instagram: a hook, one beat on each slide, drawn scenes and a last line to remember. You read and confirm the text of every slide first. Only then is anything drawn, because the pictures use the most of your plan. The looks are `illustrated`, `clean`, `cinematic`, `warm` and `technical`.
+
+| You want | Command |
+|---|---|
+| The week's best stories | `uv run saket visuals ideas --mode production`. `--again` finds new ones in the same research |
+| A story from one of them | `… visuals make story --carousel 2`. It brings its own look, length and language, and you can still add `--look warm` and the like |
+| A story from anything else | `uv run saket visuals make story --idea 3 --look warm --slides 6 --mode production`. Also `--draft`, `--about`, `--language hinglish`, `--audience professionals` |
+| To confirm its text and have it drawn | `… visuals draw story-1`. Until then, every change below changes only words |
+| One slide or picture changed | `… visuals revise story-1 "A window with rain instead" --page 3` |
+| Other openings or another caption | `… visuals reword story-1 "Make the openings more relatable"` |
+| One of the other openings on the first slide | `… visuals hook story-1 2` |
+| Other colours, with the same words and pictures | `… visuals look story-1 cinematic`, or `--tone cream --page 2` for one slide |
+| The same story in another language, or for LinkedIn | `… visuals adapt story-1 --language hinglish`, `… visuals adapt story-1 --for linkedin` |
+| To put practice carousels or charts in Drive | `uv run saket visuals to-drive 2026-12-28 story-1`, after `research to-drive`. All of them if you name none |
+| Your photo on a slide | `… visuals picture story-1 photo.jpg --origin own --page 2` |
+
+Read `storyboard.md` first: it has the story, the other openings, the caption, and what no source clearly supports.
 
 ### Correct a fact
 
@@ -140,16 +338,35 @@ Send something from your phone, and find drafts for it a little later.
 
 ### Send something
 
-Share it to your inbox folder in the Google Drive app:
+Share it to `Saket OS/drop-here` in the Google Drive app. `uv run saket inbox folder --mode production` shows its address:
 
 | You have | Send |
 |---|---|
 | A link worth a post | A text file or a Google Doc with only the link |
 | A thought | A text file or a Google Doc. Add links for any facts |
 | A voice memo | The recording. English, Hindi or a mix |
-| A clip | The video. It waits for [video](#4-video) |
+| A clip or a photo | The file. A clip waits for [video](#4-video), and a photo is ready to use |
+
+The folder has `videos`, `pictures`, `voice` and `ideas` inside. Use them if you like: files outside them work too.
+
+### Choose from Google Photos
+
+[Set it up](SETUP.md#google-photos) once. Then:
+
+1. `uv run saket photos pick --most 3 --mode production` prints a link. Open it on your iPhone or anywhere else, with the same Google account, and choose your videos and photos.
+2. `uv run saket photos import --mode production` copies them to `drop-here`. Add `--wait` to let it wait while you choose.
+
+The program sees only what you pick, and can't change your library. A file you picked before isn't fetched again. **Photos gives videos as its own copy, "high quality" but not the original file.** Photos come as you took them, without the place. For the best quality, share the recording from your phone to Drive instead.
+
+| You want | Do this |
+|---|---|
+| To see your recordings and photos | `uv run saket inbox media --mode production` |
+| Only recordings that await editing | Add `--awaiting` |
+| To add a file from this computer or a chat | `uv run saket inbox add talk.mov --mode production` |
 
 To practise without Google, put files into `data/inbox/` and use `--mode dry-run`. On a Mac, voice memos need the [speech model](#4-video).
+
+From the keyboard, without a file: `uv run saket inbox draft "<a link, or your thought>" --mode production` writes the drafts at once and shows the item's name.
 
 ### Handle it
 
@@ -187,7 +404,7 @@ uv run saket drafts revise x-1 "Say it as a question" --edition inbox-2026-12-28
 
 Runs on your Mac. Once, for speech to text: `uv sync --extra transcribe`. The first recording downloads a speech model of about 1.6 GB.
 
-Videos always stay on your Mac, and each mode keeps its own in `data/<mode>/video/`:
+You work on videos in `data/<mode>/video/`. With `--mode production`, every finished version is also copied to `videos/` in your Drive:
 
 - **To publish it, use `--mode production` from the start.** That needs Google, because scripts and inbox clips come from Drive. Publishing can't see a project made with another mode.
 - **To try your own recording first,** use `--mode dry-run`, as below. It needs no Google.
@@ -206,6 +423,8 @@ video project=wrong-plan version=1 seconds=38.4 cuts=6 pictures=2
 In that folder, look at `review.md` first: it lists every word that was cut, longer silences that went, and words to check. A sentence that the speech model missed shows up there as a silence. Then watch `captioned.mp4`.
 
 - A clip you sent from your phone: use its inbox name instead of a file, with `--mode production`.
+- **Several takes or parts:** name them all, in the order you made them: `video new one.mov two.mov three.mov`. The best take of each part is used, and `review.md` says which and why. Nothing is thrown away.
+- About how long: `--seconds 40`. Whole sentences go. Read what `review.md` says about them.
 - No model at all: add `--plain`. You get fillers, repeats and pauses cut, and English captions.
 
 ### Ask for changes
@@ -226,6 +445,11 @@ More that you can ask for:
 | A card | "Show a card from 0:10 to 0:15 with three points: price, privacy, export" |
 | A cover title | "Cover title: Pay later" |
 | No captions | "Turn captions off" |
+| Smaller or higher captions | "Make the captions smaller", "put the captions in the middle" |
+| Another take | "Use the first take of the opening" |
+| Closer, or not | "Zoom in when I say 'cancel it'", "no zooms" |
+| A new part | "Add a fade before 'If you miss it'" |
+| Shorter | `video revise wrong-plan --seconds 40` |
 
 Each request makes a new version, and the old ones stay. `--from 2` starts from version 2 again. A spelling that is always wrong belongs in `[captions.spelling]` in `config/video.toml`.
 
@@ -233,17 +457,24 @@ Each request makes a new version, and the old ones stay. `--from 2` starts from 
 
 ```
 uv run saket video add wrong-plan ~/Movies/demo.mov --mode dry-run
+uv run saket video add wrong-plan chart-1 --mode dry-run   # a finished visual
 uv run saket video revise wrong-plan "replace the picture at 0:12 with demo" --mode dry-run
 ```
 
+A name from `saket inbox media` works too, such as a photo from your iPhone. For something made by somebody else, add `--origin licensed --credit "…" --licence "…" --source-url https://…`.
+
+### On another computer
+
+`video list --mode production` shows the projects in Drive as well. `video revise` fetches what it needs. Finish on one computer before you start on another: if both made a new version, the program stops and asks you to choose.
+
 ### Use an AI avatar
 
-This costs money each time, and needs [HeyGen](SETUP.md#heygen).
+This uses credits of your HeyGen plan each time, and needs [HeyGen](SETUP.md#heygen).
 
-1. `uv run saket video avatar --choices --mode production` lists avatars and voices. Put your choice and HeyGen's price per minute in `config/video.toml`.
+1. `uv run saket video avatar --choices --mode production` lists your avatars, voices and what is left. `uv run saket video avatar --choose <avatar> <voice>` keeps your choice.
 2. Make a script, as in [section 2](#turn-an-idea-into-a-video-script), and edit it until you approve it.
 3. `uv run saket video avatar script-3 --mode production` shows the words and the estimate, and orders nothing.
-4. The same command with `--approve-usd 2` orders that one video. If it stops halfway, run it again: it never orders twice.
+4. The same command with `--approve-credits 15` orders that one video. If it stops halfway, run it again: it never orders twice. With an API key instead of the plan, it is `--approve-usd`.
 
 The result is a normal project that you can revise.
 
@@ -297,8 +528,18 @@ One publish command runs at a time. While a video is being sent, the others say 
    ```
 
 4. Send everything that is approved: `uv run saket publish send`.
-5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel.
+5. With `send = "draft"`, press the last button in Buffer. With `"schedule"`, Buffer publishes it by itself. The setting is in `config/publishing.toml`, for each channel. YouTube can also be reached [without Buffer](SETUP.md#youtube): then a draft is a private video, and you make it public in YouTube Studio.
 6. Later, `uv run saket publish check` finds out whether it was published, and prints its address.
+
+### Send a carousel or a picture
+
+```
+uv run saket publish prepare story-1 --channel instagram
+```
+
+It goes with its own caption and comes back with every slide in order, its alt text, and what the fact check still doubts. The link at the end opens the exact files, on a phone too. From there it is approved and sent like any other post. A draft gets pictures with `--visual`: `prepare x-1 --channel x --visual chart-1`. X takes four at most. On LinkedIn, a carousel becomes a PDF.
+
+If you change the carousel afterwards, prepare the post again. It needs a new approval.
 
 ### Post by hand
 
@@ -310,7 +551,7 @@ uv run saket publish copy linkedin-2026-12-28-linkedin-2
 uv run saket publish done linkedin-2026-12-28-linkedin-2 --url https://www.linkedin.com/posts/…
 ```
 
-A newsletter is copied as a small web page. Open it, select all and paste, and its links and headings stay. `done` lets analytics count it.
+With pictures or a PDF, `copy` makes one folder with the files in order, the words, the alt text and the steps. A newsletter is copied as a small web page. Open it, select all and paste, and its links and headings stay. `done` lets analytics count it.
 
 ### Stop everything
 
@@ -318,7 +559,7 @@ A newsletter is copied as a small web page. Open it, select all and paste, and i
 uv run saket publish pause --mode production
 ```
 
-It stops all sending, also of a video that is being uploaded right now, until you run `uv run saket publish resume --mode production`. What Buffer already has must be stopped in Buffer.
+It stops all sending, also of a video that is being uploaded right now, until you run `uv run saket publish resume --mode production`. What Buffer already has must be stopped in Buffer. An upload straight to YouTube can't be stopped once it began, so make the video private there.
 
 ### If something is odd
 
@@ -326,8 +567,8 @@ It stops all sending, also of a video that is being uploaded right now, until yo
 |---|---|
 | `It still has a place to fill in` | Edit the draft's file, or revise it, until no `[Your take: …]` is left. Then prepare it again |
 | `Something changed since it was approved` | `publish show`, then approve again |
-| `state=uncertain` | Buffer's answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer yourself. If it is there, publish it there and run `publish done <post> --url …`. Only if it isn't: `publish retry <post>`, then approve and send |
-| `state=refused` | `publish show` has Buffer's reason. If Buffer kept the post as failed, delete it there before you approve it again here |
+| `state=uncertain` | The answer was lost. `publish check` looks for the post. If it stays uncertain, look in Buffer or YouTube Studio yourself. If it is there, publish it there and run `publish done <post> --url …`. Only if it isn't: `publish retry <post>`, then approve and send |
+| `state=refused` | `publish show` has the reason. If Buffer kept the post as failed, delete it there before you approve it again here |
 | `It would go to another account now` | A different account is connected in Buffer. `publish show`, then approve again if it is the right one |
 | `already went to that channel` | On purpose? Add `--again` |
 | `must be connected again` | Sign in to that channel again in Buffer |

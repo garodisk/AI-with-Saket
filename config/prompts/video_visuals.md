@@ -8,4 +8,6 @@ For each card:
 
 A card must explain something: a list, a comparison, a figure or a process. Suggest none for greetings and opinions. Fewer is better.
 
+Also give up to $zooms zooms: the first and last word of a sentence that matters most, during which the picture comes a little closer. Choose the hook, a surprising fact or the main advice, and nothing shorter than a sentence. Don't choose words that a card is shown over. None is fine.
+
 The cover title has at most 40 characters, is honest and is not a question unless the video asks it.

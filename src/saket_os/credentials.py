@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-from saket_os.errors import OwnerError
+from saket_os.errors import MissingError, OwnerError
 from saket_os.settings import Auth, JobSettings, ProviderName
 
 ENV_FILE = Path(".env")
@@ -23,11 +23,18 @@ class Setting(StrEnum):
     GEMINI_FREE_KEY = "SAKET_GEMINI_FREE_KEY"
     GEMINI_PAID_KEY = "SAKET_GEMINI_PAID_KEY"
     GROK_API_KEY = "SAKET_GROK_API_KEY"
+    OPENROUTER_API_KEY = "SAKET_OPENROUTER_API_KEY"
+    X_BEARER_TOKEN = "SAKET_X_BEARER_TOKEN"  # noqa: S105 - a name, not a value
+    YOUTUBE_API_KEY = "SAKET_YOUTUBE_API_KEY"
     GOOGLE_CLIENT_ID = "SAKET_GOOGLE_CLIENT_ID"
     GOOGLE_CLIENT_SECRET = "SAKET_GOOGLE_CLIENT_SECRET"  # noqa: S105 - a name, not a value
     GOOGLE_REFRESH_TOKEN = "SAKET_GOOGLE_REFRESH_TOKEN"  # noqa: S105 - a name, not a value
+    GOOGLE_PHOTOS_TOKEN = "SAKET_GOOGLE_PHOTOS_TOKEN"  # noqa: S105 - a name, not a value
+    YOUTUBE_UPLOAD_TOKEN = "SAKET_YOUTUBE_UPLOAD_TOKEN"  # noqa: S105 - a name, not a value
     ALERT_EMAIL = "SAKET_ALERT_EMAIL"
     DRIVE_INBOX_FOLDER = "SAKET_DRIVE_INBOX_FOLDER"
+    RESEARCH_FOLDER = "SAKET_RESEARCH_FOLDER"
+    RESEARCH_READER = "SAKET_RESEARCH_READER"
     BUFFER_API_KEY = "SAKET_BUFFER_API_KEY"
     HEYGEN_API_KEY = "SAKET_HEYGEN_API_KEY"
 
@@ -56,6 +63,9 @@ SOURCES = {
         Setting.GEMINI_PAID_KEY, "GEMINI_API_KEY"
     ),
     (ProviderName.GROK, Auth.PAID_KEY): CredentialSource(Setting.GROK_API_KEY, "XAI_API_KEY"),
+    (ProviderName.OPENROUTER, Auth.PAID_KEY): CredentialSource(
+        Setting.OPENROUTER_API_KEY, "OPENROUTER_API_KEY"
+    ),
 }
 
 # What a command-line tool needs to start. HOME is left out on purpose: see child_environment.
@@ -77,8 +87,24 @@ def local_environment(process: Mapping[str, str], env_file: Path = ENV_FILE) -> 
 def need(setting: Setting, environment: Mapping[str, str], reason: str) -> str:
     value = environment.get(setting, "").strip()
     if not value:
-        raise OwnerError(f"{setting} is missing. {reason}. docs/SETUP.md says how to get it")
+        raise MissingError(f"{setting} is missing. {reason}. docs/SETUP.md says how to get it")
     return value
+
+
+def x_token(environment: Mapping[str, str]) -> str:
+    """Two companies have an X in their name, and an app at X has five other keys."""
+    token = need(Setting.X_BEARER_TOKEN, environment, "Searching X needs it")
+    if token.startswith("xai-"):
+        raise OwnerError(
+            f"{Setting.X_BEARER_TOKEN} holds a Grok key, which is from console.x.ai. "
+            "X needs the Bearer Token of your app at console.x.com"
+        )
+    if not token.startswith("AAAA"):
+        raise OwnerError(
+            f"{Setting.X_BEARER_TOKEN} doesn't hold a Bearer Token, which starts with AAAA. "
+            "Copy the Bearer Token of your app at console.x.com, without the word Bearer"
+        )
+    return token
 
 
 def source_for(job: JobSettings) -> CredentialSource:

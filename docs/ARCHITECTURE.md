@@ -27,22 +27,35 @@ Code decides everything that must be right every time: dates, duplicates, budget
 | Path | What it holds |
 |---|---|
 | `src/saket_os/cli.py` | The `saket` command. Each area adds its own commands in `commands.py` |
+| `src/saket_os/cloud.py`, `.github/workflows/operate.yml` | Runs one allowed command on GitHub, and emails the answer |
 | `src/saket_os/workspace.py` | Everything a command may touch, chosen once by the kind of run |
 | `src/saket_os/settings.py`, `credentials.py`, `setup_check.py` | Tracked settings, secret settings, and which workflow needs what |
 | `src/saket_os/providers/` | One interface, and one file for each model provider |
+| `src/saket_os/spending.py` | What paid services may cost in a month, and what they have cost. This is what stops a request |
+| `src/saket_os/usage.py`, `costs.py` | What each run used, free or not, and the summaries made from it. These only describe |
+| `src/saket_os/research/estimate.py` | What the limits allow the next edition to be charged |
 | `src/saket_os/asking.py` | Asks a model, checks the answer, gives it one second chance |
 | `src/saket_os/evidence.py` | Sources, claims and passages, and the rules that tie a text to its evidence |
 | `src/saket_os/store.py` | Private files, on this computer or in Drive, behind one interface |
 | `src/saket_os/web.py`, `http.py` | Untrusted pages, and services we have an account with |
 | `src/saket_os/alerts.py`, `safe_log.py`, `errors.py` | At most one alert, and logs a stranger may read |
-| `src/saket_os/google/` | Sign-in, Drive and Gmail |
-| `src/saket_os/research/` | The weekly edition |
-| `src/saket_os/drafts/` | Newsletters, posts and scripts, and the record of their versions |
-| `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone |
+| `src/saket_os/google/` | Sign-in, Drive, Gmail and `photos.py` (what the owner picks in Google Photos) |
+| `src/saket_os/research/` | The weekly edition: `edition.py` (the steps), `collect.py` (feeds), `x_api.py`, `x_discovery.py`, `x_ranking.py` (posts), `youtube.py`, `outside.py` and `reports.py` (what Grok and Muse report), `shortlist.py` (which headlines are shown), `first_sources.py` (from an article to the page it is about), `steps.py`, `writing.py` |
+| `src/saket_os/drafts/` | Posts and scripts, and the record of every draft's versions |
+| `src/saket_os/newsletter/` | `master.py` (the two files the owner edits), `writing.py` (words and checks), `desk.py` (parts and versions), `package.py` (what each place gets), `to_drive.py` |
+| `src/saket_os/visuals/` | `plan.py` (what a visual says), `svg.py` (the templates), `making.py` (words, checks, versions), `pictures.py`. `story.py` and `story_svg.py` do the same for storytelling carousels, `ideas.py` finds what to tell, and `to_drive.py` copies practice ones. The fonts are here too |
+| `src/saket_os/browser.py` | Turns our own pages into PDF and PNG with Chrome, offline |
+| `src/saket_os/inbox/` | Links, notes, voice memos and clips from a phone. `library.py` (recordings and pictures) and `photos.py` (bringing in what was picked) |
 | `src/saket_os/speech.py` | Speech to text on this computer, with the time of every word |
-| `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` |
-| `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `send.py`, `buffer.py`, `by_hand.py` |
+| `src/saket_os/video/` | Editing: `project.py` (the edit), `timing.py`, `plan.py` (what models may suggest), `draw.py`, `ffmpeg.py`, `render.py`, `avatar.py` (orders, and HeyGen's API), `heygen_plan.py` (HeyGen through the owner's plan) |
+| `src/saket_os/publishing/` | `posts.py` (what is approved), `prepare.py`, `pictures.py` (carousels and documents), `send.py`, `buffer.py`, `youtube.py` (straight there), `by_hand.py` |
 | `src/saket_os/analytics/` | `results.py` (numbers at the same ages), `report.py`, `experiments.py` |
+| `.agents/skills/` | How an agent runs all of this from plain words. `saket` has the common rules and says which of eight others to read, such as `saket-video`. `.claude/skills/` has links to them, so both tools read the same files |
+| `src/saket_os/research/versions.py`, `refresh.py`, `to_drive.py` | Which editions exist and which one counts, a new one from an old one, and the move from practice to Drive |
+| `src/saket_os/research/weekly.py`, `reading.py` | The private weekly PDF, and the reading list in it. Its look is `config/weekly-pdf.css` |
+| `src/saket_os/markdown.py` | Our own Markdown as safe HTML |
+| `src/saket_os/feedback/` | What the owner said about each version, and the drafts they liked as examples |
+| `src/saket_os/preferences/` | What the owner asked to remember, added to the instructions of every step that writes for them |
 | `src/saket_os/decisions.py` | What the owner accepted, which the next edition's ideas follow |
 | `src/saket_os/made_up/` | Made-up pages and answers for offline runs |
 | `config/` | Settings, prompts and the brand voice. The files you change most |
@@ -72,7 +85,7 @@ sequenceDiagram
     S->>M: Write from the claims
     S->>S: Do the citations and figures hold?
   end
-  S->>D: Save the eight files
+  S->>D: Save the files
   S->>G: Only counts in the public log
 ```
 
@@ -91,11 +104,14 @@ flowchart LR
   metered --> claude[claude: command-line tool]
   metered --> codex[codex: command-line tool]
   metered --> gemini[gemini: REST]
+  metered --> openrouter[openrouter: REST]
   metered --> grok[grok: REST]
   metered --> fake[fake: made-up answers]
 ```
 
 A step never knows which provider it has. `providers/__init__.py` picks one from `config/providers.toml`, and gives it one credential.
+
+**Money is set aside before it is spent.** Before a paid request, the amount it may cost is added to the month's record. Afterwards it is corrected to the real cost. If the program stops in between, the larger amount stays counted, so a crash can only make it too careful.
 
 **Why command-line tools for Claude and Codex?** They accept a personal plan as well as an API key, so switching between them is a setting. Each request starts the tool in an empty folder with an empty home and every tool switched off, or only web search.
 
@@ -109,6 +125,27 @@ Drafts are written from `sources.jsonl`, not from the report, so a fact reaches 
 
 > **Learn: provenance.** Keeping track of where each statement came from looks like bookkeeping, but it makes hard questions easy. "Which posts are wrong now?" becomes a comparison of two short strings.
 
+The newsletter is one master with marked parts. A model writes or changes one part, and code makes the Substack and LinkedIn versions from the master. So a change to a story reaches both, and can't touch another story.
+
+> **Learn: give a model the smallest thing to change.** Asked to change one paragraph of a long text, a model often rewrites others too. Here it only ever sees the rest as background, and code puts its answer back in one place. "Nothing else changed" is then true by design and needs no check.
+
+## From claims to a picture
+
+```mermaid
+flowchart LR
+  subject[Draft, idea or own words] --> plan[Model plans the pages]
+  claims[Checked claims] --> plan
+  plan --> checks{Code checks}
+  checks -->|once more| plan
+  checks --> json[visual.json, editable]
+  json --> svg[Code draws SVG]
+  svg --> chrome[Chrome: PNG and PDF]
+```
+
+The model decides what a page says and code decides how it looks. So every page fits one style, a bar can't have the wrong length, and changing one word doesn't redraw the rest differently, as an image model would.
+
+> **Learn: ask a model for data, not for the finished thing.** A picture is hard to check. A small record of headings, numbers and arrows is easy to check, edit and draw again.
+
 ## From a phone to a draft
 
 A note goes through one extra step: a model splits it into opinions, experiences and facts, and copies the owner's words for each. Code checks the words. Opinions and experiences become claims whose source is the owner, so the drafts workflow handles them without knowing where they came from. Facts without a source go to a list for the owner, and the drafting step never sees them.
@@ -121,16 +158,20 @@ An inbox item and a research edition are both a **batch**: a folder with a `sour
 
 ```mermaid
 flowchart LR
-  recording[Recording] --> speech[Speech to text\nwords with times]
+  recording[Recordings] --> speech[Speech to text\nwords with times]
   speech --> edit["project.json\ncuts, captions, pictures\nby word number"]
   model[Model] -- suggests --> rules[Rules in code]
   request[Your request] --> model
   rules -- allows --> edit
   edit --> timing[Timing\narithmetic] --> ffmpeg[FFmpeg and Pillow] --> files[Video, subtitles, cover]
   recording --> ffmpeg
+  files --> drive[(Drive: versions,\nedit and manifest)]
+  edit --> drive
 ```
 
 The edit is data, and the video is made from it. Everything is attached to words, not to seconds: when something earlier is cut, a card moves along by itself. Picture and sound are cut at the same whole frames, 1/30 of a second each, so they can't drift apart.
+
+When a part was said again in a later recording, `takes.py` puts the recordings together in the order of the story, with both takes next to each other. After that there is one recording and one line of time, so nothing else in the program has to know about takes.
 
 > **Learn: let the model choose, not do.** A model never writes FFmpeg commands or changes the project file. It answers with a short list such as `cut, words 12 to 15`. Code checks each item ("that has 'unless' in it") and applies it to a copy. This is the idea behind *tool calling*: give a model a few safe verbs, and its mistakes become refusals instead of damage.
 
@@ -143,13 +184,14 @@ stateDiagram-v2
   [*] --> prepared
   prepared --> prepared: approve, change
   prepared --> sending: send, if the code still fits
-  sending --> in_buffer: Buffer says yes
-  sending --> refused: Buffer says no
+  sending --> handed_over: the service says yes
+  sending --> refused: the service says no
   sending --> uncertain: the answer is lost
-  uncertain --> in_buffer: found in Buffer
+  uncertain --> handed_over: found there
+  uncertain --> prepared: YouTube has only a part
   uncertain --> prepared: the owner looked, and says retry
   refused --> prepared: approve again
-  in_buffer --> published
+  handed_over --> published
 ```
 
 An approval is a fingerprint of everything public plus where it came from. Nothing has to remember to cancel it: change one letter, the time or a channel's setting, and the fingerprint no longer fits.
@@ -210,7 +252,8 @@ Logs are public, so `safe_log.log` accepts only numbers, dates, true or false an
 | Google Drive as storage | The owner already reads there, on a phone too | Two writers at once |
 | Our own small REST clients | A few calls each, and easy to test. Google's libraries would add much more code | We need many more calls |
 | Steps in plain Python, no agent framework | The steps are fixed and easy to follow | Steps that must choose their own next step |
-| FFmpeg and Pillow for video | Free, scriptable, and the same result every time. No browser or editing program to install | Animations that need more than sliding text and boxes |
+| FFmpeg and Pillow for video | Free, scriptable, and the same result every time. No editing program to install | Animations that need more than sliding text and boxes |
+| SVG from our own code, and Chrome for PNG and PDF | No drawing program or library. Chrome is on every Mac we use and on GitHub's runners | A look that boxes, lines and text can't give |
 | Settings in TOML, prompts in Markdown | Easy to read, compare and change | |
 
 ## Tools

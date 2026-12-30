@@ -6,6 +6,7 @@ Paths look the same in both, such as editions/2026-12-28/research.md.
 import hashlib
 import os
 import re
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -20,6 +21,14 @@ SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 class Store(Protocol):
     def read(self, path: str) -> bytes | None: ...
     def write(self, path: str, content: bytes) -> None: ...
+    def write_file(self, path: str, file: Path) -> None:
+        """The same as write, for a file too large to hold in memory."""
+        ...
+
+    def fetch_file(self, path: str, to: Path) -> bool:
+        """Copies a stored file to this computer. False if it isn't there."""
+        ...
+
     def names(self, folder: str) -> list[str]:
         """The files and folders directly inside a folder, sorted. Empty if it doesn't exist."""
         ...
@@ -52,6 +61,20 @@ class LocalStore:
         unfinished = place.with_name(f".{place.name}.unfinished")
         unfinished.write_bytes(content)
         os.replace(unfinished, place)
+
+    def write_file(self, path: str, file: Path) -> None:
+        place = self._place(path)
+        place.parent.mkdir(parents=True, exist_ok=True)
+        unfinished = place.with_name(f".{place.name}.unfinished")
+        shutil.copyfile(file, unfinished)
+        unfinished.replace(place)
+
+    def fetch_file(self, path: str, to: Path) -> bool:
+        place = self._place(path)
+        if not place.is_file():
+            return False
+        shutil.copyfile(place, to)
+        return True
 
     def names(self, folder: str) -> list[str]:
         place = self._place(folder)

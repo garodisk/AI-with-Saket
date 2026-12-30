@@ -1,17 +1,21 @@
-"""Turns checked claims into the edition's eight files."""
+"""Turns checked claims into the edition's files."""
 
 import re
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from saket_os.asking import ask, instructions, voice
 from saket_os.evidence import (
+    Access,
     Claim,
+    Nature,
     Passage,
     Record,
     Source,
+    SourceKind,
     as_material,
     loose_figures,
     passage_problems,
@@ -21,6 +25,8 @@ from saket_os.evidence import (
 )
 from saket_os.providers import Provider, Request
 from saket_os.research.answers import (
+    CarouselIdea,
+    CarouselIdeas,
     Experiments,
     Ideas,
     Learning,
@@ -32,17 +38,30 @@ from saket_os.research.answers import (
 )
 from saket_os.research.collect import Gap
 from saket_os.research.settings import Writing
+from saket_os.visuals.plan import Arc
 
+CAROUSEL_IDEAS, CAROUSEL_IDEAS_DATA = "carousel-ideas.md", "carousel-ideas.json"
 FILES = (
     "research.md",
     "executive-summary.md",
     "sources.jsonl",
     "ideas.json",
+    CAROUSEL_IDEAS,
+    CAROUSEL_IDEAS_DATA,
     "learning.md",
     "experiments.md",
     "trends.md",
     "newsletter.md",
 )
+
+
+MOST_HOOK = 14  # words. The prompt asks for less
+CREATORS_HEADING = "## How creators present AI on Instagram"
+LIMITS_HEADING = "## Limits and doubts about these claims"
+COVERED_HEADING = "## What this week's research covered"
+GAPS_HEADING = "## Coverage gaps"
+COST_HEADING = "## What this edition used"
+OWN_LABEL = re.compile(r"^[*_]*interpretation[*_]*:[*_]*\s*", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -51,13 +70,22 @@ class Material:
     sources: Mapping[str, Source]
     earlier_themes: Sequence[str] = ()
     accepted: Sequence[str] = ()
+    preferences: str = ""  # what the owner asked us to remember
+
+    @property
+    def public(self) -> "Material":
+        """Without what the owner saved for themselves, for anything that strangers may read."""
+        private = {s.id for s in self.sources.values() if s.access is Access.PRIVATE_EXPORT}
+        claims = {n: claim for n, claim in self.claims.items() if claim.source_id not in private}
+        sources = {name: source for name, source in self.sources.items() if name not in private}
+        return replace(self, claims=claims, sources=sources)
 
     @property
     def used(self) -> list[Source]:
         cited = {claim.source_id for claim in self.claims.values()}
         return [source for name, source in self.sources.items() if name in cited]
 
-    def shown(self) -> str:
+    def shown(self, **more: object) -> str:
         return as_material(
             claims=list(self.claims.values()),
             sources=[
@@ -65,6 +93,7 @@ class Material:
                 for s in self.used
             ],
             earlier_themes=list(self.earlier_themes),
+            **more,
         )
 
 
@@ -77,7 +106,53 @@ class Drafted(Record):
     learning: Learning
     experiments: Experiments
     ideas: Ideas
+    carousels: CarouselIdeas
     newsletter: Newsletter
+    creators: Report | None = None  # how things are presented on Instagram. Not news
+
+
+class Looked(Record):
+    """One line of the coverage table."""
+
+    where: str
+    found: int
+    shown: int  # to the model that picks the week's stories
+    read: int
+    cited: int
+
+
+class Coverage(Record):
+    looked: list[Looked] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    cost: list[str] = Field(default_factory=list)
+
+
+def presentation(instagram: Material) -> list[str]:
+    """What posts on Instagram did, with whether it was a Reel or a carousel."""
+    return [
+        f"{instagram.sources[claim.source_id].title}: {claim.text}"
+        for claim in instagram.claims.values()
+    ]
+
+
+def citations(drafted: Drafted, claims: Mapping[str, Claim]) -> set[str]:
+    """The sources that the finished files really cite. Instagram has its own part, so not here."""
+    everything = drafted.model_dump(exclude={"creators"})
+    cited = {claims[name].source_id for names in _all(everything, "claim_ids") for name in names}
+    return cited | set(_all(everything, "read_next_source_id"))
+
+
+def _all(value: Any, key: str) -> Iterator[Any]:
+    """Whatever stands under this key, at any depth."""
+    if isinstance(value, dict):
+        for name, item in value.items():
+            if name == key:
+                yield item
+            else:
+                yield from _all(item, key)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _all(item, key)
 
 
 def words(text: str) -> int:
@@ -101,9 +176,13 @@ class Writer:
         output: type[Output],
         problems: Callable[[Output], list[str]],
         news: bool = True,
+        more: Mapping[str, object] | None = None,
         **values: object,
     ) -> Output:
-        """`news=False` is for general knowledge and proposals, whose figures aren't reports."""
+        """`news=False` is for general knowledge and proposals, whose figures aren't reports.
+
+        `more` is extra material that no claim may rest on.
+        """
         claims = self.material.claims
 
         def all_problems(answer: Output) -> list[str]:
@@ -112,7 +191,10 @@ class Writer:
                 [f"No claim has these figures: {loose}. Remove them everywhere"] if loose else []
             )
 
-        request = Request(instructions(name, **values), output, self.material.shown())
+        orders = instructions(name, **values)
+        if self.material.preferences:
+            orders += f"\n\n{self.material.preferences}"
+        request = Request(orders, output, self.material.shown(**(more or {})))
         answer = without_links(ask(self.provider, request, all_problems).data)
         return without_loose_figures(answer, claims) if news else answer
 
@@ -138,6 +220,19 @@ class Writer:
             lambda report: self._wrong([p for s in report.sections for p in s.passages]),
             least=min(least, 120 * len(self.material.claims)),
             most=most,
+        )
+        return Report(title=answer.title, sections=self._sections(answer.sections))
+
+    def creators(self) -> Report:
+        """Its own material: claims about posts on Instagram, and nothing else."""
+        return self.part("creators")
+
+    def part(self, prompt: str) -> Report:
+        """One part of a report, about this writer's own material only."""
+        answer = self._ask(
+            prompt,
+            Report,
+            lambda report: self._wrong([p for s in report.sections for p in s.passages]),
         )
         return Report(title=answer.title, sections=self._sections(answer.sections))
 
@@ -208,7 +303,8 @@ class Writer:
             experiments=[x for x in answer.experiments if not self._unknown(x.claim_ids)]
         )
 
-    def ideas(self) -> Ideas:
+    def ideas(self, presentation: Sequence[str] = ()) -> Ideas:
+        """`presentation` is what was learned from Instagram: how to tell it, not what is true."""
         (least, most), shortlist = self.limits.ideas, self.limits.idea_shortlist
 
         def problems(ideas: Ideas) -> list[str]:
@@ -229,6 +325,7 @@ class Writer:
             most=most,
             shortlist=shortlist,
             decisions=decisions,
+            more={"presentation": list(presentation)},
         )
         kept = [i for i in answer.ideas if i.claim_ids and not self._unknown(i.claim_ids)][:most]
         titles = {idea.title for idea in kept}
@@ -240,6 +337,48 @@ class Writer:
             shortlist=[pick for pick in answer.shortlist if pick.title in titles][:shortlist],
             reason_for_shortfall=reason,
         )
+
+    def carousels(
+        self, looks: Mapping[str, str], presentation: Sequence[str] = ()
+    ) -> CarouselIdeas:
+        """The best first. `presentation` is how others tell things, as for the other ideas."""
+        least, most = self.limits.carousel_ideas
+
+        def wrong(idea: CarouselIdea) -> list[str]:
+            found = self._unknown(idea.claim_ids)
+            if not idea.claim_ids:
+                found.append("It rests on no claim")
+            if len(idea.hooks) != 3 or any(not 2 <= words(h) <= MOST_HOOK for h in idea.hooks):
+                found.append(f"It needs three openings of at most {MOST_HOOK} words")
+            if not 4 <= idea.slides <= 12 or len(idea.beats) != idea.slides:
+                found.append("It has 4 to 12 slides, with one beat for each")
+            if idea.look not in looks:
+                found.append(f"There is no look {idea.look!r}")
+            return found
+
+        def problems(answer: CarouselIdeas) -> list[str]:
+            found = [f"{i.title!r}: {'. '.join(p)}" for i in answer.ideas if (p := wrong(i))]
+            if len(answer.ideas) < least and not answer.reason_for_shortfall.strip():
+                found.append(f"There are fewer than {least} ideas and no reason is given")
+            return found
+
+        decisions = "\n".join(f"  - {text}" for text in self.material.accepted) or "  - None now."
+        answer = self._ask(
+            "carousel_ideas",
+            CarouselIdeas,
+            problems,
+            least=least,
+            most=most,
+            arcs=", ".join(Arc),
+            looks="; ".join(f"`{name}` ({about})" for name, about in looks.items()),
+            decisions=decisions,
+            more={"presentation": list(presentation)},
+        )
+        kept = [idea for idea in answer.ideas if not wrong(idea)][:most]
+        reason = answer.reason_for_shortfall.strip()
+        if len(kept) < least and not reason:
+            reason = "The evidence supported fewer ideas than usual."
+        return CarouselIdeas(ideas=kept, reason_for_shortfall=reason)
 
     def newsletter(self) -> Newsletter:
         least, most = self.limits.newsletter_words
@@ -257,15 +396,25 @@ class Writer:
         return answer.model_copy(update={"sections": self._sections(answer.sections)})
 
 
+WITHOUT_LINK = "the tool's own notes"  # what Instagram's report says of itself
+
+
 def _links(passage: Passage, material: Material, show_ids: bool) -> str:
     """Links chosen by code from the claims, never copied from a model's text."""
-    names = dict.fromkeys(material.claims[name].source_id for name in passage.claim_ids)
+    natures: dict[str, set[Nature]] = {}
+    for name in passage.claim_ids:
+        claim = material.claims[name]
+        natures.setdefault(claim.source_id, set()).add(claim.nature)
     links = []
-    for name in names:
+    for name, kinds in natures.items():
         source = material.sources[name]
-        if not source.url:  # the owner's own words
-            continue
+        if not source.url:
+            if source.kind is SourceKind.INSTAGRAM:
+                links.append(WITHOUT_LINK)
+            continue  # the owner's own words need no link
         label = _label(source.publisher) + (f", {name}" if show_ids else "")
+        if show_ids and kinds != {Nature.FACT}:
+            label += f", {' and '.join(sorted(kinds))}"
         links.append(f"[{label}]({address(source.url)})")
     return f" ({'; '.join(links)})" if links else ""
 
@@ -278,21 +427,66 @@ def cited(passage: Passage, material: Material, show_ids: bool = True) -> str:
     return passage.text.strip() + _links(passage, material, show_ids)
 
 
-def report_file(report: Report, material: Material, gaps: Sequence[Gap]) -> str:
-    parts = [f"# {report.title}"]
-    for section in report.sections:
-        parts.append(f"## {section.heading}")
+def section_parts(sections: Sequence[Section], material: Material, level: str) -> list[str]:
+    parts = []
+    for section in sections:
+        parts.append(f"{level} {section.heading}")
         for passage in section.passages:
-            mark = "" if passage.claim_ids else "*Interpretation:* "
-            parts.append(mark + cited(passage, material))
-    doubts = [
+            text = cited(passage, material)
+            if not passage.claim_ids:  # the model sometimes writes the label too
+                text = f"*Interpretation:* {OWN_LABEL.sub('', text)}"
+            parts.append(text)
+    return parts
+
+
+def report_file(
+    report: Report,
+    material: Material,
+    gaps: Sequence[Gap],
+    coverage: Coverage,
+    creators: tuple[Report, Material] | None = None,
+) -> str:
+    parts = [f"# {report.title}", *section_parts(report.sections, material, "##")]
+    if creators and creators[0].sections:
+        parts += _creators_part(*creators)
+    if doubts := doubts_about(material):
+        parts += [LIMITS_HEADING, doubts]
+    parts += [coverage_part(coverage), gaps_part(gaps), *cost_part(coverage)]
+    return "\n\n".join(parts) + "\n"
+
+
+def doubts_about(material: Material) -> str:
+    return "\n".join(
         f"- {claim.text} **{claim.confidence.value}**: {claim.caveat}"
         for claim in material.claims.values()
         if claim.caveat
+    )
+
+
+def _creators_part(creators: Report, material: Material) -> list[str]:
+    return [
+        CREATORS_HEADING,
+        "This is about presentation, not news. Another tool looked at the posts. Its numbers are "
+        "what it reported, and nobody checked them on Instagram. Use this for ideas, and make "
+        "your own version.",
+        *section_parts(creators.sections, material, "###"),
     ]
-    if doubts:
-        parts += ["## Limits and doubts about these claims", "\n".join(doubts)]
-    return "\n\n".join([*parts, _coverage(gaps)]) + "\n"
+
+
+def cost_part(coverage: Coverage) -> list[str]:
+    if not coverage.cost:
+        return []
+    return [COST_HEADING, "\n".join(f"- {line}" for line in coverage.cost)]
+
+
+def coverage_part(coverage: Coverage) -> str:
+    rows = [
+        "| Where | Found | Shown to the model | Read in depth | Cited |",
+        "|---|---|---|---|---|",
+        *(f"| {r.where} | {r.found} | {r.shown} | {r.read} | {r.cited} |" for r in coverage.looked),
+    ]
+    notes = "\n".join(f"- {note}" for note in coverage.notes)
+    return "\n\n".join([COVERED_HEADING, "\n".join(rows), notes]).strip()
 
 
 def summary_file(summary: Summary, material: Material, gaps: Sequence[Gap]) -> str:
@@ -308,12 +502,12 @@ def summary_file(summary: Summary, material: Material, gaps: Sequence[Gap]) -> s
         ]
     if summary.decisions_needed:
         parts += ["## Decisions for you", "\n".join(f"- {d}" for d in summary.decisions_needed)]
-    return "\n\n".join([*parts, _coverage(gaps)]) + "\n"
+    return "\n\n".join([*parts, gaps_part(gaps)]) + "\n"
 
 
-def _coverage(gaps: Sequence[Gap]) -> str:
+def gaps_part(gaps: Sequence[Gap]) -> str:
     lines = [f"- {gap.source} {gap.reason.value}." for gap in gaps]
-    return "## Coverage gaps\n\n" + ("\n".join(lines) if lines else "None that we know of.")
+    return f"{GAPS_HEADING}\n\n" + ("\n".join(lines) if lines else "None that we know of.")
 
 
 def trends_file(trends: Trends, material: Material, gaps: Sequence[Gap]) -> str:
@@ -332,7 +526,7 @@ def trends_file(trends: Trends, material: Material, gaps: Sequence[Gap]) -> str:
             cited(theme.evidence, material),
             f"**Reason to doubt it:** {cited(theme.counterexample, material)}",
         ]
-    return "\n\n".join([*parts, _coverage(gaps)]) + "\n"
+    return "\n\n".join([*parts, gaps_part(gaps)]) + "\n"
 
 
 def learning_file(learning: Learning, material: Material) -> str:
@@ -366,6 +560,45 @@ def experiments_file(experiments: Experiments, material: Material) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def carousel_files(carousels: CarouselIdeas, material: Material) -> dict[str, str]:
+    return {
+        CAROUSEL_IDEAS: carousels_file(carousels, material),
+        CAROUSEL_IDEAS_DATA: carousels.model_dump_json(indent=2) + "\n",
+    }
+
+
+def ideas_file(ideas: Ideas) -> str:
+    return ideas.model_dump_json(indent=2) + "\n"
+
+
+def carousels_file(carousels: CarouselIdeas, material: Material) -> str:
+    """To read. The program reads the same ideas from carousel-ideas.json."""
+    parts = [
+        "# Carousel ideas",
+        "The strongest first. Choose one by its number. How well any of them will do is unknown.",
+    ]
+    if carousels.reason_for_shortfall:
+        parts.append(carousels.reason_for_shortfall)
+    for number, idea in enumerate(carousels.ideas, start=1):
+        hooks = "\n".join(f"  {n}. {hook}" for n, hook in enumerate(idea.hooks, start=1))
+        beats = "\n".join(f"{n}. {beat}" for n, beat in enumerate(idea.beats, start=1))
+        rests = Passage(text="**Rests on:**", claim_ids=idea.claim_ids)
+        parts += [
+            f"## {number}. {idea.title}",
+            f"- **Openings:**\n{hooks}\n"
+            f"- **For:** {idea.audience.value}, in {idea.language.value}. {idea.tone}\n"
+            f"- **Appeal:** {idea.appeal}\n"
+            f"- **Why save, share or swipe:** {idea.why_share}\n"
+            f"- **Story:** {idea.arc.value.replace('_', ' ')}, {idea.slides} slides, "
+            f"look: {idea.look}",
+            beats,
+            cited(rests, material),
+        ]
+        if idea.ask_owner:
+            parts.append(f"**You could add:** {idea.ask_owner}")
+    return "\n\n".join(parts) + "\n"
+
+
 def newsletter_file(newsletter: Newsletter, material: Material) -> str:
     parts = [f"# {newsletter.subject}", newsletter.opening]
     for section in newsletter.sections:
@@ -381,6 +614,7 @@ class LedgerClaim(Record):
     confidence: str
     caveat: str
     event: str
+    nature: str = Nature.FACT.value
 
 
 class LedgerLine(Record):
@@ -420,6 +654,7 @@ def ledger_file(material: Material) -> str:
                     confidence=claim.confidence,
                     caveat=claim.caveat,
                     event=claim.event,
+                    nature=claim.nature,
                 )
                 for claim in claims
             ],
@@ -428,12 +663,21 @@ def ledger_file(material: Material) -> str:
     return "\n".join(lines) + "\n"
 
 
-def edition_files(drafted: Drafted, material: Material, gaps: Sequence[Gap]) -> dict[str, str]:
+def edition_files(
+    drafted: Drafted,
+    material: Material,
+    gaps: Sequence[Gap],
+    coverage: Coverage,
+    instagram: Material,
+) -> dict[str, str]:
+    creators = (drafted.creators, instagram) if drafted.creators else None
+    ledger = ledger_file(material) + (ledger_file(instagram) if creators else "")
     return {
-        "research.md": report_file(drafted.report, material, gaps),
+        "research.md": report_file(drafted.report, material, gaps, coverage, creators),
         "executive-summary.md": summary_file(drafted.summary, material, gaps),
-        "sources.jsonl": ledger_file(material),
-        "ideas.json": drafted.ideas.model_dump_json(indent=2) + "\n",
+        "sources.jsonl": ledger,
+        "ideas.json": ideas_file(drafted.ideas),
+        **carousel_files(drafted.carousels, material.public),
         "learning.md": learning_file(drafted.learning, material),
         "experiments.md": experiments_file(drafted.experiments, material),
         "trends.md": trends_file(drafted.trends, material, gaps),

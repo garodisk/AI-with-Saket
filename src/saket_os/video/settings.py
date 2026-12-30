@@ -1,3 +1,4 @@
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -23,6 +24,8 @@ class Frame(SettingsModel):
 class CutRules(SettingsModel):
     longest_pause: Seconds
     pause_left: Seconds
+    best_takes: bool
+    take_likeness: Share
     cut_asides: bool
     most_cut_share: Share
     fillers: frozenset[str]
@@ -52,16 +55,46 @@ class CardSettings(SettingsModel):
     shortest_seconds: Seconds
 
 
+class ZoomSettings(SettingsModel):
+    suggest: bool
+    most: Count
+    scale: Annotated[float, Field(gt=1, le=1.5)]
+    toward: Share
+
+
 class Sound(SettingsModel):
     loudness: Annotated[float, Field(ge=-40, le=-5)]
 
 
+class Through(StrEnum):
+    PLAN = "plan"  # the owner's HeyGen plan, signed in through Codex on a Mac
+    API = "api"  # an API key with its own balance, which costs extra money
+
+
 class AvatarSettings(SettingsModel):
+    through: Through
     avatar_id: str
     voice_id: str
+    credits_per_minute: Annotated[float, Field(ge=0)]
+    max_credits_per_video: Annotated[float, Field(ge=0)]
     usd_per_minute: Annotated[float, Field(ge=0)]
     max_usd_per_video: Annotated[float, Field(ge=0)]
     words_per_minute: Count
+    codex_home: Path
+
+    @property
+    def unit(self) -> str:
+        return "credits" if self.through is Through.PLAN else "usd"
+
+    @property
+    def per_minute(self) -> float:
+        return self.credits_per_minute if self.through is Through.PLAN else self.usd_per_minute
+
+    @property
+    def most(self) -> float:
+        return (
+            self.max_credits_per_video if self.through is Through.PLAN else self.max_usd_per_video
+        )
 
 
 class VideoSettings(SettingsModel):
@@ -70,6 +103,7 @@ class VideoSettings(SettingsModel):
     captions: CaptionSettings
     look: Look
     cards: CardSettings
+    zoom: ZoomSettings
     sound: Sound
     avatar: AvatarSettings
 

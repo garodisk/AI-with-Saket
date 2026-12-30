@@ -3,6 +3,8 @@ drive_folder = "Saket OS"
 
 # What the sign-in asks for beyond files this app creates and sending the alert.
 #   "app_files"   only files the app created, or that were opened with it
+#   "shared_inbox"  the same, and files that anyone else put in the inbox folder, such as your
+#                 phone. You share that one folder with SAKET_RESEARCH_READER, as Viewer
 #   "read_drive"  also read everything in Drive. Only if the phone inbox can't work without it
-# After a change, run `uv run saket google sign-in` again.
+# After a change to "read_drive" or back, run `uv run saket google sign-in` again.
 drive_access = "app_files"

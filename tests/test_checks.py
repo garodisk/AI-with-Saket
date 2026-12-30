@@ -41,7 +41,7 @@ def project(tmp_path: Path) -> Path:
     for name in filter(None, listed.split("\0")):
         if name not in SLOW_TESTS and (ROOT / name).exists():
             (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, tmp_path / name)
+            shutil.copy2(ROOT / name, tmp_path / name, follow_symlinks=False)
     git(tmp_path, "init", "--quiet")
     git(tmp_path, "add", "--all")
     return tmp_path

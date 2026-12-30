@@ -13,7 +13,7 @@ from pathlib import Path
 import trafilatura
 from pydantic import Field
 
-from saket_os.alerts import AlertRecord, send_once
+from saket_os.alerts import AlertRecord, AlertState, send_once
 from saket_os.asking import ask, instructions
 from saket_os.drafts.book import Kind as DraftKind
 from saket_os.drafts.commands import writer_for
@@ -42,6 +42,8 @@ from saket_os.providers.base import CostlyError
 from saket_os.research.answers import Audience
 from saket_os.research.collect import Candidate
 from saket_os.research.ledger import INBOX, home
+from saket_os.research.outside import day_in, is_practice, save_export
+from saket_os.research.reports import subject
 from saket_os.research.settings import ResearchSettings
 from saket_os.research.steps import SHORTEST_ARTICLE, Reader, extract_claims
 from saket_os.research.writing import Material, ledger_file
@@ -62,6 +64,8 @@ class State(StrEnum):
     DRAFTED = "drafted"
     WAITING_FOR_VIDEO = "waiting_for_video"
     IN_VIDEO = "in_video"  # `saket video new` took it over
+    READY_TO_USE = "ready_to_use"  # a picture, for a post, a visual or a video
+    SAVED_FOR_RESEARCH = "saved_for_research"  # the next edition reads it
     NOTHING_TO_USE = "nothing_to_use"  # no opinion and no readable source
     UNSUPPORTED = "unsupported"
     FAILED = "failed"
@@ -74,6 +78,8 @@ class Handled(Record):
     attempts: int
     at: datetime
     alert: AlertRecord | None = None
+    used_in: list[str] = Field(default_factory=list)  # what was made with it
+    remark: str = ""  # where it came from, if that matters
 
 
 class Log(Record):
@@ -101,6 +107,7 @@ class Handler:
     speech: Speech
     settings: InboxSettings
     research: ResearchSettings
+    tell: bool = True  # no email, when the owner is there and sees how it ends
 
     def run(self) -> Counter[State]:
         """Handles what is new and what failed before. Says how each one ended."""
@@ -118,7 +125,7 @@ class Handler:
         done: Counter[State] = Counter()
         for key, item in order[: self.settings.most_items_per_run]:
             earlier = log.items.get(key)
-            name = earlier.id if earlier else self._name(item, now)
+            name = earlier.id if earlier else self.name_of(item, now)
             attempts = earlier.attempts + 1 if earlier else 1
             # Saved first, so that something that stops the whole program can't do it for ever.
             handled = Handled(id=name, item=item, state=State.FAILED, attempts=attempts, at=now)
@@ -141,7 +148,12 @@ class Handler:
             done[handled.state] += 1
             if out_of_service:
                 break
-        self._alert(log)
+        if self.tell:
+            self._alert(log)
+        else:
+            for key, _ in order:
+                log.items[key].alert = AlertRecord(state=AlertState.NOT_NEEDED, at=now)
+            save(store, RECORD, log)
         return done
 
     def _with_text_read(self, items: Sequence[Item], log: Log) -> list[Item]:
@@ -165,7 +177,7 @@ class Handler:
         )
 
     @staticmethod
-    def _name(item: Item, now: datetime) -> str:
+    def name_of(item: Item, now: datetime) -> str:
         day = now.astimezone(NEW_YORK).date()
         return f"{INBOX}-{day}-{checksum(item.fingerprint.encode())[:8]}"
 
@@ -201,11 +213,19 @@ class Handler:
     def handle(self, name: str, item: Item) -> State:
         if item.kind is Kind.CLIP:
             return State.WAITING_FOR_VIDEO
-        if item.kind is Kind.UNSUPPORTED:
+        if item.kind is Kind.PICTURE:
+            return State.READY_TO_USE
+        if item.kind is Kind.UNSUPPORTED or (item.kind is Kind.REPORT and is_practice(item.name)):
             return State.UNSUPPORTED
         store = self.workspace.store
+        if item.kind is Kind.REPORT:
+            text = self._text(item, self.settings.max_export_characters)
+            now = self.workspace.now()
+            day = day_in(item.name) or now.astimezone(NEW_YORK).date()
+            save_export(store, subject(item.name), item.name, text, day, now)
+            return State.SAVED_FOR_RESEARCH
         if store.read(f"{home(name)}/sources.jsonl") is None:  # else an earlier try got this far
-            text = self._text(item)
+            text = self._text(item, self.settings.max_note_characters)
             material, unchecked, unread = self._understand(text)
             self._write(name, "original.txt", text)
             self._write(name, "summary.md", summary_file(item, material, unchecked, unread))
@@ -220,13 +240,13 @@ class Handler:
     def _write(self, name: str, file: str, text: str) -> None:
         self.workspace.store.write(f"{home(name)}/{file}", text.encode())
 
-    def _text(self, item: Item) -> str:
+    def _text(self, item: Item, longest: int) -> str:
         if item.size > self.settings.max_file_megabytes * 1_000_000:
             raise OwnerError("The file is larger than config/inbox.toml allows")
         text = self._words_of(item).strip()
         if not text:
             raise OwnerError("The file has no words in it")
-        if len(text) > self.settings.max_note_characters:
+        if len(text) > longest:
             raise OwnerError("The note is longer than config/inbox.toml allows")
         return text
 

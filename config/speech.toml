@@ -4,4 +4,4 @@
 model = "large-v3-turbo"
 
 # Names and words to expect, so that they are spelled right. Public: don't list private names.
-words = ["AI with Saket", "Claude", "ChatGPT", "Gemini", "Codex", "Substack"]
+words = ["AI", "an AI answer", "AI with Saket", "Claude", "ChatGPT", "Gemini", "Codex", "Substack"]

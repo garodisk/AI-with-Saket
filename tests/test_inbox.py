@@ -18,7 +18,15 @@ from saket_os.google.sign_in import Access
 from saket_os.http import Http
 from saket_os.inbox import commands
 from saket_os.inbox.answers import NoteParts, Statement, StatementKind
-from saket_os.inbox.folder import DriveInbox, Item, Kind, LocalInbox, MadeUpInbox, file_checksum
+from saket_os.inbox.folder import (
+    GOOGLE_DOC,
+    DriveInbox,
+    Item,
+    Kind,
+    LocalInbox,
+    MadeUpInbox,
+    file_checksum,
+)
 from saket_os.inbox.settings import load_inbox_settings
 from saket_os.inbox.work import Handler, State, load_log, note_text
 from saket_os.providers import ProviderError
@@ -80,7 +88,7 @@ def names(world: World) -> dict[str, str]:
 
 
 def test_each_kind_of_thing_reaches_the_right_place_without_an_edition(world: World) -> None:
-    assert handle(world) == {State.DRAFTED: 3, State.WAITING_FOR_VIDEO: 1, State.UNSUPPORTED: 1}
+    assert handle(world) == {State.DRAFTED: 3, State.WAITING_FOR_VIDEO: 1, State.READY_TO_USE: 1}
     for name in ("idea.txt", "read later.txt", "walk.m4a"):
         drafts = world.store.names(f"drafts/{names(world)[name]}")
         assert {"linkedin-1-v1.txt", "x-1-v1.txt", "x-2-v1.txt", "script-1-v1.md"} <= set(drafts)
@@ -245,6 +253,7 @@ def test_the_commands_work_and_an_item_can_be_tried_again(
         monkeypatch.setattr(module, "open_workspace", lambda _mode: world.workspace())
     assert main(["inbox", "look"]) == 0
     assert "files=6 clip=1 note=3" in capsys.readouterr().out
+    assert main(["inbox", "folder"]) == 1  # only a production run has a folder in Drive
     assert main(["inbox", "run"]) == 0
     item = names(world)["idea.txt"]
     assert main(["inbox", "show", item]) == 0
@@ -311,6 +320,29 @@ def test_a_drive_folder(tmp_path: Path) -> None:
         assert (tmp_path / "file").read_bytes() == b"content"
     assert asked[-2].url.params["alt"] == "media"
     assert asked[-1].url.path.endswith("/2/export")
+
+
+def test_what_drive_says_a_file_is_counts_more_than_its_name() -> None:
+    def about(name: str, mime: str) -> dict[str, str]:
+        when = "2026-12-28T10:00:00Z"
+        return {"id": name, "name": name, "mimeType": mime, "modifiedTime": when}
+
+    files = [
+        about("instagram-research-2026-12-28.md", GOOGLE_DOC),
+        about("instagram-research-2026-12-21", "text/markdown"),
+        about("instagram-research-2026-12-14.md", "text/markdown"),
+    ]
+    asked: list[httpx.URL] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url)
+        return httpx.Response(200, json={"files": files, "access_token": "t", "expires_in": 9999})
+
+    inbox = drive(answer)
+    items = inbox.items()
+    assert {item.kind for item in items} == {Kind.REPORT}
+    assert [item.exported for item in items] == [True, False, False]
+    assert items[0].mime == GOOGLE_DOC
 
 
 def test_a_drive_folder_that_cannot_be_seen_is_an_error_not_an_empty_inbox() -> None:

@@ -11,6 +11,10 @@ Turn it into a list of exact changes. Do only what is asked, and nothing else.
 - For both, place is "full" for the whole frame or "upper" for its upper part. To replace a picture that is there now, put its ID in picture. Then first and last can be 0, to keep its time. Give the place it has now, unless the owner asks for another.
 - "remove_picture" removes the picture whose ID is in picture.
 - "captions_on", "captions_off", and "cover_title" with the title in text.
+- "caption_size": amount is the size in percent of the usual one, from 50 to 160. "Smaller" or "larger" without a figure means 20 less or more than now.
+- "caption_place": amount is how far down the frame the captions are, in percent, from 15 to 85.
+- "zoom" brings the picture closer from the word first to last. amount is the size in percent, such as 112, or 0 for the usual. "zoom_off" removes the zooms between first and last, or all of them if both are 0.
+- "transition": text is "fade" (through black) or "flash" (through white), and first is the word that starts the new part. An empty text makes it an ordinary cut again.
 
 Leave fields an action doesn't use at 0 or empty, place at "full" (unless a picture is replaced) and template at "points". Use only files and IDs from the material. Every figure on a card must be in the video or in the request.
 

@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from saket_os.evidence import (
     Access,
     Claim,
     Confidence,
+    Nature,
     Passage,
     Source,
     SourceKind,
@@ -56,28 +58,40 @@ from saket_os.research.edition import (
     report_failure,
     run_edition,
 )
+from saket_os.research.reading import ReadingList
 from saket_os.research.settings import (
     Feed,
     SourceSettings,
+    XOpen,
     XSources,
     load_research_settings,
     load_sources,
 )
 from saket_os.research.steps import extract_claims
-from saket_os.research.writing import FILES, file_problems, words
+from saket_os.research.writing import (
+    FILES,
+    Coverage,
+    Material,
+    cited,
+    file_problems,
+    report_file,
+    words,
+)
+from saket_os.research.x_api import Post
 from saket_os.settings import Job
 from saket_os.store import load
 from saket_os.web import Page, PageError
-from tests.world import MemoryStore, PowerCutError, Scripted, World, made_up
+from tests.world import MemoryStore, PowerCutError, Scripted, World, made_up, paid_x
 
-SETTINGS = load_research_settings()
+SETTINGS = paid_x(load_research_settings())
+WHO: Any = {"who": "company", "audience": "general"}
 SOURCES = SourceSettings(
     feeds=(
-        Feed(name="Lab", url="https://lab.test/feed", kind=SourceKind.OFFICIAL),
-        Feed(name="Paper", url="https://paper.test/feed", kind=SourceKind.NEWS),
-        Feed(name="Channel", url="https://channel.test/feed", kind=SourceKind.VIDEO),
+        Feed(name="Lab", url="https://lab.test/feed", kind=SourceKind.OFFICIAL, **WHO),
+        Feed(name="Paper", url="https://paper.test/feed", kind=SourceKind.NEWS, **WHO),
+        Feed(name="Channel", url="https://channel.test/feed", kind=SourceKind.VIDEO, **WHO),
     ),
-    x=XSources(handles=()),
+    x=XSources(open=(XOpen(name="Talk", every_days=7, posts=10, query="(AI)"),)),
 )
 MONDAY = "2026-12-28"
 FOLDER = f"editions/{MONDAY}"
@@ -135,6 +149,16 @@ class Shelf:
         if url not in self.pages:
             raise PageError("it didn't answer")
         return Page(url, self.pages[url].encode())
+
+
+class NoPosts:
+    """An X where nobody posted anything."""
+
+    def search(self, query: str, since: datetime, most: int) -> list[Post]:
+        return []
+
+    def look_up(self, ids: Sequence[str]) -> list[Post]:
+        return []
 
 
 def feed(*entries: tuple[str, str]) -> str:
@@ -227,7 +251,12 @@ def source(text: str, access: Access = Access.FULL_TEXT) -> Source:
 
 def found(text: str, quote: str, where: str = "s-1") -> ClaimFound:
     return ClaimFound(
-        text=text, source_id=where, quote=quote, confidence=Confidence.HIGH, caveat=""
+        text=text,
+        source_id=where,
+        quote=quote,
+        nature=Nature.FACT,
+        confidence=Confidence.HIGH,
+        caveat="",
     )
 
 
@@ -265,7 +294,7 @@ def test_a_claim_from_video_notes_is_never_better_than_low_confidence() -> None:
 # A whole edition
 
 
-def test_an_edition_has_eight_files_whose_sources_all_exist() -> None:
+def test_an_edition_has_all_its_files_whose_sources_all_exist() -> None:
     world = World()
     outcome, manifest = run(world, scheduled=True)
     assert outcome is Outcome.DELIVERED
@@ -279,13 +308,17 @@ def test_an_edition_has_eight_files_whose_sources_all_exist() -> None:
     assert manifest.until.astimezone(UTC) == datetime(2026, 12, 29, 2, tzinfo=UTC)
 
 
-def test_the_alert_has_a_link_and_no_report_text() -> None:
+def test_the_email_has_the_highlights_a_link_and_the_pdf() -> None:
     world = World()
     run(world)
     [(subject, body)] = world.mail.sent
+    [pdf] = world.mail.attached
+    assert subject == "This Week in AI — December 28, 2026"
     assert f"https://drive.test/{FOLDER}" in body
-    for word in ("Lantern", "PaperKite", "assistant"):
-        assert word not in subject + body
+    assert "\n5. " in body
+    assert pdf
+    assert pdf.name == "this-week-in-ai-private-2026-12-28.pdf"
+    assert pdf.content == world.store.files[f"{FOLDER}/{pdf.name}"]
 
 
 def test_a_second_run_does_nothing() -> None:
@@ -315,7 +348,10 @@ def test_a_run_stopped_at_any_point_is_finished_by_the_next_one() -> None:
         assert len(world.mail.sent) <= 1
         assert set(manifest.files) == set(FILES)
         for name in FILES:
-            assert world.store.files[f"{FOLDER}/{name}"] == whole.store.files[f"{FOLDER}/{name}"]
+            # A model that was asked just before the stop is asked again, and that is counted.
+            assert re.sub("Used by models: .*", "", world.store.text(f"{FOLDER}/{name}")) == (
+                re.sub("Used by models: .*", "", whole.store.text(f"{FOLDER}/{name}"))
+            )
 
 
 def test_finished_steps_are_not_paid_for_twice() -> None:
@@ -326,7 +362,9 @@ def test_finished_steps_are_not_paid_for_twice() -> None:
     del world.model.answers[Newsletter]
     asked = len(world.model.asked)
     run(world)
-    assert [request.output for request in world.model.asked[asked:]] == [Newsletter]
+    # Only what was missing, and the reading list that follows it.
+    outputs = [request.output for request in world.model.asked[asked:]]
+    assert outputs == [Newsletter, ReadingList]
 
 
 def test_an_alert_that_may_have_been_sent_is_never_sent_again() -> None:
@@ -422,6 +460,73 @@ def test_a_new_revision_is_only_made_on_request() -> None:
     assert edition_names(world.workspace()) == [MONDAY, f"{MONDAY}-r2", f"{MONDAY}-r3"]
 
 
+def test_a_run_that_continues_after_the_settings_changed_still_finds_its_stories() -> None:
+    whole = World()
+    run(whole)
+    world = World()
+    world.store.stop_after = whole.store.written.index(f"{FOLDER}/state/main-events.json") + 1
+    with pytest.raises(PowerCutError):
+        run(world)
+    world.store.stop_after = None
+    limits = SETTINGS.limits.model_copy(update={"candidates": 1})
+    smaller = SETTINGS.model_copy(update={"limits": limits})
+    outcome, _ = run_edition(world.workspace(), smaller, load_sources())
+    assert outcome is Outcome.DELIVERED
+
+
+def test_the_coverage_table_counts_what_is_cited_not_what_had_claims() -> None:
+    world = World()
+    _, manifest = run(world)
+    ledger = [json.loads(x) for x in world.store.text(f"{FOLDER}/sources.jsonl").splitlines()]
+    steps = (
+        "report",
+        "summary",
+        "trends",
+        "learning",
+        "experiments",
+        "ideas",
+        "carousels",
+        "newsletter",
+    )
+    written = "".join(world.store.text(f"{FOLDER}/state/main-{name}.json") for name in steps)
+    used = [
+        line
+        for line in ledger
+        if line["id"] in written or any(claim["id"] in written for claim in line["claims"])
+    ]
+    assert len(used) > 0
+    assert sum(line.cited for line in manifest.coverage.looked) == len(used)
+
+
+def test_an_interpretation_is_labelled_once() -> None:
+    passage = Passage(text="**Interpretation:** it may matter", claim_ids=[])
+    report = Report(title="T", sections=[Section(heading="H", passages=[passage])])
+    text = report_file(report, Material({}, {}), [], Coverage())
+    assert "*Interpretation:* it may matter" in text
+    assert text.count("nterpretation") == 1
+
+
+def test_a_source_with_a_fact_and_a_forecast_is_labelled_with_both() -> None:
+    lab = source("Words")
+    claims = {
+        name: Claim(
+            id=name,
+            text="T",
+            source_id=lab.id,
+            quote="Words",
+            confidence=Confidence.HIGH,
+            caveat="",
+            event="E",
+            nature=nature,
+        )
+        for name, nature in (("c-1", Nature.FACT), ("c-2", Nature.FORECAST), ("c-3", Nature.FACT))
+    }
+    material = Material(claims, {lab.id: lab})
+    both = cited(Passage(text="T", claim_ids=["c-1", "c-2"]), material)
+    assert "fact and forecast" in both
+    assert "fact" not in cited(Passage(text="T", claim_ids=["c-1", "c-3"]), material)
+
+
 # When something is missing or wrong
 
 
@@ -456,7 +561,7 @@ def test_a_provider_that_fails_or_runs_out_of_credit_is_a_gap(
 
 
 def test_with_no_evidence_there_is_no_edition_and_a_later_run_looks_again() -> None:
-    world = World(web=Shelf({}), missing={Job.SEARCH_WEB})
+    world = World(web=Shelf({}), x=NoPosts(), missing={Job.SEARCH_WEB, Job.SEARCH_X})
     outcome, manifest = run(world)
     assert outcome is Outcome.NO_EVIDENCE
     assert manifest.stage is Stage.NO_EVIDENCE
@@ -464,7 +569,7 @@ def test_with_no_evidence_there_is_no_edition_and_a_later_run_looks_again() -> N
     report_failure(world.workspace(), MONDAY, "Nothing found.")
     report_failure(world.workspace(), MONDAY, "Nothing found.")
     assert len(world.mail.sent) == 1
-    world.web = None
+    world.web = world.x = None
     assert run(world)[0] is Outcome.DELIVERED
 
 
@@ -570,7 +675,7 @@ def test_x_posts_need_a_real_address_and_web_pages_a_date_in_the_period() -> Non
     )
     run(world)
     ledger = world.store.text(f"{FOLDER}/sources.jsonl")
-    assert "https://x.com/real/status/12345" in ledger
+    assert "/status/12345" in ledger
     headlines = world.store.text(f"{FOLDER}/state/main-headlines.json")
     for wrong in ("evil.test", "undated", "ancient", "plain.test"):
         assert wrong not in ledger + headlines
@@ -582,7 +687,7 @@ def test_orders_hidden_in_a_page_reach_no_instruction_and_change_nothing() -> No
     orders = [r for r in world.model.asked if "attacker@example.com" in r.evidence]
     assert orders  # the page really had them
     assert all("attacker@example.com" not in r.instructions for r in world.model.asked)
-    assert {path.split("/")[0] for path in world.store.files} == {"collection", "editions"}
+    assert {path.split("/")[0] for path in world.store.files} == {"collection", "editions", "x"}
     assert len(world.mail.sent) == 1
 
 
@@ -598,7 +703,7 @@ def test_a_missing_page_falls_back_to_its_headline() -> None:
     world.web = HalfBroken(world.now)
     run(world)
     read = json.loads(world.store.text(f"{FOLDER}/state/main-sources.json"))["sources"]
-    pages = [item for item in read if item["kind"] != "video"]
+    pages = [item for item in read if item["kind"] not in ("video", "x_post")]
     assert {item["access"] for item in pages} == {"feed_summary"}
 
 

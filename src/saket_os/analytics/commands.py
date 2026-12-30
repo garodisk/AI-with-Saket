@@ -26,8 +26,8 @@ from saket_os.analytics.results import (
 from saket_os.analytics.settings import AnalyticsSettings, load_analytics_settings
 from saket_os.editions import Edition, edition_for
 from saket_os.evidence import Record
-from saket_os.research.commands import add_mode
-from saket_os.research.edition import missing_edition
+from saket_os.options import add_mode
+from saket_os.research.versions import missing_edition
 from saket_os.safe_log import Event, PublicId, log, log_error, show_private
 from saket_os.settings import Job
 from saket_os.store import load, save

@@ -6,22 +6,26 @@ from datetime import datetime, timedelta
 from pydantic import Field
 
 from saket_os.analytics.settings import Age, AnalyticsSettings, Where
-from saket_os.errors import OwnerError
+from saket_os.errors import MissingError, OwnerError
 from saket_os.evidence import Record
+from saket_os.publishing.buffer import Result
 from saket_os.publishing.posts import About, Post, State, load_queue
-from saket_os.publishing.settings import Send, Service
+from saket_os.publishing.settings import Route, Send, Service
+from saket_os.safe_log import Event, log, log_error
 from saket_os.store import Store, load, save
 from saket_os.workspace import Workspace
 
 FROM_BUFFER = "analytics/results.json"  # written by the daily run
 BY_HAND = "analytics/by_hand.json"  # written on the owner's Mac
 TITLE = 80
+PICTURES = {"carousel", "picture"}
 
 
 class Snapshot(Record):
     at: datetime  # when these numbers were true
     read: datetime  # when we read them
     numbers: dict[str, float]
+    unclear: list[str] = Field(default_factory=list)  # 0, or not reported. Nobody knows which
 
 
 class Track(Record):
@@ -41,14 +45,20 @@ class Track(Record):
     def note(
         self, snapshot: Snapshot, settings: AnalyticsSettings, corrects: bool = False
     ) -> Age | None:
-        """Keeps the numbers if they are the closest yet to an age, or correct what is there."""
-        hours = self.hours(snapshot.at)
+        """Keeps the numbers if they are the closest yet to an age, or correct what is there.
+
+        Numbers with the one that posts are compared by win over numbers without it.
+        """
+        hours, main = self.hours(snapshot.at), settings.main_number[self.where]
+
+        def worse(seen: Snapshot, target: float) -> tuple[bool, float]:
+            return main not in seen.numbers, abs(self.hours(seen.at) - target)
+
         for age, window in settings.ages.items():
             if window.from_hours <= hours <= window.to_hours:
                 known = self.seen.get(age)
                 target = window.target_hours
-                closer = known and abs(hours - target) <= abs(self.hours(known.at) - target)
-                if corrects or not known or closer:
+                if corrects or not known or worse(snapshot, target) <= worse(known, target):
                     self.seen[age] = snapshot
                 return age
         return None
@@ -64,6 +74,8 @@ def place_of(service: str, about: About | None) -> Where | None:
         return Where.X
     if service == Service.LINKEDIN and about and about.format == "newsletter":
         return Where.LINKEDIN_NEWSLETTER
+    if service == Service.INSTAGRAM and about and about.format in PICTURES:
+        return Where.INSTAGRAM_POST
     return Where(service) if service in list(Where) else None
 
 
@@ -77,13 +89,14 @@ def _first_line(text: str) -> str:
 
 
 def collect(workspace: Workspace, settings: AnalyticsSettings) -> Results:
-    """Reads what Buffer knows about recent posts."""
+    """Reads what Buffer, and YouTube for its direct uploads, know about recent posts."""
     now, publisher = workspace.now(), workspace.publisher()
     results = load_results(workspace.store, FROM_BUFFER)
     known = {track.id: track for track in results.tracks}
     ours = {p.buffer_id: p for p in load_queue(workspace.store).posts if p.buffer_id}
     services = {channel.id: channel.service for channel in publisher.channels()}
-    for found in publisher.results(now - timedelta(days=settings.follow_days)):
+    since = now - timedelta(days=settings.follow_days)
+    for found in [*publisher.results(since), *_straight(workspace, ours, services, since)]:
         about = ours[found.id].about if found.id in ours else None
         where = place_of(services.get(found.channel, ""), about)
         if where is None:
@@ -101,11 +114,33 @@ def collect(workspace: Workspace, settings: AnalyticsSettings) -> Results:
             results.tracks.append(track)
         track.about, track.url = about or track.about, found.url or track.url
         if found.numbers:
-            seen = Snapshot(at=found.updated or now, read=now, numbers=dict(found.numbers))
+            seen = Snapshot(
+                at=found.updated or now,
+                read=now,
+                numbers=dict(found.numbers),
+                unclear=sorted(found.unclear),
+            )
             track.note(seen, settings)
     results.collected = now
     save(workspace.store, FROM_BUFFER, results)
     return results
+
+
+def _straight(
+    workspace: Workspace, ours: Mapping[str, Post], services: dict[str, str], since: datetime
+) -> list[Result]:
+    """Of the videos that we uploaded to YouTube ourselves. Buffer doesn't know those."""
+    uploads = [name for name, post in ours.items() if post.public.through is Route.YOUTUBE]
+    if not uploads:
+        return []
+    try:
+        uploader = workspace.uploader()
+    except MissingError as error:  # what Buffer knows is still worth keeping
+        log(Event.ANALYTICS, youtube_uploads_left_out=len(uploads))
+        log_error(error)
+        return []
+    services |= {ours[name].public.destination: Service.YOUTUBE for name in uploads}
+    return [r for r in uploader.results(uploads) if r.published >= since]
 
 
 def _track_of(post: Post) -> Track | None:
@@ -153,7 +188,7 @@ def add_by_hand(
 
 
 def every_track(store: Store) -> list[Track]:
-    """Buffer's posts and those made by hand, also when their numbers are still missing."""
+    """The posts of Buffer and YouTube, and those made by hand, with numbers or without."""
     entered = load_results(store, BY_HAND).tracks
     known = {track.id for track in entered}
     waiting = [_track_of(post) for post in load_queue(store).posts if post.id not in known]

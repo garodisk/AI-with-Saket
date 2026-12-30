@@ -208,6 +208,36 @@ Steps 5 and 6 don't hold up step 7. If either is slow, the edition goes live wit
 - **Risks:** small samples read as facts. Buffer won't cover posts made by hand on LinkedIn or Substack, so those numbers are entered by hand or left out.
 - **Decided for now:** views on Instagram and YouTube, impressions on X and LinkedIn, and opens on Substack, in `config/analytics.toml`. The first experiment is proposed once there are results.
 
+## After the eight phases: making it good
+
+Three steps on `dev`, agreed on 2026-12-28. Each ends with tests, a review and updated guides.
+
+| Step | Delivers | Done when |
+|---|---|---|
+| 1. Better research | A wider source list, posts on X found before the stories are chosen, video lengths and limits, Instagram through a file, labels for opinions and forecasts, a coverage table, and monthly limits on spending | A live edition is clearly more useful to the owner than the baseline made before this step, and its real cost fits the limits |
+| 2. Easier to use | One operator skill for Claude Code and Codex, a private memory of the owner's preferences, and optional short daily briefs | The owner runs a week in plain words |
+| 3. Better video and results | Several takes, zooms, transitions, B-roll, and results by topic, hook and format | The owner publishes videos made this way, and compares them |
+
+Scheduled cloud runs stay off until one run in the cloud has succeeded.
+
+## The next stages
+
+Agreed on 2026-12-29, in this order, on `dev`. Each ends with tests, `STATUS.md`, a push and a green CI run.
+
+| # | Stage | What was there | What it adds |
+|---|---|---|---|
+| 1 | (Built) Versions, and a new look at one part. Reports by Grok and Muse | Saved steps, checksums, `-r2` editions, Muse's report | No finished edition is changed any more, one pointer and a history, `research refresh`. X from Grok's report, with paid searches off |
+| 2 | Visual engine (built) | Cards for videos | Templates for carousels, diagrams, charts, comparisons and covers, as SVG, PNG and PDF, with their source, credits and alt text |
+| 3 | Private weekly PDF (built) | Drive and a plain alert | One designed PDF in the edition's folder, sent by email with five highlights |
+| 4 | Newsletter package (built) | One Markdown draft for each place | One master with parts, `my-take.md`, preview text, a deep dive, a LinkedIn and a Substack version with previews and numbered images, and changes to one part only |
+| 5 | Operator and developer modes (built) | One skill, `AGENTS.md` | Operating is the default and changes no code, setting or Git history. Developing is asked for. The skill covers all workflows and says what works where |
+| 6 | One cloud engine (built, not tried live) | Three workflows, started by hand or on a schedule | Production jobs can be started on GitHub Actions from Claude Code or Codex in the cloud, which then need no production credentials. Each job gets only its own secrets. It reports state, cost, errors and Drive links. Proved before any schedule is on |
+| 7 | From the phone to a finished video (built, except the cloud) | Inbox, and editing with takes, captions, cuts and cards | Recordings and photos chosen by the owner in Google Photos, by name from Drive, or attached. Several recordings for one project. The finished files, a manifest and the edit itself in Drive. Zooms, transitions and B-roll. Checked on a Mac and on a cloud computer |
+| 8 | Channel rules and YouTube | Buffer, and approval of exact content | What each channel takes, images on posts, YouTube directly |
+| 9 | Gemini images | Spending limits and records | A paid key of its own with $5 a month, for covers and illustrations. Waits for the owner's credit |
+| 10 | Feedback (built) | Lasting preferences | What the owner said about each version, kept apart from lasting preferences |
+| 11 | Acceptance | Offline tests | One video from idea to approval request, and one text-only piece, on the Mac and in the cloud with the Mac off. A table of what works where |
+
 ## Left out on purpose
 
 MCP servers, a database, a dashboard, a vector store, containers, a queue, and more than one subagent. Each can be added when real use shows the need.

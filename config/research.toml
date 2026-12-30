@@ -12,20 +12,66 @@ longest_window_days = 14
 # Turn a source of evidence off without removing its settings.
 web_search = true
 videos = true
-x = true
+# X normally comes from the report that Grok saves in the research folder, which costs nothing
+# more. These two cost money for each post or search. They are never switched on by themselves,
+# also not when the report is missing.
+paid_x_api = false
+paid_x_search = false
 
 [limits]
-candidates = 300        # headlines shown to the model that picks the week's events
-events = 12             # events that are read in depth
+candidates = 330        # headlines shown to the model that picks the week's events
+events = 15             # events that are read in depth
 sources_per_event = 4
+first_sources_per_event = 2   # pages those sources link to: the maker's own, a paper, a law
 characters_per_source = 12000
-videos = 4              # videos watched, each up to about an hour
-x_posts = 25
+instagram_posts = 40    # from another tool's report
+reported_x_posts = 60   # the same, for X
+x_posts = 25            # posts about the chosen events, found by the paid search
+discussions = 12        # posts about anything else people discuss, found by the paid search
+
+[videos]
+shown = 60              # videos the model may choose from, the most watched each day first
+most_per_channel = 3
+shortest_minutes = 2    # leaves out clips that are too short to explain anything
+watched = 10            # videos watched for one edition
+minutes_each = 45       # of a longer one, only the beginning is watched
+minutes_total = 300     # Gemini's free tier allows about eight hours a day
 
 [writing]
-report_words = [1500, 8000]
+report_words = [1500, 10000]   # as long as the evidence deserves. Never padded
 summary_words_max = 1200    # about five minutes
 developments_max = 5
 newsletter_words = [600, 900]
 ideas = [20, 30]
+carousel_ideas = [5, 10]
 idea_shortlist = 5
+
+[x]
+searches_per_collection = 3     # the most in one daily collection. An edition runs all that are due
+most = 30                       # the best posts, shown when the week's stories are chosen
+least_from_open_search = 12     # places kept for accounts that config/sources.toml doesn't list
+most_per_author = 2
+confirm = 8                     # posts that Grok reports, looked up at X to check them. Each costs
+# A post must mention one of these to count at all, and so must a headline from a feed with
+# only_ai in config/sources.toml.
+ai_words = [
+    "ai", "llm", "llms", "agent", "agents", "agentic", "gpt", "chatgpt", "openai", "claude",
+    "anthropic", "gemini", "grok", "codex", "copilot", "cursor", "deepseek", "qwen", "llama",
+    "mistral", "hugging face", "model", "models", "rag", "mcp", "prompt", "evals", "inference",
+    "fine-tuning", "open source", "machine learning", "gpu",
+]
+# A post with one of these is left out.
+skip_words = [
+    "giveaway", "airdrop", "memecoin", "presale", "follow me and", "comment below and",
+    "like and repost", "dm me", "link in bio", "100x gem",
+]
+
+# How much each part counts. A part that X gave no number for is left out of the average.
+[x.weights]
+reactions = 3           # likes, reposts, replies, quotes and bookmarks
+speed = 2               # the same, for each hour since it was posted
+response = 2            # the same, for each view
+beyond_followers = 2    # the same, for each follower: finds small accounts with a big post
+author = 1              # followers
+about_ai = 2
+substance = 3           # says "I tested", has a number or a link, explains something

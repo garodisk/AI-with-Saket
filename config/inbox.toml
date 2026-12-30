@@ -4,6 +4,7 @@ settle_minutes = 5         # leave a file alone until it hasn't changed for this
 most_items_per_run = 10
 most_links_per_item = 3
 max_note_characters = 20000
+max_export_characters = 100000   # for a file named instagram-research…
 max_file_megabytes = 200   # for notes and voice memos. Clips aren't downloaded here
 
 [drafts]                   # for each item. 0 means none

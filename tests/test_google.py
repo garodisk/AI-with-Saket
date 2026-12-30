@@ -11,10 +11,13 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
+from saket_os import workspace
+from saket_os.alerts import Attachment
 from saket_os.errors import OwnerError, UncertainError
 from saket_os.google.commands import run_sign_in, save_refresh_token
 from saket_os.google.drive import FOLDER_TYPE, DriveStore
 from saket_os.google.gmail import GmailAlerts
+from saket_os.google.reader import LentAccess, gcloud_token
 from saket_os.google.settings import DRIVE_READ, GoogleSettings, load_google_settings
 from saket_os.google.sign_in import Access, Attempt
 from saket_os.http import Http
@@ -119,6 +122,76 @@ def test_a_create_whose_answer_is_lost_makes_one_file() -> None:
     assert [f["name"] for f in drive.files.values()].count("second.md") == 1
 
 
+def test_the_inbox_uses_our_own_folder_unless_the_owner_names_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stand_in = DriveStandIn()
+    monkeypatch.setattr(workspace, "drive_store", lambda _: store(stand_in))
+    signed_in = {
+        "SAKET_GOOGLE_CLIENT_ID": "client",
+        "SAKET_GOOGLE_CLIENT_SECRET": "client-secret",
+        "SAKET_GOOGLE_REFRESH_TOKEN": "long-lived",
+    }
+    ours = workspace.drive_inbox(signed_in).folder
+    assert stand_in.files[ours]["name"] == workspace.DROP_FOLDER
+    assert workspace.drive_inbox(signed_in).folder == ours  # found again, not made twice
+    named = workspace.drive_inbox(signed_in | {"SAKET_DRIVE_INBOX_FOLDER": "theirs"})
+    assert named.folder == "theirs"
+
+
+def test_the_research_reader_asks_for_a_short_read_only_token_and_has_no_key() -> None:
+    now = [0.0]
+    requests: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"accessToken": f"lent-{len(requests)}"})
+
+    http = Http("Google", httpx.Client(transport=httpx.MockTransport(answer)))
+    reader = LentAccess("reader@project.test", http, lambda: "own", lambda: now[0])
+    assert reader.headers() == reader.headers() == {"Authorization": "Bearer lent-1"}
+    [asked] = requests
+    assert asked.url.path.endswith("/serviceAccounts/reader@project.test:generateAccessToken")
+    assert asked.headers["Authorization"] == "Bearer own"
+    assert json.loads(asked.content) == {"scope": [DRIVE_READ], "lifetime": "900s"}
+    now[0] = 850
+    assert reader.headers() == {"Authorization": "Bearer lent-2"}
+    assert "lent" not in repr(reader)
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_a_reader_that_may_not_be_used_is_explained(status: int) -> None:
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(status)))
+    reader = LentAccess("reader@project.test", Http("Google", client), lambda: "own")
+    with pytest.raises(OwnerError, match="didn't lend"):
+        reader.headers()
+
+
+def test_gcloud_gives_the_owners_token_or_says_what_to_do(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(OwnerError, match="isn't installed"):
+        gcloud_token()
+    tool = tmp_path / "gcloud"
+    tool.write_text("#!/bin/sh\necho own\n")
+    tool.chmod(0o755)
+    assert gcloud_token() == "own"
+    tool.write_text("#!/bin/sh\nexit 1\n")
+    with pytest.raises(OwnerError, match="gcloud auth login"):
+        gcloud_token()
+
+
+def test_the_research_folder_is_optional_and_needs_its_reader() -> None:
+    assert workspace.shared_reports({}) is None
+    with pytest.raises(OwnerError, match="SAKET_RESEARCH_READER"):
+        workspace.shared_reports({"SAKET_RESEARCH_FOLDER": "folder"})
+    both = {"SAKET_RESEARCH_FOLDER": "folder", "SAKET_RESEARCH_READER": "reader@project.test"}
+    found = workspace.shared_reports(both)
+    assert found
+    assert found.folder == "folder"
+
+
 def test_the_token_is_renewed_before_it_ends() -> None:
     service = Service(httpx.Response(200, json=TOKEN), httpx.Response(200, json=TOKEN))
     clock = [0.0]
@@ -183,6 +256,17 @@ def test_the_alert_goes_to_the_fixed_address_once() -> None:
     assert len(service.requests) == 2
 
 
+def test_an_email_can_carry_a_pdf() -> None:
+    service = Service(httpx.Response(200, json=TOKEN), httpx.Response(200, json={"id": "m"}))
+    alerts = GmailAlerts(access(service.http), service.http, "owner@example.com")
+    alerts.send("Ready — today", "Read it", Attachment("week.pdf", b"%PDF made-up"))
+    message = message_from_bytes(base64.urlsafe_b64decode(service.sent()["raw"]))
+    text, pdf = [part for part in message.walk() if not part.is_multipart()]
+    assert "Read it" in str(text.get_payload())
+    assert (pdf.get_content_type(), pdf.get_filename()) == ("application/pdf", "week.pdf")
+    assert pdf.get_payload(decode=True) == b"%PDF made-up"
+
+
 def test_signing_in_saves_only_the_token_and_shows_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -196,6 +280,42 @@ def test_signing_in_saves_only_the_token_and_shows_nothing(
     assert "new-token" not in capsys.readouterr().out
     save_refresh_token("newer", env_file)
     assert env_file.read_text().count("REFRESH_TOKEN") == 1
+
+
+def test_google_photos_has_a_sign_in_of_its_own(tmp_path: Path) -> None:
+    env_file, asked = tmp_path / "local", []
+    env_file.write_text(
+        "SAKET_GOOGLE_CLIENT_ID=c\nSAKET_GOOGLE_CLIENT_SECRET=s\nSAKET_GOOGLE_REFRESH_TOKEN=drive\n"
+    )
+
+    def ask(_client: str, _secret: str, scopes: list[str], *_: object) -> str:
+        asked.extend(scopes)
+        return "photos"
+
+    run_sign_in(argparse.Namespace(photos=True), ask, env_file)
+    assert [scope.rsplit("/", 1)[-1] for scope in asked] == ["photospicker.mediaitems.readonly"]
+    saved = env_file.read_text()
+    assert "SAKET_GOOGLE_PHOTOS_TOKEN=photos" in saved
+    assert "SAKET_GOOGLE_REFRESH_TOKEN=drive" in saved
+
+
+def test_a_large_file_goes_to_drive_in_pieces_and_replaces_itself(tmp_path: Path) -> None:
+    file = tmp_path / "talk.mp4"
+    file.write_bytes(b"0123456789")
+    session = "https://upload.test/secret-session"
+    service = Service(
+        httpx.Response(200, json=TOKEN),
+        httpx.Response(200, json={"files": [{"id": "root", "name": "Saket OS"}]}),
+        httpx.Response(200, json={"files": [{"id": "old", "name": "talk.mp4"}]}),
+        httpx.Response(200, headers={"Location": session}),
+        httpx.Response(200, json={"id": "old"}),
+    )
+    drive = DriveStore(access(service.http), service.http, "Saket OS")
+    drive.write_file("talk.mp4", file)
+    begun, sent = service.requests[-2:]
+    assert (begun.method, begun.url.path[-4:]) == ("PATCH", "/old")
+    assert begun.headers["X-Upload-Content-Type"] == "video/mp4"
+    assert (sent.headers["Content-Range"], sent.content) == ("bytes 0-9/10", b"0123456789")
 
 
 def test_signing_in_on_github_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

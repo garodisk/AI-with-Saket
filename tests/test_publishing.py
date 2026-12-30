@@ -3,7 +3,7 @@
 import argparse
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -60,6 +60,7 @@ class Desk:
     lose_answer: bool = False
     problem: BaseException | None = None
     uploads: list[bytes] = field(default_factory=list)
+    attached: list[str] = field(default_factory=list)  # to the last post, in order
     accounts: str = "c"  # changes when other accounts are connected
     meanwhile: Callable[[], object] = field(default=lambda: None)  # happens during a slow request
     seen: Seen = field(default_factory=lambda: Seen(BufferState.WAITING))
@@ -77,8 +78,9 @@ class Desk:
         self.meanwhile()
         return f"asset-{len(self.uploads)}"
 
-    def create(self, channel: str, public: Public, asset: str) -> str:
+    def create(self, channel: str, public: Public, assets: Sequence[str]) -> str:
         self.meanwhile()
+        self.attached = list(assets)
         if self.problem:
             raise self.problem
         name = f"post-{len(self.posts) + 1}"
@@ -160,7 +162,7 @@ def test_an_approved_post_is_sent_once_and_followed_up(
 ) -> None:
     name = studio.approved()
     assert studio.run("send") == 0
-    assert studio.post().state is State.IN_BUFFER
+    assert studio.post().state is State.HANDED_OVER
     [(channel, public, _)] = studio.desk.posts.values()
     assert channel == "c-twitter"
     assert public == studio.post().public
@@ -174,7 +176,7 @@ def test_an_approved_post_is_sent_once_and_followed_up(
     assert len(studio.desk.posts) == 1
 
     assert studio.run("check") == 0
-    assert studio.post().state is State.IN_BUFFER
+    assert studio.post().state is State.HANDED_OVER
     studio.desk.seen = Seen(BufferState.PUBLISHED, "https://x.com/p/1", studio.world.now())
     assert studio.run("check") == 0
     assert (studio.post().state, studio.post().url) == (State.PUBLISHED, "https://x.com/p/1")
@@ -319,7 +321,7 @@ def test_a_lost_answer_is_found_in_buffer_and_not_sent_again(studio: Studio) -> 
     assert studio.post().state is State.UNCERTAIN
     assert studio.run("prepare", "x-1", "--channel", "x") == 1
     assert studio.run("send") == 0
-    assert (studio.post().state, studio.post().buffer_id) == (State.IN_BUFFER, "post-1")
+    assert (studio.post().state, studio.post().buffer_id) == (State.HANDED_OVER, "post-1")
     assert len(studio.desk.posts) == 1
 
 
@@ -434,7 +436,7 @@ def test_one_post_that_fails_does_not_stop_the_others(studio: Studio) -> None:
     second = studio.approved("x-2026-12-28-x-2")
     rewrite(studio, "x-1", "Changed")
     assert studio.run("send") == 1
-    assert studio.post(second).state is State.IN_BUFFER
+    assert studio.post(second).state is State.HANDED_OVER
     assert studio.post().state is State.PREPARED
 
 
@@ -567,7 +569,7 @@ def test_a_post_by_hand_is_printed_ready_to_paste(
 
 def test_a_page_never_runs_what_the_text_contains() -> None:
     text = "## A <b>\n\nOne\ntwo [a & b](https://x.test/?a=1&b=2)\n\n- <script>x</script>\n- y"
-    page = as_page(public(title="<T>", text=text))
+    page = as_page("<T>", text)
     assert "<script>" not in page
     assert "<h2>A &lt;b&gt;</h2>" in page
     assert 'One<br>two <a href="https://x.test/?a=1&amp;b=2">a &amp; b</a>' in page
@@ -642,9 +644,13 @@ def test_a_video_goes_out_with_the_file_that_was_approved(
         studio.desk.meanwhile = lambda: None
         assert studio.run("resume", "--mode", "production") == 0
         queue = load_queue(studio.world.store)
-        queue.posts[-1].asset = ""
+        queue.posts[-1].uploaded = {}
         save_queue(studio.world.store, queue)
     assert len(studio.desk.posts) == 1
+    listed = json.loads(studio.world.store.text("videos/talk/manifest.json"))["versions"][0][
+        "posts"
+    ]
+    assert (listed[0]["channel"], listed[0]["state"]) == ("youtube", "handed_over")
 
 
 @pytest.mark.parametrize(
@@ -681,7 +687,7 @@ def buffer(*answers: httpx.Response | Exception) -> tuple[Buffer, Connection]:
 def test_buffer_requests_match_its_documentation() -> None:
     client, sent = buffer(answer({"createPost": {"post": {"id": "p1", "status": "draft"}}}))
     when = datetime.fromisoformat("2026-12-30T23:00:00+00:00")
-    assert client.create("c1", public(when=when, made_with_ai=True), "a1") == "p1"
+    assert client.create("c1", public(when=when, made_with_ai=True), ["a1"]) == "p1"
     request = sent.requests[0]
     assert (request.method, str(request.url)) == ("POST", "https://api.buffer.com")
     assert request.headers["Authorization"] == "Bearer secret-key"
@@ -707,12 +713,12 @@ def test_buffer_requests_match_its_documentation() -> None:
         },
     }
     assert "secret-key" not in repr(client)
-    plain = post_input("c", public(service=Service.X, send=Send.SCHEDULE), "")
+    plain = post_input("c", public(service=Service.X, send=Send.SCHEDULE), [])
     assert (plain["mode"], plain["assets"], plain["saveToDraft"]) == ("addToQueue", [], False)
     assert "metadata" not in plain
-    reel = post_input("c", public(service=Service.INSTAGRAM), "a")
+    reel = post_input("c", public(service=Service.INSTAGRAM), ["a"])
     assert reel["metadata"] == {"instagram": {"type": "reel", "shouldShareToFeed": True}}
-    labelled = post_input("c", public(service=Service.X, made_with_ai=True), "")
+    labelled = post_input("c", public(service=Service.X, made_with_ai=True), [])
     assert labelled["metadata"] == {"twitter": {"isAiGenerated": True}}
 
 
@@ -750,7 +756,7 @@ def test_only_a_clear_refusal_counts_as_not_sent(
 ) -> None:
     client, sent = buffer(given)
     with pytest.raises(ServiceError) as caught:
-        client.create("c1", public(), "a1")
+        client.create("c1", public(), ["a1"])
     assert type(caught.value) is kind
     assert "private words" not in str(caught.value)
     assert len(sent.requests) == 1  # never repeated by the connection
@@ -829,12 +835,17 @@ def test_results_hold_the_numbers_buffer_has() -> None:
         "channelId": "c1",
         "sentAt": "2026-12-20T10:00:00Z",
         "externalLink": None,
-        "metrics": [{"type": "views", "value": 120}, {"type": "saves", "value": None}],
+        "metrics": [
+            {"type": "views", "value": 120},
+            {"type": "saves", "value": None},
+            {"type": "reach", "value": 0},
+        ],
         "metricsUpdatedAt": "2026-12-27T01:00:00Z",
     }
     client, _ = buffer(page([node, node | {"sentAt": None}]))
     [result] = client.results(datetime.fromisoformat("2026-12-01T00:00:00+00:00"))
     assert result.numbers == {"views": 120}
+    assert result.unclear == ("reach",)
     assert result.updated and result.updated.day == 27
 
 

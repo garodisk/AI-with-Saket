@@ -32,6 +32,7 @@ class GapReason(StrEnum):
     NO_CREDENTIAL = "has no credential"
     PROVIDER_FAILED = "couldn't be used"
     NOTHING_FOUND = "found nothing for this period"
+    NOT_THERE = "wasn't there yet. Run the same command later to add it"
 
 
 class Gap(Record):
@@ -111,9 +112,17 @@ def read_feed(
 
 
 def collect(
-    web: Web, store: Store, feeds: Sequence[Feed], since: datetime, now: datetime
+    web: Web,
+    store: Store,
+    feeds: Sequence[Feed],
+    since: datetime,
+    now: datetime,
+    move_on: bool = True,
 ) -> Collected:
-    """Reads every feed from where it was left, and saves what it finds before moving on."""
+    """Reads every feed from where it was left, and saves what it finds before moving on.
+
+    A quick look back over a few hours doesn't move on, or an edition would miss the days before.
+    """
     progress = load(store, PROGRESS, Progress) or Progress()
 
     def start(feed: Feed) -> datetime:
@@ -127,7 +136,8 @@ def collect(
     _save(store, found, now.date())
     unread = {gap.source for gap in gaps if gap.reason is not GapReason.TOO_SHORT}
     read = {feed.name: now for feed in feeds if feed.name not in unread}
-    save(store, PROGRESS, Progress(covered_until=progress.covered_until | read))
+    if move_on:
+        save(store, PROGRESS, Progress(covered_until=progress.covered_until | read))
     return Collected(items=found, gaps=gaps, feeds_read=len(read))
 
 
@@ -165,6 +175,7 @@ def collected_between(
 # When there are too many headlines, original sources are kept first.
 PREFERENCE = {
     SourceKind.OFFICIAL: 0,
+    SourceKind.ORIGIN: 0,
     SourceKind.REPOSITORY: 1,
     SourceKind.RESEARCH: 1,
     SourceKind.VIDEO: 2,

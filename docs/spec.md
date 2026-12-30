@@ -6,7 +6,9 @@ What the product does, and the rules it keeps. When the code and this file disag
 |---|---|
 | Rules for everything | This file |
 | Weekly research | [specs/research.md](specs/research.md) |
-| Newsletters and posts | [specs/drafts.md](specs/drafts.md) |
+| Posts and scripts | [specs/drafts.md](specs/drafts.md) |
+| The newsletter | [specs/newsletter.md](specs/newsletter.md) |
+| Visuals | [specs/visuals.md](specs/visuals.md) |
 | Inbox | [specs/inbox.md](specs/inbox.md) |
 | Video | [specs/video.md](specs/video.md) |
 | Publishing | [specs/publishing.md](specs/publishing.md) |
@@ -15,7 +17,7 @@ What the product does, and the rules it keeps. When the code and this file disag
 ## Kinds of run
 
 - `offline` is the default. It uses made-up pages and answers, reads no credential and opens no connection.
-- `dry-run` uses real sources and models, and writes to `data/dry-run/`. It doesn't deliver, alert or publish. It can use plan limits, and paid credit within a cap.
+- `dry-run` uses real sources and models, and writes to `data/dry-run/`. Only what it used and cost goes to Drive, if Google is set up. It doesn't deliver, alert or publish. It can use plan limits, and paid credit within a cap.
 - `production` uses real services and Google Drive.
 
 ## Editions
@@ -35,10 +37,10 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 
 | Job | Can be done by |
 |---|---|
-| `write` | `claude`, `codex`, `gemini` |
+| `write` | `claude`, `codex`, `gemini`, `openrouter` |
 | `search_web` | `claude`, `codex` |
 | `watch_video` | `gemini` |
-| `search_x` | `grok` |
+| `search_x` | `openrouter`, with a Grok model, or `grok` |
 
 | Provider | Sign-in |
 |---|---|
@@ -46,11 +48,34 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 | `codex` | `subscription`, never in GitHub Actions, or `paid_key` |
 | `gemini` | `free_key` or `paid_key` |
 | `grok` | `paid_key` |
+| `openrouter` | `paid_key`, with a model named and a key that has its own credit limit |
 
 - A `paid_key` needs `max_usd_per_run`. When the cap is reached, nothing more is asked in that run. One request can go past it, so the real limit is the account's prepaid balance.
+- `openrouter` stays with the model and company it was given. For writing, it refuses companies that keep what they are sent.
 - A paid request that gets no answer isn't repeated, and counts as having used the whole cap.
 - `claude` and `codex` run as their own command-line tools in an empty folder with an empty home, one credential and no other setting. The coding agents' own sign-ins are out of reach.
 - The program can't tell whether a Gemini key's project has billing turned on.
+
+## Spending
+
+- `config/spending.toml` holds the most each paid service may cost in a calendar month (UTC). A paid service without a line there can't be used.
+- What a request may cost is set aside before it is sent and corrected afterwards. A refused request costs nothing. If the answer or its cost is lost, the whole amount stays counted.
+- One request can cost more than what was set aside, so a month can end slightly over its limit. The next request is then refused.
+- Dry runs and production share one record in Drive once Google is set up. Without Google, a computer's dry runs keep their own.
+- Drive can't lock a file, so each kind of run writes a file of its own, `spending/<month>/<place>-<workflow>.json`, and the limit counts all of them. Two runs that ask at the same moment can each still get the last of a limit.
+- If that record can't be read, nothing is bought. The rest of an edition goes on and says that what is left isn't known.
+- A warning comes when 80% of a month's limit is used (`warn_from`).
+- X says how many posts it gave, not what they cost, so the price is worked out from `x_prices`. A post or author asked for again on the same UTC day is charged once.
+- A used-up limit, a missing credential or a refused payment never starts another paid service in its place.
+
+### The record of use
+
+- Every run that uses Claude, Codex, Gemini, OpenRouter, Grok, X, YouTube's data or HeyGen's API writes one file, `usage/<month>/<time>-<workflow>.json`: service, model, way of signing in, job, requests, errors, repeats, time, tokens, other units such as posts, video minutes or quota units, and the charge.
+- Each line says whether a plan, a free tier or money paid for it. What a plan's use would have cost through an API is kept only when the tool says it, and is never added to a charge.
+- Buffer, Gmail and Drive cost nothing and aren't counted. What HeyGen, Claude Code or Codex use when the owner works in them directly isn't either.
+- An edition counts what all its runs used, also in a step that failed, and names what the daily collections before it were charged.
+- A figure that no service gives is left out and named as not known. That includes what is left of a plan's own limits.
+- The record never holds a prompt, an answer, a search or a credential. It decides nothing: only the month's limits stop a request.
 
 ## Reading the web
 
@@ -60,6 +85,16 @@ Only https pages at public addresses are read. The address is checked and then c
 
 - A log line is a named event with numbers, dates, true or false values and fixed names. Free text is refused, so source text can't leak by accident.
 - An unexpected error prints its type and where it happened, never its message. An error written for the owner prints its message, which never holds a credential, source text or model output.
+
+## Commands in the cloud
+
+`operate.yml` runs one of the program's own commands, asked for by an agent without credentials or by the owner's phone. There is no second set of logic.
+
+- **An allow-list** in `cloud.py` says which commands, and which of three jobs runs each. A job has only the credentials it needs. Making an edition, spending money, signing in and approving aren't on it.
+- **The command is checked twice** by the program's own parser: before it is started, and on GitHub. No shell sees it. Files are named by their inbox name, so a command can't read the computer's own files.
+- **Sending** is a job of its own, in an environment that waits for the owner's yes on GitHub. It also needs the post's approval, like everywhere.
+- **Private words:** GitHub doesn't list a run's inputs publicly, and the program takes the command from the event's file, because GitHub prints environment variables. Answers, errors, costs and links go to the owner by email. The log has names and counts.
+- **Providers:** `[cloud]` in `config/providers.toml` replaces a provider that can't sign in there. It is a setting, not a fallback: if it fails, nothing else is tried.
 
 ## Checks
 

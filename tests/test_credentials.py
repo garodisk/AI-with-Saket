@@ -33,6 +33,7 @@ def job(provider: ProviderName, auth: Auth) -> JobSettings:
     return JobSettings(
         provider=provider,
         auth=auth,
+        model="a-model",
         max_usd_per_run=one,
         input_usd_per_million=price,
         output_usd_per_million=price,

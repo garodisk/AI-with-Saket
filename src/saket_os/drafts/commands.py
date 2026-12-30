@@ -8,10 +8,13 @@ from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, DraftWriter
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
+from saket_os.feedback import asked_for
+from saket_os.feedback.examples import liked_texts
+from saket_os.newsletter.issue import desk_for, write_issue
+from saket_os.options import add_mode
 from saket_os.research.answers import Ideas, Language
-from saket_os.research.commands import add_mode
-from saket_os.research.edition import FOLDER as EDITIONS
 from saket_os.research.ledger import batch_material, chosen_batch, correct
+from saket_os.research.versions import FOLDER as EDITIONS
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job
 from saket_os.store import load
@@ -69,6 +72,7 @@ def writer_for(workspace: Workspace, edition: str) -> DraftWriter:
         book,
         workspace.now,
         "\n".join(own),
+        liked_texts(workspace.store),
     )
 
 
@@ -78,11 +82,13 @@ def edition_ideas(workspace: Workspace, edition: str) -> Ideas:
 
 
 def create(workspace: Workspace, edition: str) -> DraftWriter:
+    newsletter = desk_for(workspace, edition)
+    write_issue(workspace, newsletter)  # nothing if there is one
+    if not newsletter.record.versions:
+        newsletter.pack()
     writer = writer_for(workspace, edition)
-    base = workspace.store.read(f"{EDITIONS}/{edition}/newsletter.md") or b""
+    writer.dropped = newsletter.writer.dropped
     ideas = edition_ideas(workspace, edition).ideas
-    for kind in (Kind.SUBSTACK, Kind.LINKEDIN_NEWSLETTER):
-        writer.newsletter(kind, base.decode())
     for kind in (Kind.LINKEDIN_POST, Kind.X_POST):
         writer.posts(kind, ideas)
     return writer
@@ -150,6 +156,8 @@ def run_revise(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
     writer = writer_for(workspace, chosen_batch(workspace, options.edition))
     draft = writer.revise(options.draft, options.request)
+    before, now = draft.latest.number - 1, workspace.now()
+    asked_for(workspace.store, now, writer.book.batch, draft.id, before, options.request)
     log(
         Event.DRAFT,
         name=PublicId(draft.id),
