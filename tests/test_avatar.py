@@ -1,7 +1,8 @@
 """Avatar orders: approved, and at most once. HeyGen is a stand-in, not the live service."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -12,6 +13,7 @@ from saket_os.drafts import commands as drafts
 from saket_os.errors import NotSentError, OwnerError, ServiceError, UncertainError
 from saket_os.research.edition import run_edition
 from saket_os.research.settings import load_research_settings
+from saket_os.spending import Account, load_spending_settings
 from saket_os.store import LocalStore, save
 from saket_os.usage import Meter, Paid
 from saket_os.video import commands
@@ -89,8 +91,15 @@ def world(tmp_path: Path) -> World:
     return World(local=tmp_path)
 
 
+def money(world: World, limit: str = "100") -> Account:
+    limits = load_spending_settings()
+    limits = limits.model_copy(update={"monthly_usd": {"heygen": Decimal(limit)}})
+    return Account("heygen", limits, world.store, world.now)
+
+
 def orders(world: World, studio: Studio, settings: AvatarSettings = CHOSEN) -> Orders:
-    return Orders(LocalStore(world.local), studio, settings, world.now, sleep=lambda _: None)
+    store, account = LocalStore(world.local), money(world)
+    return Orders(store, studio, settings, world.now, sleep=lambda _: None, account=account)
 
 
 def test_nothing_is_ordered_without_approval_of_the_price(world: World) -> None:
@@ -194,7 +203,7 @@ def test_a_plan_without_enough_credits_orders_nothing(world: World) -> None:
 
 def test_a_lost_order_on_a_plan_is_looked_up_and_never_sent_again(world: World) -> None:
     lost = UncertainError("HeyGen", "didn't answer")
-    studio = Studio(problem=lost, repeat_within=None)
+    studio = Studio(problem=lost, repeat_within=None, credits=[100])
     with pytest.raises(UncertainError):
         orders(world, studio, PLAN).make(SCRIPT, 10)
     studio.problem = None
@@ -206,11 +215,60 @@ def test_a_lost_order_on_a_plan_is_looked_up_and_never_sent_again(world: World) 
 
 
 def test_an_order_that_never_left_can_be_approved_again(world: World) -> None:
-    studio = Studio(problem=NotSentError("HeyGen", "didn't answer"), repeat_within=None)
+    never = NotSentError("HeyGen", "didn't answer")
+    studio = Studio(problem=never, repeat_within=None, credits=[100, 100])
     with pytest.raises(NotSentError):
         orders(world, studio, PLAN).make(SCRIPT, 10)
     studio.problem = None
     assert orders(world, studio, PLAN).make(SCRIPT, 10).exists()
+
+
+def test_a_plan_that_does_not_say_what_is_left_orders_nothing(world: World) -> None:
+    studio = Studio(credits=[], repeat_within=None)
+    with pytest.raises(OwnerError, match="how many credits"):
+        orders(world, studio, PLAN).make(SCRIPT, 10)
+    assert studio.ordered == []
+
+
+def test_an_open_order_is_not_made_again_another_way(world: World) -> None:
+    """A lost order on the plan must not become one that costs dollars, without a new yes."""
+    studio = Studio(
+        problem=UncertainError("HeyGen", "didn't answer"), repeat_within=None, credits=[100]
+    )
+    with pytest.raises(UncertainError):
+        orders(world, studio, PLAN).make(SCRIPT, 10)
+    studio.problem, studio.repeat_within = None, KEY_REMEMBERED
+    for approved in (None, 100):
+        with pytest.raises(OwnerError, match="ordered for credits"):
+            orders(world, studio, CHOSEN).make(SCRIPT, approved)
+    assert len(studio.ordered) == 1
+
+
+def test_the_months_limit_holds_for_orders_that_cost_money(world: World) -> None:
+    studio, limited = Studio(), money(world, "1.50")
+    mine = orders(world, studio)
+    mine.account = limited
+    studio.problem = ServiceError("HeyGen", "refused the request", 402)
+    with pytest.raises(ServiceError):
+        mine.make(SCRIPT, 1)
+    assert limited.spent == 0  # a refusal costs nothing
+    studio.problem = None
+    mine.make(SCRIPT, 1)
+    assert limited.spent == 1
+    with pytest.raises(OwnerError, match="This month's limit"):
+        mine.make(SCRIPT + "more", 2)
+    mine.account = None
+    with pytest.raises(OwnerError, match="no monthly limit"):
+        mine.make(SCRIPT + "more", 2)
+    assert len(studio.ordered) == 2
+
+
+def test_a_deleted_film_is_fetched_again_and_not_ordered_again(world: World) -> None:
+    studio = Studio()
+    file = orders(world, studio).make(SCRIPT, 1)
+    file.unlink()
+    assert orders(world, studio).make(SCRIPT, None).read_bytes() == b"film"
+    assert len(studio.ordered) == 1
 
 
 def test_the_choice_of_avatar_stays_out_of_the_public_settings(world: World) -> None:
@@ -237,8 +295,9 @@ def test_a_script_becomes_a_labelled_video(
     frame = load_video_settings().frame.model_copy(update={"width": 270, "height": 480})
     small = load_video_settings().model_copy(update={"frame": frame, "avatar": CHOSEN})
     monkeypatch.setattr(commands, "load_video_settings", lambda: small)
+    opened = replace(world.workspace(), account=lambda _service: money(world))
     for module in (commands, drafts):
-        monkeypatch.setattr(module, "open_workspace", lambda _mode: world.workspace())
+        monkeypatch.setattr(module, "open_workspace", lambda _mode: opened)
     assert main(["drafts", "script", "1", "--language", "english"]) == 0
     assert main(["video", "avatar", "--choices"]) == 0
     assert main(["video", "avatar", "script-1"]) == 1

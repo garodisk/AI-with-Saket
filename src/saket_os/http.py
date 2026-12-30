@@ -16,6 +16,7 @@ TRY_AGAIN = {429, 500, 502, 503, 504}
 PIECE = 32 * 256 * 1024  # Google takes uploads in multiples of 256 KiB
 CARRY_ON = 308  # "Resume Incomplete", in Google's uploads
 LONGEST_WAIT_SECONDS = 60.0
+MOST_MOVES = 5  # from one address to the next, for one file
 
 
 def trusted_certificates() -> ssl.SSLContext:
@@ -99,15 +100,24 @@ class Http:
             raise ServiceError(self.service, "sent something that isn't a JSON object")
         return body
 
-    def download(self, url: str, to: Path, **options: Any) -> None:
+    def download(
+        self,
+        url: str,
+        to: Path,
+        onward: Callable[[str], bool] = lambda _: False,
+        **options: Any,
+    ) -> None:
         """Saves a file piece by piece, so that a long video doesn't have to fit in memory.
 
         After a break it asks for the rest, if the service can tell that the file is the same one.
+        `onward` says which other addresses the service may send us to. They get the same headers.
         """
+        moves = 0
         unfinished = to.with_name(f"{to.name}.part")
         unfinished.unlink(missing_ok=True)
         same, headers = "", dict(options.pop("headers", {}))
-        for attempt in range(1, self.attempts + 1):
+        attempt = 1
+        while True:
             status = None
             there = unfinished.stat().st_size if unfinished.exists() else 0
             rest = {"Range": f"bytes={there}-", "If-Range": same} if there and same else {}
@@ -128,11 +138,18 @@ class Http:
                         unfinished.replace(to)
                         return
                     status = response.status_code
-            except httpx.HTTPError:
+                    if response.has_redirect_location and moves < MOST_MOVES:
+                        place = str(response.url.join(response.headers["Location"]))
+                        if not onward(place):
+                            raise ServiceError(self.service, "sent us to an unknown address")
+                        url, moves = place, moves + 1
+                        continue
+            except (httpx.HTTPError, httpx.InvalidURL):
                 pass
             if attempt == self.attempts or (status and status not in TRY_AGAIN):
                 raise ServiceError(self.service, "couldn't send a file", status)
             self.sleep(2.0**attempt)
+            attempt += 1
 
     def upload(
         self,

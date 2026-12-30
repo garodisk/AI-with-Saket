@@ -22,6 +22,7 @@ TO_NORMAL_COLOURS = (
 LONGEST_RUN_SECONDS = 3600
 SOUND_RATE = 48_000
 ERRORS = "ffmpeg-error.txt"
+CUT_OFF = ("partial file", "File ended prematurely")  # FFmpeg's words for a file without its end
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,19 @@ def sound_of(path: Path, to: Path) -> None:
     run("reading the sound", ["-i", str(path), "-vn", *lined_up, str(to.resolve())], to.parent)
 
 
+def _seconds(hours: str, minutes: str, seconds: str) -> float:
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def _read_through(path: Path) -> float:
+    """Where the file really ends, without decoding it. Its first lines can promise more."""
+    text = _ffmpeg(["-i", str(path), "-map", "0:v:0", "-c", "copy", "-f", "null", "-"]).stderr
+    if any(sign in text for sign in CUT_OFF):
+        raise OwnerError("This file is cut off: its end is missing. Copy it again")
+    ends = re.findall(r"time=(\d+):(\d+):([\d.]+)", text)
+    return _seconds(*ends[-1]) if ends else 0.0
+
+
 def look_at(path: Path) -> About:
     """What FFmpeg says about a file, as it will be shown: a turned phone's video is turned back."""
     if path.suffix.lower() in IPHONE_PHOTOS:  # FFmpeg sees only one tile of it
@@ -89,8 +103,9 @@ def look_at(path: Path) -> About:
         width, height = height, width
     length = re.search(r"Duration: (\d+):(\d+):([\d.]+)", text)
     seconds = 0.0
-    if length and path.suffix.lower() not in PICTURES:
-        seconds = int(length[1]) * 3600 + int(length[2]) * 60 + float(length[3])
+    if path.suffix.lower() not in PICTURES:
+        ends = _read_through(path)
+        seconds = _seconds(*length.groups()) if length else ends
     return About(
         seconds=seconds,
         width=width,

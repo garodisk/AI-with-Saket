@@ -490,7 +490,14 @@ def run_avatar(options: argparse.Namespace) -> int:
     if state_of(workspace.store, book, draft, claims) is State.OUTDATED:
         raise OwnerError("A fact in this script was corrected. Make the script again first")
     script = spoken_script(read_text(workspace.store, book, draft))
-    orders = Orders(workspace.paid, avatars, chosen, workspace.now, meter=workspace.meter)
+    orders = Orders(
+        workspace.paid,
+        avatars,
+        chosen,
+        workspace.now,
+        meter=workspace.meter,
+        account=workspace.account("heygen"),
+    )
     if orders.find(script) is None:
         seconds, price = estimate(script, chosen)
         show_private(script)
