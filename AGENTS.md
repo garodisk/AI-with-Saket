@@ -29,7 +29,8 @@ Then run `make setup`, `make check` and `uv run saket research run`. They need n
 |---|---|
 | Phases, deliverables and success criteria | `docs/plan.md` |
 | Bugs, requests and known limits | `docs/BACKLOG.md` |
-| Credentials, GitHub, providers and moving computer | `docs/SETUP.md` |
+| Credentials, GitHub and providers | `docs/SETUP.md` |
+| Another computer, Windows, backups and recovery | `docs/MIGRATION.md` |
 | Operating a workflow for the owner | `docs/USER_GUIDE.md` |
 | Working rules | `docs/STANDARDS.md`, `docs/REVIEW.md`, `docs/IMPROVE.md` |
 

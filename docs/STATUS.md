@@ -1,6 +1,6 @@
 # Status
 
-**Now:** everything built until 2026-12-29 is on `main`. A hardening round after an audit is on `fix/release-hardening`, waiting for the owner to merge it into `dev`. It is offline-tested only. Nothing is scheduled and nothing has been published. Research, writing and visuals work with the real services on a Mac. The cloud, publishing and avatars still need their first live test.
+**Now:** the hardening after the audit of 2026-12-29 is merged, with backups and the guide for [other computers](MIGRATION.md). Both are offline-tested. Nothing is scheduled and nothing has been published. Research, writing and visuals work with the real services on a Mac. The cloud, publishing and avatars still need their first live test.
 
 ## Next steps
 
@@ -13,7 +13,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
 6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can be tried once the secrets are on GitHub.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
-8. **The first cloud test,** once the hardening is on `main`: first the [locks on GitHub](SETUP.md#turn-on-the-cloud), which don't exist yet, then the secrets, one run started by hand, then the weekly schedule and the cloud's research folder (backlog 31). The switches are the owner's. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
+8. **The first cloud test:** first the [locks on GitHub](SETUP.md#turn-on-the-cloud), which don't exist yet, then the secrets, one run started by hand, then the weekly schedule and the cloud's research folder (backlog 31). The switches are the owner's. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
 
 Update this list in the same commit as the work.
 
@@ -48,6 +48,8 @@ Update this list in the same commit as the work.
 | 4. Video from one or more recordings | **Live-verified** 2026-12-29 with a computer's voice | Three made-up recordings became one video of 15 seconds in 29 seconds, with the real speech program (its small model) and Codex on the plan, no charge: the better take was used and moved to its place, and an aside went. Smaller captions took 5 seconds of thinking and 1.4 of drawing. Then two made-up phone recordings, one English and one Hinglish, went the whole way in a dry run with the large speech model and Claude: noted in the inbox, cut, changed on request, delivered to a practice folder, and stopped at the request for approval. Each took about a minute and a half. Its first try wrote "AI" wrong in the captions, which the word list in `config/speech.toml` fixed. Still needed: two or three real recordings, one of them in Hinglish, that the owner judges, and a project copied to the real Drive |
 | 4. Video with an AI avatar | Offline-tested | The owner's choice of avatar, and approval of the credits for one test video |
 | 5. Publishing | Offline-tested | One approved test post for each channel |
+| Backups, and taking turns between computers | Offline-tested | One backup of the code in Drive that is read back the same. Then two computers that really try to publish at once |
+| Windows with WSL2 | Planned | The steps in [MIGRATION.md](MIGRATION.md) followed once on a real laptop |
 | 6. Feedback | Offline-tested | Real posts that are a week old, and a Buffer key that may read results |
 
 ## Services

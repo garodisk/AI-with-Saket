@@ -1,5 +1,7 @@
 # Where production files go in the owner's Google Drive.
 drive_folder = "Saket OS"
+# Where `saket backup` keeps its copies: another folder, which no workflow reads.
+backup_folder = "AI with Saket"
 
 # What the sign-in asks for beyond files this app creates and sending the alert.
 #   "app_files"   only files the app created, or that were opened with it

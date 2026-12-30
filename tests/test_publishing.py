@@ -18,7 +18,7 @@ from saket_os.drafts.book import load_book
 from saket_os.errors import OwnerError, ServiceError, UncertainError
 from saket_os.evidence import REMOVED
 from saket_os.made_up.media import made_up_recording
-from saket_os.publishing import commands
+from saket_os.publishing import commands, turn
 from saket_os.publishing.answers import PostText
 from saket_os.publishing.buffer import (
     MOST_BYTES,
@@ -895,6 +895,62 @@ def test_the_channels_command_shows_what_buffer_has(
     assert re.search(r"twitter: Twitter \(must be connected again\)", capsys.readouterr().out)
 
 
+def test_one_computer_at_a_time_publishes(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two computers and GitHub, which share only Drive."""
+    name = studio.approved()
+    here = studio.world.local
+    results: list[int] = []
+
+    def elsewhere() -> None:
+        studio.desk.meanwhile = lambda: None
+        studio.world.local = here / "another-computer"
+        results.append(studio.run("send"))
+        results.append(studio.run("drop", name))
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        monkeypatch.setenv("GITHUB_JOB", "send")
+        results.append(studio.run("send"))
+        monkeypatch.delenv("GITHUB_ACTIONS")
+        studio.world.local = here
+
+    studio.desk.meanwhile = elsewhere
+    assert studio.run("send") == 0
+    assert results == [1, 1, 1]
+    assert "Another computer, or GitHub, is publishing now" in capsys.readouterr().err
+    assert len(studio.desk.posts) == 1
+    studio.world.local = here / "another-computer"
+    assert studio.run("check") == 0  # the turn was given back
+
+
+def test_a_turn_that_was_never_given_back_ends_by_itself(studio: Studio) -> None:
+    name = studio.approved()
+    until = (studio.world.now() + turn.LONGEST).isoformat()
+    left = json.dumps({"until": until}).encode()
+    studio.world.store.files["publishing/turn-github-send.json"] = left
+    assert studio.run("send", name) == 1
+    assert not studio.desk.posts
+    studio.world.pass_time(minutes=46)
+    assert studio.run("send", name) == 0
+    assert len(studio.desk.posts) == 1
+
+
+def test_of_two_that_start_together_at_most_one_goes(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each says so first and looks afterwards. The other says so in between."""
+    studio.approved()
+    until = (studio.world.now() + turn.LONGEST).isoformat()
+
+    def other_starts(_seconds: float) -> None:
+        path = "publishing/turn-computer-other.json"
+        studio.world.store.files[path] = json.dumps({"until": until}).encode()
+
+    monkeypatch.setattr(turn.time, "sleep", other_starts)
+    assert studio.run("send") == 1
+    assert not studio.desk.posts
+
+
 def test_a_run_that_read_the_list_earlier_does_not_bring_an_approval_back(studio: Studio) -> None:
     """Two runs on GitHub: a command read the list, then a post went out, then it saves."""
     name = studio.approved()
@@ -971,10 +1027,67 @@ def test_a_correction_is_saved_even_if_the_posts_cannot_be_looked_at(
     def refused(_workspace: Workspace) -> int:
         raise ServiceError("Google Drive", "refused the request", 503)
 
-    monkeypatch.setattr(drafts, "withdraw_outdated", refused)
+    seen = iter([out_and_true, refused])
+    monkeypatch.setattr(drafts, "out_and_true", lambda w: next(seen)(w))
     assert main(["drafts", "correct", claim, "--withdraw"]) == 1
-    assert "The correction is saved" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "The correction is saved" in said and "Look yourself" in said
     assert claim not in batch_material(studio.world.store, "2026-12-28").claims
+
+
+def test_a_post_that_is_out_is_named_even_if_another_computer_is_publishing(
+    studio: Studio, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = studio.approved()
+    assert studio.run("send") == 0
+    studio.approved("x-2026-12-28-x-2")
+    until = (studio.world.now() + turn.LONGEST).isoformat()
+    left = json.dumps({"until": until}).encode()
+    studio.world.store.files["publishing/turn-github-send.json"] = left
+    [claim, *_] = load_book(studio.world.store, "2026-12-28").find("x-1").latest.claims
+    main(["drafts", "correct", claim, "--withdraw"])
+    said = capsys.readouterr().out
+    assert f"{name} is already at its channel" in said and "The correction is saved" in said
+
+
+def test_a_turn_that_ran_out_during_an_upload_is_asked_for_again(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A laptop that slept, or a slow upload. Meanwhile GitHub began."""
+    studio.approved()
+    real = commands.Sender._files
+
+    def slow(sender: Any, post: Post) -> Any:
+        studio.world.pass_time(minutes=50)
+        until = (studio.world.now() + turn.LONGEST).isoformat()
+        files = studio.world.store.files
+        files["publishing/turn-github-send.json"] = json.dumps({"until": until}).encode()
+        return real(sender, post)
+
+    monkeypatch.setattr(commands.Sender, "_files", slow)
+    assert studio.run("send") == 1
+    assert not studio.desk.posts
+    assert "is publishing now" in capsys.readouterr().err
+
+
+def test_two_computers_with_the_same_name_are_told_apart(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio.approved()
+    results: list[int] = []
+
+    def twin() -> None:
+        studio.desk.meanwhile = lambda: None
+        monkeypatch.setattr(turn.uuid, "getnode", lambda: 2)
+        monkeypatch.setattr(turn, "_lock", lambda _file: None)  # its own disk
+        results.append(studio.run("send"))
+        monkeypatch.setattr(turn.uuid, "getnode", lambda: 1)
+
+    monkeypatch.setattr(turn.uuid, "getnode", lambda: 1)
+    studio.desk.meanwhile = twin
+    assert studio.run("send") == 0
+    assert results == [1]
+    assert len(studio.desk.posts) == 1
 
 
 def test_a_long_list_reads_each_file_once(studio: Studio) -> None:

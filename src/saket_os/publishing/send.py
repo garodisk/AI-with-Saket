@@ -30,6 +30,7 @@ from saket_os.publishing.posts import (
 )
 from saket_os.publishing.prepare import check_origin, is_open
 from saket_os.publishing.settings import PublishingSettings, Route, Send
+from saket_os.publishing.turn import still_alone
 from saket_os.safe_log import show_private
 from saket_os.settings import RunMode
 from saket_os.store import checksum
@@ -176,6 +177,7 @@ class Sender:
 
     def _stop_if_changed(self, post: Post) -> None:
         """Another run on GitHub may have changed, dropped or withdrawn it a moment ago."""
+        still_alone(self.workspace)
         now = {p.id: p for p in load_queue(self.workspace.store).posts}.get(post.id)
         if now is None or now.state is not State.PREPARED or now.approved_code != post.code:
             raise OwnerError("It was changed or withdrawn a moment ago, so it wasn't sent")

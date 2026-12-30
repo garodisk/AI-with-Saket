@@ -1,8 +1,6 @@
 """The queue of posts, and what exactly the owner approves."""
 
-import fcntl
-from collections.abc import Generator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -13,7 +11,7 @@ from saket_os.drafts.writing import NOT_REPORTED, PLACEHOLDER, x_length
 from saket_os.errors import OwnerError
 from saket_os.evidence import REMOVED, Record
 from saket_os.publishing.settings import ChannelSettings, Route, Send, Service, Visibility
-from saket_os.store import LocalStore, Store, checksum, load, save
+from saket_os.store import Store, checksum, load, save
 
 QUEUE = "publishing/queue.json"
 PAUSED = "publishing/paused.json"
@@ -213,21 +211,6 @@ def save_queue(store: Store, queue: Queue) -> None:
     queue.posts = kept
     save(store, QUEUE, queue)
     _as_seen(queue)
-
-
-@contextmanager
-def alone(local: LocalStore) -> Generator[None]:
-    """Only one command at a time may change the queue. This covers one Mac, not two."""
-    folder = local.root / "publishing"
-    folder.mkdir(parents=True, exist_ok=True)
-    with (folder / "one-at-a-time").open("w") as file:
-        try:
-            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise OwnerError(
-                "Another publish command is still running. Try again when it has finished"
-            ) from None
-        yield
 
 
 def is_paused(store: Store) -> bool:

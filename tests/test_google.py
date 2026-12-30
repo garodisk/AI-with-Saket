@@ -222,7 +222,9 @@ def test_the_sign_in_page_asks_for_exactly_the_chosen_permissions() -> None:
     }
     assert asked["code_challenge_method"] == ["S256"]
     assert attempt.verifier not in attempt.url
-    wider = GoogleSettings.model_validate({"drive_folder": "x", "drive_access": "read_drive"})
+    wider = GoogleSettings.model_validate(
+        {"drive_folder": "x", "backup_folder": "y", "drive_access": "read_drive"}
+    )
     assert DRIVE_READ in wider.scopes
 
 

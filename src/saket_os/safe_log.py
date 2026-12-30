@@ -53,6 +53,7 @@ class Event(StrEnum):
     NEWSLETTER = "newsletter"
     CLOUD = "cloud"
     FEEDBACK = "feedback"
+    BACKUP = "backup"
 
 
 def log(event: Event, **fields: SafeValue) -> None:

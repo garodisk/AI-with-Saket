@@ -133,7 +133,7 @@ def test_a_post_that_is_withdrawn_during_its_upload_is_not_sent(
     """On GitHub the other command runs on another computer, so no lock stops it."""
     assert told.run("prepare", "story-1", "--channel", "instagram") == 0
     approve(told, STORY)
-    monkeypatch.setattr(commands, "alone", lambda _local: nullcontext())
+    monkeypatch.setattr(commands, "alone", lambda _workspace: nullcontext())
 
     def other_run() -> None:
         told.desk.meanwhile = lambda: None

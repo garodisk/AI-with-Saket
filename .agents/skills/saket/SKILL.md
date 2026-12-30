@@ -41,6 +41,10 @@ What they say about a piece is about that piece: revise it. With "remember", "fr
 
 If they like or dislike a piece without asking for a change: `feedback add <piece> "<their words>" --liked`, or `--disliked`. `feedback list` shows what they said before. If the same wish comes a third time, offer to make it a preference.
 
+## Backups and other computers
+
+`backup code` keeps the code in their Drive, `backup private` their practice work and notes. For a new computer, follow `docs/MIGRATION.md`.
+
 ## Always ask first
 
 - Drawing a carousel. They read and confirm the text of every slide first, so that nothing is spent on pictures for words that change.

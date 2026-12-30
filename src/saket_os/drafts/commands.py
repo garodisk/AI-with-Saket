@@ -156,19 +156,19 @@ def run_correct(options: argparse.Namespace) -> int:
     said = out_and_true(workspace)
     correct(workspace, edition, options.claim, options.text or "")
     try:
-        if withdrawn := withdraw_outdated(workspace):
-            posts = "post" if withdrawn == 1 else "posts"
-            show_private(f"{withdrawn} approved {posts} rested on it and can't go out any more")
+        # First what only the owner can put right. A second try wouldn't name it again.
         for post in sorted(said - out_and_true(workspace)):
             show_private(
                 f"{post} is already at its channel, with this fact. Change or delete it there"
             )
     except CANT_TELL:
-        show_private(
-            "The correction is saved, and nothing that rests on it can go out. But not every post "
-            "could be looked at, so look yourself at what is out already"
-        )
+        show_private("Not every post could be looked at. Look yourself at what is out already")
         raise
+    finally:
+        show_private("The correction is saved, and nothing that rests on it can go out")
+    if withdrawn := withdraw_outdated(workspace):
+        posts = "post" if withdrawn == 1 else "posts"
+        show_private(f"{withdrawn} approved {posts} rested on it, so the approval has ended")
     for name, claim in said_elsewhere(workspace, edition, options.claim):
         show_private(f"{claim} in {name} rests on the same words. Correct it too if it is wrong")
     return run_list(options)

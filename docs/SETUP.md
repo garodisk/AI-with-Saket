@@ -32,7 +32,7 @@ To run live research from this computer you also need [Claude Code](https://code
 |---|---|---|
 | `SAKET_CLAUDE_SUBSCRIPTION_TOKEN` | Research, drafts, newsletter and inbox. Also publishing, to suggest a video's text, and analytics, to propose experiments | Included in a Claude plan |
 | `SAKET_CLAUDE_API_KEY` | The same, instead of the token | Paid per use |
-| `SAKET_CODEX_LOGIN_DIR` | The words of visuals. Also writing and web search, if you choose it instead of Claude. Mac only | Included in a ChatGPT plan |
+| `SAKET_CODEX_LOGIN_DIR` | The words of visuals. Also writing and web search, if you choose it instead of Claude. Only on your own computer | Included in a ChatGPT plan |
 | `SAKET_CODEX_API_KEY` | The same, instead of Claude | Paid per use |
 | `SAKET_GEMINI_FREE_KEY` | Research: YouTube videos | Free, within limits |
 | `SAKET_GEMINI_PAID_KEY` | The same, instead of the free key | Paid per use |
@@ -54,7 +54,7 @@ To run live research from this computer you also need [Claude Code](https://code
 
 ### Codex
 
-- **With a ChatGPT plan, on a Mac:** give the product its own sign-in, apart from the one you use for coding. Run `mkdir -p ~/.codex-saket && CODEX_HOME=~/.codex-saket codex login`, then set `SAKET_CODEX_LOGIN_DIR=~/.codex-saket`. Codex's own `~/.codex` is refused, and so is this sign-in on GitHub, as OpenAI advises for public repos.
+- **With a ChatGPT plan, on your own computer:** give the product its own sign-in, apart from the one you use for coding. Run `mkdir -p ~/.codex-saket && CODEX_HOME=~/.codex-saket codex login`, then set `SAKET_CODEX_LOGIN_DIR=~/.codex-saket`. Codex's own `~/.codex` is refused, and so is this sign-in on GitHub, as OpenAI advises for public repos.
 - **With an API key:** make one on the OpenAI Platform and put it in `SAKET_CODEX_API_KEY`.
 
 ### Gemini
@@ -249,22 +249,10 @@ output_usd_per_million = 10.00
 
 ## Move to another computer
 
-1. On the new one, follow [Install](#install). For voice memos and video, also run `uv sync --extra transcribe`.
-2. Copy these across by hand, with AirDrop or a USB stick, never through Git or a chat:
+[MIGRATION.md](MIGRATION.md) has the steps for a Mac, Windows and the cloud, the backups, and how to get everything back.
 
-   | Copy | Why |
-   |---|---|
-   | `.env` | The credentials. Better still, make new ones there and cancel the old |
-   | `.private/` | Your private brief |
-   | `data/` | **Needed.** Practice projects exist nowhere else, and `data/avatars/` records which avatar videos you have already paid for |
-   | Your original recordings | Practice projects point to them and don't hold a copy |
-
-3. If you use Codex with a plan, sign in again as [above](#codex). Don't copy its folder.
-4. Run `make check` and `uv run saket setup`. If you use Google, run `uv run saket google test`. If it fails, sign in again, and update the secret on GitHub.
-5. A project whose recording is now in another place says `… isn't where it was`. Run `uv run saket video add <project> <file>` with the new place.
-6. A video post that was prepared but not sent: prepare and approve it again.
-
-From then on, publish from the new computer only.
+- A project whose recording is now in another place says `… isn't where it was`. Run `uv run saket video add <project> <file>` with the new place.
+- A video post that was prepared but not sent: prepare and approve it again.
 
 ## If something goes wrong
 
