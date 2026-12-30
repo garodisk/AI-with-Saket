@@ -303,6 +303,16 @@ def check_origin(workspace: Workspace, post: Post) -> None:
         check_facts(workspace, project, project.version(post.origin.version))
 
 
+def is_unchanged(workspace: Workspace, post: Post) -> bool:
+    """Whether an approval still counts: the draft and its facts are as they were."""
+    try:
+        if post.origin.batch and post.origin.name != post.origin.visual:
+            check_draft(workspace, post.origin)
+    except OwnerError:
+        return False
+    return facts_hold(workspace, post)
+
+
 def facts_hold(workspace: Workspace, post: Post) -> bool:
     """Whether what it says is still what its sources say. It opens no picture and no video."""
     origin = post.origin

@@ -10,7 +10,7 @@ from saket_os.newsletter.master import PERSPECTIVE, own_words
 from saket_os.newsletter.writing import IssueWriter, for_readers
 from saket_os.research.ledger import INBOX, batch_material
 from saket_os.research.versions import FOLDER as EDITIONS
-from saket_os.research.versions import load_manifest
+from saket_os.research.versions import came_from, load_manifest
 from saket_os.research.weekly import STORY
 from saket_os.research.writing import WITHOUT_LINK, Material
 from saket_os.settings import Job
@@ -48,15 +48,16 @@ def _for_readers(summary: str, material: Material) -> list[str]:
 
 
 def write_issue(workspace: Workspace, desk: Desk) -> None:
-    """Without pictures. What the owner already said for the edition it came from is kept."""
+    """Without pictures. What the owner already said for an edition it came from is kept."""
     if desk.exists():
         return
     summary = workspace.store.read(f"{EDITIONS}/{desk.batch}/executive-summary.md") or b""
     manifest = load_manifest(workspace, desk.batch)
     earlier = ""
-    if manifest and manifest.based_on:
-        before = desk_for(workspace, manifest.based_on).takes()
-        earlier = own_words(before.get(PERSPECTIVE, ""))
+    for before in came_from(workspace, manifest)[1:] if manifest else []:
+        earlier = own_words(desk_for(workspace, before.edition).takes().get(PERSPECTIVE, ""))
+        if earlier:
+            break
     desk.write(_for_readers(summary.decode(), desk.writer.material), earlier)
     if earlier:
         desk.use_takes()

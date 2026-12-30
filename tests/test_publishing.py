@@ -890,3 +890,23 @@ def test_the_channels_command_shows_what_buffer_has(
     studio.desk.connected = False
     assert studio.run("channels") == 0
     assert re.search(r"twitter: Twitter \(must be connected again\)", capsys.readouterr().out)
+
+
+def test_a_list_shows_an_approval_only_while_it_counts(
+    studio: Studio, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = studio.approved()
+    assert studio.run("list") == 0
+    assert "approved=True" in capsys.readouterr().out
+    rewrite(studio, "x-1", "Something else")
+    assert studio.run("list") == 0
+    said = capsys.readouterr().out
+    assert "approved=True" not in said and f"{name}: what it was made from has changed" in said
+    assert studio.post().approved  # looking changes nothing. Sending refuses
+
+
+def test_a_damaged_record_is_named_without_its_content(studio: Studio) -> None:
+    studio.world.store.files["publishing/queue.json"] = b'{"posts": [{"id": "my private words"'
+    with pytest.raises(OwnerError, match=r"publishing/queue\.json is damaged") as error:
+        studio.posts()
+    assert "private words" not in str(error.value) and error.value.__cause__ is None

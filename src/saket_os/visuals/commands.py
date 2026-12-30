@@ -12,6 +12,7 @@ from saket_os.inbox.library import brought_here, mark_used, named
 from saket_os.options import add_mode
 from saket_os.research.answers import Audience, CarouselIdea, Language
 from saket_os.research.ledger import batch_material, chosen_batch, still_usable
+from saket_os.research.writing import Material
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.visuals.book import (
@@ -96,8 +97,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     action("show", "print its words, and where its files are", run_show)
 
 
-def studio_for(workspace: Workspace, batch: str) -> StoryStudio:
-    material = batch_material(workspace.store, batch)
+def studio_for(workspace: Workspace, batch: str, material: Material | None = None) -> StoryStudio:
+    """`material` is for a place that may use less than everything the edition found."""
+    material = material or batch_material(workspace.store, batch)
     own = [
         claim.quote
         for claim in material.claims.values()

@@ -377,6 +377,37 @@ def test_what_the_owner_said_moves_to_a_renewed_edition(world: World) -> None:
     text = world.store.text(f"drafts/{newer}/newsletter/newsletter.md")
     assert "Nobody owns the override." in text and "[Your take" not in text
 
+    # An edition between them that never had a newsletter doesn't lose it.
+    for name in list(world.store.files):
+        if name.startswith(f"drafts/{newer}/"):
+            del world.store.files[name]
+    third = f"{MONDAY}-r3"
+    for name, content in list(world.store.files.items()):
+        if name.startswith(f"{FOLDER}/{newer}/"):
+            world.store.write(name.replace(newer, third, 1), content)
+    save(
+        world.store,
+        manifest_path(third),
+        changed.model_copy(update={"edition": third, "based_on": newer}),
+    )
+    create(world.workspace(), third)
+    text = world.store.text(f"drafts/{third}/newsletter/newsletter.md")
+    assert "Nobody owns the override." in text and "[Your take" not in text
+
+
+def test_pictures_rest_only_on_what_the_newsletter_may_use(world: World, run: Run) -> None:
+    ledger = f"{FOLDER}/{MONDAY}/sources.jsonl"
+    world.store.files[ledger] = world.store.files[ledger].replace(b'"news"', b'"x_post"', 1)
+    found = batch_material(world.store, MONDAY)
+    allowed = set(desk(world, write=False).writer.material.claims)
+    assert allowed < set(found.claims)
+    world.model.asked.clear()
+    assert run("make") == 0
+    seen = [request.evidence for request in world.model.asked if request.output is Plan]
+    assert seen
+    for evidence in seen:
+        assert set(re.findall(r"c-[0-9a-f]{10}", evidence)) <= allowed
+
 
 # One part at a time
 
@@ -495,6 +526,23 @@ def test_a_corrected_figure_in_the_subject_or_a_picture_is_named(world: World, r
     world.model.answers[EmailWords] = EmailWords(subjects=["Fewer mistakes"], preview="See why")
     assert run("revise", "email", "Without the figure") == 0
     assert "email" not in desk(world).outdated()
+
+    figure = next(c for c in found.writer.material.claims.values() if "30 percent" in c.text)
+    worth = Recommended(
+        source_id=figure.source_id, kind=Worth.ARTICLE, why="It has 30 percent fewer"
+    )
+    world.model.answers[RecommendedList] = RecommendedList(items=[worth])
+    correct(world.workspace(), MONDAY, claim, "")
+    world.pass_time(hours=1)
+    correct(world.workspace(), MONDAY, claim, "It makes 30 percent fewer mistakes")
+    fresh = desk(world)
+    for part in fresh.record.parts.values():
+        part.claims = {}  # nothing else in the issue rests on it
+    fresh.revise("recommended", "Say how many")
+    assert "recommended" not in desk(world).outdated()
+    world.pass_time(hours=1)
+    correct(world.workspace(), MONDAY, figure.id, "It makes 20 percent fewer mistakes")
+    assert "recommended" in desk(world).outdated()
 
     picture = load_shelf(world.store, MONDAY).find("cover-1")
     [shown] = picture.latest.claims

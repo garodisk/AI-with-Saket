@@ -5,7 +5,7 @@ import re
 import tempfile
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
@@ -108,6 +108,7 @@ class Handler:
     settings: InboxSettings
     research: ResearchSettings
     tell: bool = True  # no email, when the owner is there and sees how it ends
+    unread: dict[str, Exception] = field(default_factory=dict)  # Google Docs that didn't open
 
     def run(self) -> Counter[State]:
         """Handles what is new and what failed before. Says how each one ended."""
@@ -133,6 +134,8 @@ class Handler:
             save(store, RECORD, log)
             out_of_service = False
             try:
+                if key in self.unread:
+                    raise self.unread[key]
                 handled.state = self.handle(name, item)
             except Exception as error:
                 # One bad item must not hold up the rest. The log says where it went wrong.
@@ -162,10 +165,16 @@ class Handler:
         for item in items:
             if item.exported:
                 if item.fingerprint not in log.documents:
-                    text = self._words_of(item).strip()
+                    try:
+                        text = self._words_of(item).strip()
+                    except (OwnerError, UnicodeDecodeError) as error:
+                        self.unread[item.fingerprint] = error  # it fails in its turn, by itself
+                        found.append(item)
+                        continue
                     if not text:
                         continue
                     log.documents[item.fingerprint] = checksum(text.encode())
+                    log.items.pop(item.fingerprint, None)  # it failed before, without its words
                 item = item.model_copy(update={"fingerprint": log.documents[item.fingerprint]})
             found.append(item)
         return found
@@ -378,13 +387,13 @@ class Handler:
     def _draft(self, writer: DraftWriter) -> None:
         """Adds what is missing. Counts of zero are skipped."""
         wanted = self.settings.drafts
-        for kind, count, field in (
+        for kind, count, setting in (
             (DraftKind.LINKEDIN_POST, wanted.linkedin_posts, "linkedin_posts"),
             (DraftKind.X_POST, wanted.x_posts, "x_posts"),
         ):
             if count:
-                limits = getattr(writer.settings, field).model_copy(update={"count": count})
-                writer.settings = writer.settings.model_copy(update={field: limits})
+                limits = getattr(writer.settings, setting).model_copy(update={"count": count})
+                writer.settings = writer.settings.model_copy(update={setting: limits})
                 writer.posts(kind, [])
         if wanted.video_scripts and not writer.has("script-1"):
             idea = {"about": "Make the one point of the owner's note, or of the page they sent."}

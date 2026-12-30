@@ -13,7 +13,9 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+
+from saket_os.errors import OwnerError
 
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
@@ -95,7 +97,10 @@ def checksum(content: bytes) -> str:
 
 def load[Model: BaseModel](store: Store, path: str, model: type[Model]) -> Model | None:
     content = store.read(path)
-    return None if content is None else model.model_validate_json(content)
+    try:
+        return None if content is None else model.model_validate_json(content)
+    except ValidationError:  # its message would repeat what is in the file
+        raise OwnerError(f"{path} is damaged or from a newer version") from None
 
 
 def save(store: Store, path: str, value: BaseModel) -> None:

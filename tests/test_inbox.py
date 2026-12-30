@@ -13,7 +13,7 @@ import pytest
 
 from saket_os.cli import main
 from saket_os.drafts.commands import writer_for
-from saket_os.errors import OwnerError
+from saket_os.errors import OwnerError, ServiceError
 from saket_os.google.sign_in import Access
 from saket_os.http import Http
 from saket_os.inbox import commands
@@ -196,6 +196,58 @@ def test_a_google_doc_is_known_by_its_words(world: World) -> None:
     assert handle(world) == {State.DRAFTED: 1}
     world.inbox = Docs(world, b_txt=words, c_txt=words)
     assert handle(world) == {}
+
+
+def test_a_google_doc_that_does_not_open_holds_up_nothing(world: World) -> None:
+    class Docs(Desk):
+        shut = 1000  # how often it still fails
+
+        def items(self) -> list[Item]:
+            return [
+                item.model_copy(update={"exported": True, "size": 0, "fingerprint": item.name})
+                if item.name.startswith("a")
+                else item
+                for item in super().items()
+            ]
+
+        def fetch(self, item: Item, to: Path) -> None:
+            if item.name.startswith("a") and self.shut:
+                self.shut -= 1
+                raise OwnerError("Google can't export this Doc")
+            super().fetch(item, to)
+
+    world.inbox = Docs(world, a_txt="I think Docs are fine", b_txt="I think this is worth saying")
+    assert handle(world) == {State.DRAFTED: 1, State.FAILED: 1}
+    assert handle(world) == handle(world) == {State.FAILED: 1}
+    assert "failed: 1" in world.mail.sent[-1][1]  # after three tries the owner hears of it
+    assert handle(world) == {}
+    world.inbox.shut = 0
+    assert handle(world) == {State.DRAFTED: 1}
+    assert handle(world) == {}
+    assert len(load_log(world.store).items) == 2  # the failed one is gone
+
+
+def test_a_google_doc_that_opens_the_second_time_is_handled_once(world: World) -> None:
+    """If it opened later in the same run, it would be known by another name the next time."""
+
+    class Slow(Desk):
+        tries = 0
+
+        def items(self) -> list[Item]:
+            about = {"exported": True, "size": 0, "fingerprint": "doc 1"}
+            return [item.model_copy(update=about) for item in super().items()]
+
+        def fetch(self, item: Item, to: Path) -> None:
+            self.tries += 1
+            if self.tries == 1:
+                raise ServiceError("Google", "didn't answer")
+            super().fetch(item, to)
+
+    world.inbox = Slow(world, a_txt="I think Docs are fine")
+    assert handle(world) == {State.FAILED: 1}
+    assert handle(world) == {State.DRAFTED: 1}
+    assert handle(world) == {}
+    assert len(load_log(world.store).items) == 1
 
 
 def test_a_video_link_is_watched(world: World) -> None:

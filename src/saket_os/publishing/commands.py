@@ -21,7 +21,7 @@ from saket_os.publishing.posts import (
     refuse,
     save_queue,
 )
-from saket_os.publishing.prepare import Wanted, check_origin, is_open, prepare
+from saket_os.publishing.prepare import Wanted, check_origin, is_open, is_unchanged, prepare
 from saket_os.publishing.send import Sender, approve, up_to_date, with_destination
 from saket_os.publishing.settings import (
     Route,
@@ -107,12 +107,12 @@ def moment(text: str) -> datetime:
     return here
 
 
-def _log(post: Post) -> None:
+def _log(post: Post, holds: bool = True) -> None:
     log(
         Event.PUBLISH,
         post=PublicId(post.id),
         state=post.state,
-        approved=post.approved,
+        approved=post.approved and holds,
         send=post.public.send,
     )
 
@@ -203,8 +203,12 @@ def _show(workspace: Workspace, post: Post) -> None:
 
 
 def run_list(options: argparse.Namespace) -> int:
-    for post in load_queue(open_workspace(options.mode).store).posts:
-        _log(post)
+    workspace = open_workspace(options.mode)
+    for post in load_queue(workspace.store).posts:
+        holds = not is_open(post) or not post.approved or is_unchanged(workspace, post)
+        _log(post, holds)
+        if not holds:
+            show_private(f"{post.id}: what it was made from has changed. Prepare it again")
     return 0
 
 

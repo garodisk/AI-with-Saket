@@ -137,8 +137,32 @@ def test_a_report_about_x_gives_posts_and_keeps_bookmarks_apart() -> None:
     assert sources(as_json) == both
     assert sources(f'[{{"url": "{saved}", "bookmarked": true}}]') == {saved: Access.PRIVATE_EXPORT}
     assert sources(open_post, "x-bookmarks.md") == {open_post: Access.PRIVATE_EXPORT}
+    assert sources(f"```json\n{as_json}\n```") == both
+    assert sources(f"Here it is:\n```json\n{as_json}\n```\n") == both
     # A post that is in the open part as well is no secret.
     assert sources(f"{FROM_GROK}\n## More\n- {saved}")[saved] is Access.TOOL_EXPORT
+
+
+OPEN, KEPT = "https://x.com/builder/status/71", "https://x.com/saver/status/72"
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        f'{{"x": {{"posts": [{{"url": "{OPEN}"}}], "bookmarks": [{{"url": "{KEPT}"}}]}}}}',
+        f'{{"open": ["{OPEN}"], "mine": {{"bookmarks": {{"new": ["{KEPT}"]}}}}}}',
+        f'[{{"url": "{OPEN}"}}, {{"url": "{KEPT}", "about": {{"bookmarked": true}}}}]',
+        f'[{{"url": "{OPEN}", "bookmarked": false}}, {{"url": "{KEPT}", "from": "bookmarks"}}]',
+        f'[{{"name": "X", "posts": ["{OPEN}"]}}, {{"name": "Bookmarks", "posts": ["{KEPT}"]}}]',
+        f"**Posts**\n\n- {OPEN} is good\n\n**Your bookmarks**\n\n- {KEPT} is better",
+        f"1. Posts\n- {OPEN} is good\n\n2. Bookmarks\n- {KEPT} is better",
+        f"Posts:\n{OPEN}\n\nBookmarks:\n1. {KEPT}",
+        f"Posts\n=====\n{OPEN}\n\nBookmarks\n=========\n{KEPT}",
+        f"# Report\n1. {OPEN} 20 likes, 9 bookmarks\n2. {KEPT} (bookmarked by you)",
+    ],
+)
+def test_bookmarks_are_found_in_other_shapes_too(shape: str) -> None:
+    assert sources(shape) == {OPEN: Access.TOOL_EXPORT, KEPT: Access.PRIVATE_EXPORT}
 
 
 @pytest.mark.parametrize(
