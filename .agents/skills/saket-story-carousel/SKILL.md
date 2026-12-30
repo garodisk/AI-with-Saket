@@ -21,7 +21,15 @@ Read `../saket/SKILL.md` first, if you haven't in this conversation: it says whi
 | A practice carousel in Drive, for the phone | `visuals to-drive <edition> story-1`, without `--mode`. It prints the link |
 | Their photo on a slide | `visuals picture story-1 <file or inbox name> --origin own --page 2` |
 
-**Before you show one**
+**The words first, always.** Every new story is made in two steps, whether they gave the idea or chose one. Pictures use the most of their plan, so nothing is drawn for a text they would change.
+
+1. Making a story, as above, writes only the text, and prints it. Show them every slide: its number, heading, text and the picture it will have. Add the caption, the other openings, and everything under "Check before you approve". Ask: "Shall I draw it like this, or change something?"
+2. If they change something, use `revise … --page 3`, `reword`, `hook` or `look`, and show the changed slides. Repeat until they say yes.
+3. Only after their yes to this text: `visuals draw story-1`. "Make a carousel about idea 3" is not that yes, and neither is silence. If they say beforehand to draw it without asking, that counts for that one story.
+
+`adapt`, and `revise` without `--page`, change every slide, so they go back to step 1. A change to one slide of a drawn story is drawn at once.
+
+**Before you show the pages**
 
 1. Open every `page-N.png` yourself. Look for words cut off, a picture that doesn't fit its words, and pages that look alike.
 2. Read them what it prints after "Check before you approve": no source clearly supports those. Offer to correct each with `revise`.

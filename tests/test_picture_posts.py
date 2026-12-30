@@ -42,6 +42,7 @@ def told(studio: Studio, monkeypatch: pytest.MonkeyPatch) -> Studio:
     """With a finished story of six slides."""
     monkeypatch.setattr(visuals, "open_workspace", lambda _mode: studio.world.workspace())
     assert main(["visuals", "make", "story", "--idea", "1", "--look", "warm"]) == 0
+    assert main(["visuals", "draw", "story-1"]) == 0
     return studio
 
 
@@ -67,6 +68,16 @@ def test_a_carousel_goes_out_as_the_approved_pictures_in_order(
     assert told.run("send") == 0
     assert told.desk.uploads == [told.world.store.files[file] for file in post.files]
     assert told.desk.attached == [f"asset-{n}" for n in range(1, SLIDES + 1)]
+
+
+def test_a_story_whose_words_are_not_confirmed_goes_nowhere(
+    told: Studio, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["visuals", "make", "story", "--idea", "1"]) == 0  # story-2, only words
+    assert told.run("prepare", "story-2", "--channel", "instagram") == 1
+    assert "only words so far" in capsys.readouterr().err
+    with pytest.raises(OwnerError, match="only words so far"):
+        _drawn(told.world.workspace(), argparse.Namespace(file="story-2", page=1, edition=None))
 
 
 def test_what_a_story_is_compared_by(told: Studio) -> None:
@@ -219,7 +230,7 @@ def test_a_finished_visual_can_be_shown_in_a_video(told: Studio) -> None:
 
     chosen = _drawn(workspace, wanted("story-1", 3))
     assert chosen
-    page = told.world.store.files["visuals/2026-12-28/story-1/v1/page-3.png"]
+    page = told.world.store.files["visuals/2026-12-28/story-1/v2/page-3.png"]
     assert chosen.path.read_bytes() == page
     assert chosen.basis and chosen.basis.piece == "story-1" and chosen.basis.claims
     assert chosen.rights is None  # drawn by code
@@ -291,7 +302,7 @@ def test_chosen_practice_visuals_go_to_drive_and_what_is_there_never_changes(
         "story-2",
     ]
     assert all(drive.store.files[n] == before[n] for n in before if "/story-2/" in n)
-    page = "story-1/v1/page-1.png"
+    page = "story-1/v2/page-1.png"
     assert (
         drive.store.files[f"{place}/{page}"] == told.world.store.files[f"visuals/2026-12-28/{page}"]
     )

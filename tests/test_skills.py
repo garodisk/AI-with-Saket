@@ -104,6 +104,13 @@ def test_the_owners_yes_is_needed_where_money_or_strangers_are() -> None:
             assert "--approve-credits" not in words(name), name
 
 
+def test_a_carousel_is_drawn_only_after_the_owner_confirmed_its_words() -> None:
+    story = words("saket-story-carousel")
+    assert story.index("Show them every slide") < story.index("Only after their yes to this text")
+    assert "Drawing a carousel" in words(ROUTER)
+    assert "A carousel's words come first" in words("saket-visuals")
+
+
 @pytest.mark.parametrize(
     ("said", "name"),
     [

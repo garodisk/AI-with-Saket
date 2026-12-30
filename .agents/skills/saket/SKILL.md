@@ -32,7 +32,7 @@ If it could be two of them, choose by what they want to have at the end. "Three 
 - Run commands from the project folder, as `uv run saket …`. `--help` after any command shows its options.
 - Work on the newest edition, unless they name another: `--edition <name>`. Never research again to make a post, a visual or a video. The edition has the facts.
 - **In the cloud:** `cloud where` says if commands can run where you are. If not, put `cloud start` before the command, without `--mode`. The owner gets the answer by email, and `cloud status` shows how it ended. `cloud commands` lists what is possible. Start one at a time.
-- What takes minutes runs in the background: an edition takes 10 to 40, a story carousel about 8, a video a few.
+- What takes minutes runs in the background: an edition takes 10 to 40, a story carousel about 8 in all, its words first, a video a few.
 - If something fails, the message says what to do. `uv run saket setup` shows missing credentials. Never go to another provider or a paid one by yourself.
 
 ## Preferences
@@ -43,6 +43,7 @@ If they like or dislike a piece without asking for a change: `feedback add <piec
 
 ## Always ask first
 
+- Drawing a carousel. They read and confirm the text of every slide first, so that nothing is spent on pictures for words that change.
 - Anything that costs money beyond the plans they have, or uses HeyGen credits. Show the price.
 - Publishing, signing in, a new permission or a new account.
 - Sending a private recording to an outside service.

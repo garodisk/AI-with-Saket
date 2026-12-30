@@ -37,7 +37,7 @@ ALLOWED = {
         "research": "refresh versions use pdf",
         "drafts": "create script revise correct list show",
         "newsletter": "make take revise illustrate pack show",
-        "visuals": "make ideas revise render reword hook look adapt",
+        "visuals": "make ideas draw revise render reword hook look adapt",
         "publish": "prepare list show change check drop pause resume",
         "analytics": "collect report add",
         "preferences": "add list change remove",

@@ -1,8 +1,9 @@
 """Storytelling carousels: the story, its pictures, and changes to one part of either.
 
-A model writes the slides, then the same or another one composes the pictures from simple shapes.
-A third look compares every statement with its sources. Code checks all of it, draws the pages and
-keeps every version, as `making.py` does for the other visuals.
+A model writes the slides, and a second look compares every statement with its sources. The owner
+reads that text. Only after their yes does a model compose the pictures from simple shapes, which
+is what costs the most. Code checks all of it, draws the pages and keeps every version, as
+`making.py` does for the other visuals.
 """
 
 import re
@@ -152,6 +153,7 @@ class Around(Record):
 class StoryStudio(Studio):
     redrawn: list[int] = field(default_factory=list)  # pages with a new illustration
     without_photo: list[int] = field(default_factory=list)  # their new layout has no place for it
+    drawing: bool | None = None  # if the next version gets its pages. None: as the last one
     _photos: dict[str, bytes] = field(default_factory=dict)
 
     # A new story
@@ -167,6 +169,7 @@ class StoryStudio(Studio):
         draft: str = "",
         exactly: bool = False,
     ) -> Made:
+        """Only the words. `draw` makes the pages, once the owner has confirmed every slide."""
         chosen = self._look(look)
         if not FEWEST <= slides <= self.settings.most_slides:
             raise OwnerError(f"A story has {FEWEST} to {self.settings.most_slides} slides")
@@ -202,7 +205,6 @@ class StoryStudio(Studio):
             pages=[_page(slide) for slide in plan.slides],
             story=story,
         )
-        visual = self._illustrated(visual, set(range(1, len(visual.pages) + 1)))
         made = Made(
             id=self.shelf.next_name(Kind.STORY),
             kind=Kind.STORY,
@@ -212,6 +214,28 @@ class StoryStudio(Studio):
             versions=[],
         )
         return self._keep(made, visual, "", self.provider_name)
+
+    def draw(self, name: str) -> Made:
+        """The pictures and pages for the words that the owner confirmed. No word changes."""
+        made, current = self._current(name)
+        if made.latest.drawn:
+            raise OwnerError("It is drawn already. Say what to change with `visuals revise`")
+        self._save_edit(made, current)
+        without = {
+            n
+            for n, page in enumerate(current.pages, start=1)
+            if page.scene and not page.art and not page.picture
+        }
+        self.drawing = True
+        visual = self._illustrated(current, without)
+        return self._keep(made, visual, "", made.latest.words_by)
+
+    def _to_draw(self, made: Made) -> bool:
+        if made.kind is not Kind.STORY:
+            return True
+        if self.drawing is not None:
+            return self.drawing
+        return bool(made.versions) and made.latest.drawn
 
     def _look(self, name: str) -> Look:
         if name not in self.settings.looks:
@@ -406,7 +430,10 @@ class StoryStudio(Studio):
     # Changes
 
     def revise(self, name: str, request: str, page: int | None = None) -> Made:
-        """One slide, or all. A picture is drawn again only where its scene changed."""
+        """One slide, or all. A picture is drawn again only where its scene changed.
+
+        When every slide may have changed, the owner confirms the words again before that.
+        """
         if self.shelf.find(name).kind is not Kind.STORY:
             return super().revise(name, request, page)
         made, current = self._current(name, page)
@@ -436,7 +463,10 @@ class StoryStudio(Studio):
                 ),
             }
         )
-        changed = self._illustrated(changed, fresh, request)
+        if page is None:
+            self.drawing = False
+        if self._to_draw(made):
+            changed = self._illustrated(changed, fresh, request)
         written = [page] if page else range(1, len(pages) + 1)
         return self._keep(made, changed, request, self.provider_name, written=written)
 
@@ -577,7 +607,7 @@ class StoryStudio(Studio):
             )
         extra = " It is a second version of the whole story, for other readers."
         plan, doubts = self._changed(current, " ".join(wishes), None, extra)
-        pages, fresh = _with_old_pictures([_page(slide) for slide in plan.slides], current.pages)
+        pages, _ = _with_old_pictures([_page(slide) for slide in plan.slides], current.pages)
         self.without_photo = _lost_photos(pages, current.pages)
         look = look or story.look
         self._look(look)
@@ -600,7 +630,6 @@ class StoryStudio(Studio):
                 ),
             }
         )
-        changed = self._illustrated(changed, fresh)
         self._bring_photos(made, changed)
         new = Made(
             id=self.shelf.next_name(Kind.STORY),
@@ -695,7 +724,9 @@ class StoryStudio(Studio):
     ) -> Made:
         if made.versions:
             self._bring_photos(made, visual)
-        return super()._keep(made, visual, request, words_by, new_picture, written)
+        kept = super()._keep(made, visual, request, words_by, new_picture, written)
+        self.drawing = None
+        return kept
 
     def _bring_photos(self, made: Made, visual: Visual) -> None:
         place = version_place(self.batch, made.id, made.latest.number)

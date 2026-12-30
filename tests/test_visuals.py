@@ -614,7 +614,7 @@ def test_the_commands_from_first_to_last(
     capsys.readouterr()
     assert command("list") == 0
     listed = capsys.readouterr().out
-    assert "name=carousel-1 version=4 size=portrait outdated=False" in listed
+    assert "name=carousel-1 version=4 size=portrait drawn=True outdated=False" in listed
     assert "name=chart-1 version=1 size=wide" in listed
     assert command("show", "carousel-1") == 0
     shown = capsys.readouterr().out

@@ -2,7 +2,8 @@
 
 visuals/<batch>/visuals.json            the record
 visuals/<batch>/<name>/visual.json      the file to edit
-visuals/<batch>/<name>/v2/…             a finished version, which is never changed
+visuals/<batch>/<name>/v2/…             a finished version, which is never changed. A story's
+                                        first ones are only words, until the owner confirms them
 """
 
 from datetime import datetime
@@ -28,6 +29,10 @@ class Version(Record):
     files: dict[str, str]  # every file, with its checksum
     claims: dict[str, str]  # each claim it used, and what the claim said then
     used: list[Line] = Field(default_factory=list)  # the services that this version needed
+
+    @property
+    def drawn(self) -> bool:
+        return any(name.endswith(".png") for name in self.files)
 
 
 class Made(Record):
@@ -88,6 +93,14 @@ def editable(store: Store, batch: str, name: str) -> Visual:
         return Visual.model_validate_json(content)
     except ValueError:
         raise OwnerError(f"{path} doesn't have the right shape any more") from None
+
+
+def needs_a_yes(made: Made) -> str:
+    """What to say when somebody wants the pages of a story that is only words so far."""
+    return (
+        f"{made.id} is only words so far. When every slide's text is right: "
+        f"`saket visuals draw {made.id}`"
+    )
 
 
 def is_outdated(made: Made, claims: dict[str, Claim]) -> bool:

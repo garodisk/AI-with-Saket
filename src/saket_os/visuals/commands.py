@@ -19,6 +19,7 @@ from saket_os.visuals.book import (
     Made,
     is_outdated,
     load_shelf,
+    needs_a_yes,
     place_of,
     version_place,
 )
@@ -69,6 +70,7 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     revise = action("revise", "make a new version, as you ask in plain words", run_revise)
     revise.add_argument("request")
     revise.add_argument("--page", type=int, help="change only this page")
+    action("draw", "draw a story, after the owner confirmed its words", run_draw)
     action("render", "draw it again after you changed its visual.json", run_render)
     reword = action("reword", "other openings, caption or hashtags for a story", run_reword)
     reword.add_argument("request")
@@ -123,6 +125,7 @@ def _done(workspace: Workspace, studio: StoryStudio, made: Made) -> int:
         edition=PublicId(studio.batch),
         name=PublicId(made.id),
         version=made.latest.number,
+        drawn=made.latest.drawn,
         pages=sum(name.endswith(".png") for name in made.latest.files),
         pages_left_out=studio.left_out,
         pages_crowded=len(studio.crowded),
@@ -132,7 +135,10 @@ def _done(workspace: Workspace, studio: StoryStudio, made: Made) -> int:
     for page in studio.without_photo:
         show_private(f"The photo of slide {page} has no place any more. Earlier versions keep it")
     place = version_place(studio.batch, made.id, made.latest.number)
-    if made.kind is Kind.STORY:
+    if made.kind is Kind.STORY and not made.latest.drawn:
+        show_private((workspace.store.read(f"{place}/storyboard.md") or b"").decode())
+        show_private(f"Nothing is drawn yet. {needs_a_yes(made)}")
+    elif made.kind is Kind.STORY:
         for doubt in _story(workspace, place).to_check:
             show_private(f"Check before you approve. {doubt}")
     show_private(f"Open it: {workspace.store.link(place)}")
@@ -235,6 +241,11 @@ def run_revise(options: argparse.Namespace) -> int:
     return _done(workspace, studio, made)
 
 
+def run_draw(options: argparse.Namespace) -> int:
+    workspace, studio = _studio(options)
+    return _done(workspace, studio, studio.draw(options.visual))
+
+
 def run_render(options: argparse.Namespace) -> int:
     workspace, studio = _studio(options)
     return _done(workspace, studio, studio.render(options.visual))
@@ -306,6 +317,7 @@ def run_list(options: argparse.Namespace) -> int:
             name=PublicId(made.id),
             version=made.latest.number,
             size=made.size,
+            drawn=made.latest.drawn,
             outdated=is_outdated(made, claims),
         )
     return 0

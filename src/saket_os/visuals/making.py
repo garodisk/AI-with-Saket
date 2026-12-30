@@ -416,6 +416,11 @@ class Studio:
     def _draw(self, visual: Visual, picture: bytes) -> Drawn:
         return draw(visual, self.settings, picture)
 
+    def _to_draw(self, made: Made) -> bool:
+        """Whether this version gets its pages. A story's words are confirmed first."""
+        del made
+        return True
+
     def _more_files(
         self, made: Made, visual: Visual, number: int, files: dict[str, bytes]
     ) -> dict[str, bytes]:
@@ -456,9 +461,11 @@ class Studio:
         drawn = self._draw(visual, picture)
         self.crowded = drawn.crowded
         width, height = self.settings.sizes[visual.size]
-        svgs = {f"page-{n}.svg": svg.encode() for n, svg in enumerate(drawn.svgs, start=1)}
-        files = {EDITABLE: _as_file(visual), **svgs, **self._pngs(made, svgs, width, height)}
-        files[f"{made.id}.pdf"] = self.printer().pdf(sheet(drawn.svgs, width, height))
+        files = {EDITABLE: _as_file(visual)}
+        if self._to_draw(made):
+            svgs = {f"page-{n}.svg": svg.encode() for n, svg in enumerate(drawn.svgs, start=1)}
+            files |= {**svgs, **self._pngs(made, svgs, width, height)}
+            files[f"{made.id}.pdf"] = self.printer().pdf(sheet(drawn.svgs, width, height))
         if visual.picture and picture:
             files[visual.picture.file] = picture
         files["about.md"] = self._about(made, visual, words_by, number).encode()

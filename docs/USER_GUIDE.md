@@ -294,13 +294,14 @@ Colours and the line at the end of a carousel are in `config/visuals.toml`.
 
 ### Storytelling carousels
 
-A story for Instagram: a hook, one beat on each slide, drawn scenes and a last line to remember. The looks are `illustrated`, `clean`, `cinematic`, `warm` and `technical`.
+A story for Instagram: a hook, one beat on each slide, drawn scenes and a last line to remember. You read and confirm the text of every slide first. Only then is anything drawn, because the pictures use the most of your plan. The looks are `illustrated`, `clean`, `cinematic`, `warm` and `technical`.
 
 | You want | Command |
 |---|---|
 | The week's best stories | `uv run saket visuals ideas --mode production`. `--again` finds new ones in the same research |
 | A story from one of them | `… visuals make story --carousel 2`. It brings its own look, length and language, and you can still add `--look warm` and the like |
 | A story from anything else | `uv run saket visuals make story --idea 3 --look warm --slides 6 --mode production`. Also `--draft`, `--about`, `--language hinglish`, `--audience professionals` |
+| To confirm its text and have it drawn | `… visuals draw story-1`. Until then, every change below changes only words |
 | One slide or picture changed | `… visuals revise story-1 "A window with rain instead" --page 3` |
 | Other openings or another caption | `… visuals reword story-1 "Make the openings more relatable"` |
 | One of the other openings on the first slide | `… visuals hook story-1 2` |

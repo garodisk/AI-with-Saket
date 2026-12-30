@@ -17,7 +17,14 @@ from saket_os.publishing.posts import About, Origin, Picture, Presenter
 from saket_os.publishing.settings import Service
 from saket_os.research.ledger import batch_material
 from saket_os.store import checksum
-from saket_os.visuals.book import EDITABLE, Made, is_outdated, load_shelf, version_place
+from saket_os.visuals.book import (
+    EDITABLE,
+    Made,
+    is_outdated,
+    load_shelf,
+    needs_a_yes,
+    version_place,
+)
 from saket_os.visuals.plan import Origin as MadeBy
 from saket_os.visuals.plan import Visual
 from saket_os.workspace import Workspace
@@ -99,6 +106,8 @@ def shown(workspace: Workspace, batch: str, name: str, service: Service) -> Show
     """The newest version's files, as this service takes them."""
     store = workspace.store
     made = load_shelf(store, batch).find(name)
+    if not made.latest.drawn:
+        raise OwnerError(needs_a_yes(made))
     _refuse_outdated(workspace, batch, made)
     place = version_place(batch, name, made.latest.number)
     visual = Visual.model_validate_json(_file(workspace, place, made, EDITABLE))

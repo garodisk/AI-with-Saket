@@ -45,6 +45,7 @@ The look is "$look": $about
 - A slide with a fact lists the claims it rests on in `claim_ids`, and every figure on it is in those claims, exactly.
 - People, conversations, places and events are either in the claims, or clearly imagined: "Picture a teacher on Sunday night", "Say you ask it…". Never give an imagined person a name, and never tell an imagined event as if it had happened.
 - If a company says something about itself, say that it is their claim. If a source has a limit or a condition that changes the meaning, the story has it too.
+- Readers don't know how you work. Never mention the material, claims or excerpts. You may have only a part of a source, so never write that a source leaves something out. Turn the gap into a question worth asking, or leave it.
 - No fear, no exaggeration, no "this changes everything". A true surprise is enough.
 - Never write that the author tried, saw, felt or was told something, unless the owner's notes say so.
 

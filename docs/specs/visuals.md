@@ -38,6 +38,9 @@ A cover can hold one photo or illustration. A picture by someone else needs its 
 
 - 4 to 12 upright slides, six as a rule. The first is the hook and only the last is a closing. The same layout never comes three times in a row.
 - A model writes the slides, three other openings, the caption and the hashtags. A second look compares every statement with its claims. What it doubts is corrected up to twice, and what it still doubts is listed for the owner in `storyboard.md`. A change to one slide keeps the doubts about the others.
+- **The owner confirms the words before anything is drawn.** `visuals make story` and `visuals adapt` make a version that has only the text, and print it. It can be revised, reworded, given another opening, look or photo, and still nothing is drawn. `visuals draw` makes the pictures and pages from exactly that text. If the pictures fail, the text stays.
+- After that, a change to one slide is drawn at once. A change that may touch every slide goes back to words, and only pictures whose scene changed are drawn again.
+- A story that is only words can't be posted or shown in a video.
 - Refused: a figure without a claim, an experience that the owner never reported, and the phrases under `never` in `config/visuals.toml`.
 - Pictures are shapes that a model composes and code draws, so they cost nothing beyond the plan. A figure that comes back is drawn once. A picture is drawn again only if its scene changes. What is said about a picture is checked like the other words. The owner's photo stays on its slide, and if a new layout has no place for it, they are told.
 - A look gives the colours, the marks and the style of the pictures. Changing it asks no model.

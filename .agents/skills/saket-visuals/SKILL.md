@@ -15,4 +15,6 @@ Read `../saket/SKILL.md` first, if you haven't in this conversation: it says whi
 | What there is | `visuals list`, `visuals show chart-1` |
 | Their own edits to `visual.json` drawn | `visuals render chart-1` |
 
+**A carousel's words come first.** Show the text of every page and ask if it is right, before you show the pages, copy it to Drive or prepare a post. Code draws these pages, so only their words cost something: change one page at a time.
+
 Look at every PNG yourself before you show it: words cut off, crowded pages, a wrong bar. It runs on the ChatGPT plan, so it costs nothing more. To post one with a draft's words, go on with `saket-publishing`.

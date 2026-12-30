@@ -60,7 +60,13 @@ from saket_os.video.takes import (
     put_together,
     story_order,
 )
-from saket_os.visuals.book import EDITABLE, is_outdated, load_shelf, version_place
+from saket_os.visuals.book import (
+    EDITABLE,
+    is_outdated,
+    load_shelf,
+    needs_a_yes,
+    version_place,
+)
 from saket_os.visuals.pictures import rights, taken_in
 from saket_os.visuals.plan import Kind as VisualKind
 from saket_os.visuals.plan import Layout, Origin, Picture, Visual
@@ -277,6 +283,8 @@ def _drawn(workspace: Workspace, options: argparse.Namespace) -> Chosen | None:
         return None
     batch = chosen_batch(workspace, options.edition)
     made = load_shelf(workspace.store, batch).find(options.file)
+    if not made.latest.drawn:
+        raise OwnerError(needs_a_yes(made))
     if is_outdated(made, dict(batch_material(workspace.store, batch).claims)):
         raise OwnerError("A fact in this visual was corrected. Revise the visual first")
     place, page = version_place(batch, made.id, made.latest.number), f"page-{options.page}.png"

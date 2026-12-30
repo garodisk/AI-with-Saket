@@ -87,26 +87,28 @@ def test_a_story_comes_with_everything_to_review_and_post(
     world: World, studio: StoryStudio
 ) -> None:
     studio.tell("Smaller jobs", "warm", 6)
-    names = world.store.names(f"{PLACE}/v1")
+    studio.draw("story-1")
+    names = world.store.names(f"{PLACE}/v2")
     pages = [f"page-{n}.{kind}" for n in range(1, 7) for kind in ("png", "svg")]
     assert set(names) == {
         *pages, "story-1.pdf", "visual.json", "about.md", "storyboard.md", "caption.txt",
         "manifest.json",
     }  # fmt: skip
-    board = world.store.text(f"{PLACE}/v1/storyboard.md")
+    board = world.store.text(f"{PLACE}/v2/storyboard.md")
     assert "Other openings" in board
     assert "1. Hook (full)" in board
-    assert world.store.text(f"{PLACE}/v1/caption.txt").endswith("#MadeUp #Desk\n")
-    manifest = json.loads(world.store.text(f"{PLACE}/v1/manifest.json"))
-    assert (manifest["look"], manifest["slides"], manifest["version"]) == ("warm", 6, 1)
+    assert world.store.text(f"{PLACE}/v2/caption.txt").endswith("#MadeUp #Desk\n")
+    manifest = json.loads(world.store.text(f"{PLACE}/v2/manifest.json"))
+    assert (manifest["look"], manifest["slides"], manifest["version"]) == ("warm", 6, 2)
     assert manifest["sources"][0].startswith("https://")
     assert set(manifest["files"]) == set(names) - {"manifest.json"}
 
 
 def test_the_same_person_is_drawn_from_one_cast(world: World, studio: StoryStudio) -> None:
     studio.tell("Smaller jobs", "illustrated", 6)
-    assert [figure.name for figure in (saved(world, 1).story or pytest.fail()).cast] == ["person"]
-    drawn = [n for n, page in enumerate(saved(world, 1).pages, start=1) if page.art]
+    studio.draw("story-1")
+    assert [figure.name for figure in (saved(world, 2).story or pytest.fail()).cast] == ["person"]
+    drawn = [n for n, page in enumerate(saved(world, 2).pages, start=1) if page.art]
     assert drawn == [1, 2, 6]
     assert asked(world, Illustrations) == 1
 
@@ -213,8 +215,9 @@ def test_what_is_said_about_a_picture_is_checked_too(world: World, studio: Story
 
     world.model.answers[Illustrations] = boasts
     studio.tell("Smaller jobs", "warm", 6)
+    studio.draw("story-1")
     assert "The alt text of slide 1 says ['73']" in world.model.asked[-1].instructions
-    assert "73" not in world.store.text(f"{PLACE}/v1/about.md")
+    assert "73" not in world.store.text(f"{PLACE}/v2/about.md")
 
     world.model.answers[StoryPlan] = story_with(lambda plan: setattr(plan, "title", "Saves 73%"))
     with pytest.raises(OwnerError, match="The title has"):
@@ -240,12 +243,85 @@ def test_pictures_with_unknown_colours_or_nothing_in_them_are_refused(
         return answer
 
     world.model.answers[Illustrations] = poor
+    studio.tell("Smaller jobs", "warm", 6)
     with pytest.raises(OwnerError, match="No usable pictures"):
-        studio.tell("Smaller jobs", "warm", 6)
+        studio.draw("story-1")
     said = world.model.asked[-1].instructions
     assert "ultraviolet" in said
     assert "nearly empty" in said
     assert "nobody" in said
+
+
+# The owner confirms the words before anything is drawn
+
+
+def test_a_new_story_is_only_words_until_the_owner_confirms_them(world: World) -> None:
+    made = studio_for(world.workspace(), MONDAY).tell("Smaller jobs", "warm", 6)
+    assert not made.latest.drawn
+    assert set(world.store.names(f"{PLACE}/v1")) == {
+        "visual.json", "about.md", "storyboard.md", "caption.txt", "manifest.json",
+    }  # fmt: skip
+    studio_for(world.workspace(), MONDAY).revise("story-1", "Clearer", page=1)
+    studio_for(world.workspace(), MONDAY).use_hook("story-1", 2)
+    studio_for(world.workspace(), MONDAY).reword_around("story-1", "Another caption")
+    studio_for(world.workspace(), MONDAY).use_look("story-1", "cinematic")
+    assert asked(world, Illustrations) == 0  # none of these spends anything on a picture
+    confirmed = [(p.heading, p.body) for p in saved(world, 5).pages]
+    before = len(world.model.asked)
+    made = studio_for(world.workspace(), MONDAY).draw("story-1")
+    assert [request.output for request in world.model.asked[before:]] == [Illustrations]
+    assert made.latest.drawn and made.latest.number == 6
+    assert [(p.heading, p.body) for p in saved(world, 6).pages] == confirmed
+    assert f"{PLACE}/v6/page-6.png" in world.store.files
+    with pytest.raises(OwnerError, match="drawn already"):
+        studio_for(world.workspace(), MONDAY).draw("story-1")
+
+
+def test_what_the_owner_typed_is_what_gets_drawn(world: World) -> None:
+    studio_for(world.workspace(), MONDAY).tell("Smaller jobs", "warm", 6)
+    content = json.loads(world.store.text(f"{PLACE}/visual.json"))
+    content["pages"][4]["heading"] = "I say it my way"
+    world.store.write(f"{PLACE}/visual.json", json.dumps(content).encode())
+    made = studio_for(world.workspace(), MONDAY).draw("story-1")
+    assert [version.drawn for version in made.versions] == [False, False, True]
+    assert "I say it my way" in world.store.text(f"{PLACE}/v3/page-5.svg")
+
+
+def test_words_that_all_changed_are_confirmed_again(world: World, studio: StoryStudio) -> None:
+    studio.tell("Smaller jobs", "warm", 6)
+    studio.draw("story-1")
+    world.model.answers[StoryPlan] = story_with(
+        lambda plan: setattr(plan.slides[0], "scene", "A window with rain")
+    )
+    after = studio_for(world.workspace(), MONDAY)
+    assert not after.revise("story-1", "Shorter everywhere").latest.drawn
+    assert asked(world, Illustrations) == 1
+    studio_for(world.workspace(), MONDAY).draw("story-1")
+    request = next(r for r in reversed(world.model.asked) if r.output is Illustrations)
+    assert [slide["slide"] for slide in json.loads(request.evidence)["slides"]] == [1]
+    new = studio_for(world.workspace(), MONDAY).adapt("story-1", Language.HINGLISH, linkedin=False)
+    assert not new.latest.drawn
+
+
+def test_the_words_stay_when_the_pictures_fail(world: World) -> None:
+    studio_for(world.workspace(), MONDAY).tell("Smaller jobs", "warm", 6)
+    world.model.answers[Illustrations] = Illustrations(cast=[], scenes=[])
+    with pytest.raises(OwnerError, match="No usable pictures"):
+        studio_for(world.workspace(), MONDAY).draw("story-1")
+    del world.model.answers[Illustrations]
+    assert studio_for(world.workspace(), MONDAY).draw("story-1").latest.number == 2
+    assert asked(world, StoryPlan) == 1
+
+
+def test_the_command_shows_every_slides_text_and_how_to_go_on(
+    command: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert command("make", "story", "--about", "Smaller jobs") == 0
+    said = capsys.readouterr().out
+    assert "## 1. Hook" in said and "## 6. " in said and "## Caption" in said
+    assert "Nothing is drawn yet" in said and "saket visuals draw story-1" in said
+    assert command("draw", "story-1") == 0
+    assert "pages=6" in capsys.readouterr().out
 
 
 # Changing one thing
@@ -255,56 +331,61 @@ def test_changing_one_slide_keeps_every_other_picture_and_page(
     world: World, studio: StoryStudio
 ) -> None:
     studio.tell("Smaller jobs", "warm", 6)
-    before = {n: world.store.files[f"{PLACE}/v1/page-{n}.svg"] for n in range(1, 7)}
+    studio.draw("story-1")
+    before = {n: world.store.files[f"{PLACE}/v2/page-{n}.svg"] for n in range(1, 7)}
     made = studio.revise("story-1", "Clearer", page=3)
-    changed = [n for n in before if world.store.files[f"{PLACE}/v2/page-{n}.svg"] != before[n]]
+    changed = [n for n in before if world.store.files[f"{PLACE}/v3/page-{n}.svg"] != before[n]]
     assert changed == [3]
-    assert made.latest.number == 2
+    assert made.latest.number == 3
     assert asked(world, Illustrations) == 1  # nothing was drawn again
 
 
 def test_a_new_scene_draws_only_that_picture(world: World, studio: StoryStudio) -> None:
     studio.tell("Smaller jobs", "warm", 6)
-    first = saved(world, 1)
+    studio.draw("story-1")
+    first = saved(world, 2)
     world.model.answers[StoryPlan] = story_with(
         lambda plan: setattr(plan.slides[0], "scene", "A window with rain")
     )
     studio.revise("story-1", "Another picture", page=2)
     request = next(r for r in reversed(world.model.asked) if r.output is Illustrations)
     assert [slide["slide"] for slide in json.loads(request.evidence)["slides"]] == [2]
-    assert saved(world, 2).pages[0].art == first.pages[0].art
+    assert saved(world, 3).pages[0].art == first.pages[0].art
 
 
 def test_openings_can_be_swapped_and_swapped_back(world: World, studio: StoryStudio) -> None:
     studio.tell("Smaller jobs", "warm", 6)
-    first = saved(world, 1).pages[0].heading
+    studio.draw("story-1")
+    first = saved(world, 2).pages[0].heading
     studio.use_hook("story-1", 2)
-    assert saved(world, 2).pages[0].heading == "It began on a Sunday"
+    assert saved(world, 3).pages[0].heading == "It began on a Sunday"
     studio.use_hook("story-1", 2)
-    assert saved(world, 3).pages[0].heading == first
+    assert saved(world, 4).pages[0].heading == first
     with pytest.raises(OwnerError, match="3 other openings"):
         studio.use_hook("story-1", 4)
 
 
 def test_the_words_around_it_change_alone(world: World, studio: StoryStudio) -> None:
     studio.tell("Smaller jobs", "warm", 6)
+    studio.draw("story-1")
     studio.reword_around("story-1", "Three other openings")
-    assert saved(world, 2).pages == saved(world, 1).pages
-    assert (saved(world, 2).story or pytest.fail()).hooks[0] == "What changed on Sunday?"
+    assert saved(world, 3).pages == saved(world, 2).pages
+    assert (saved(world, 3).story or pytest.fail()).hooks[0] == "What changed on Sunday?"
 
 
 def test_another_look_asks_no_model(world: World, studio: StoryStudio) -> None:
     studio.tell("Smaller jobs", "warm", 6)
+    studio.draw("story-1")
     before = len(world.model.asked)
     studio.use_look("story-1", "cinematic")
     studio.use_look("story-1", tone="cream", page=2)
     assert len(world.model.asked) == before
-    assert SETTINGS.tones["cream"].page in world.store.text(f"{PLACE}/v3/page-2.svg")
+    assert SETTINGS.tones["cream"].page in world.store.text(f"{PLACE}/v4/page-2.svg")
     assert (
-        world.store.files[f"{PLACE}/v3/page-1.svg"] == world.store.files[f"{PLACE}/v2/page-1.svg"]
+        world.store.files[f"{PLACE}/v4/page-1.svg"] == world.store.files[f"{PLACE}/v3/page-1.svg"]
     )
     studio.revise("story-1", "Clearer", page=3)
-    assert saved(world, 4).pages[1].tone == "cream"
+    assert saved(world, 5).pages[1].tone == "cream"
     with pytest.raises(OwnerError, match="The backgrounds are"):
         studio.use_look("story-1", tone="neon")
 
@@ -313,6 +394,7 @@ def test_another_language_is_a_new_story_with_the_same_pictures(
     world: World, studio: StoryStudio
 ) -> None:
     studio.tell("Smaller jobs", "warm", 6)
+    studio.draw("story-1")
     made = studio.adapt("story-1", Language.HINGLISH, linkedin=True)
     assert made.id == "story-2"
     assert made.draft == "story-1"
@@ -320,22 +402,23 @@ def test_another_language_is_a_new_story_with_the_same_pictures(
     assert (new.story or pytest.fail()).language == "hinglish"
     assert (new.story or pytest.fail()).audience == "professionals"
     assert asked(world, Illustrations) == 1
-    assert load_shelf(world.store, MONDAY).find("story-1").latest.number == 1
+    assert load_shelf(world.store, MONDAY).find("story-1").latest.number == 2
     with pytest.raises(OwnerError, match="Say what to change"):
         studio.adapt("story-1", None, linkedin=False)
 
 
 def test_an_own_photo_takes_a_slides_place_and_stays(world: World, studio: StoryStudio) -> None:
     studio.tell("Smaller jobs", "warm", 6)
+    studio.draw("story-1")
     about = rights(Origin.LICENSED, "Photo: A. Example", "https://example.com/p", "CC BY 4.0", "")
     studio.place_photo("story-1", 2, a_photo(), about)
-    svg = world.store.text(f"{PLACE}/v2/page-2.svg")
+    svg = world.store.text(f"{PLACE}/v3/page-2.svg")
     assert "data:image/jpeg;base64," in svg
     assert "Photo: A. Example" in svg
-    assert "CC BY 4.0" in world.store.text(f"{PLACE}/v2/about.md")
+    assert "CC BY 4.0" in world.store.text(f"{PLACE}/v3/about.md")
     again = studio_for(world.workspace(), MONDAY)
     again.revise("story-1", "Clearer", page=2)
-    assert "data:image/jpeg;base64," in world.store.text(f"{PLACE}/v3/page-2.svg")
+    assert "data:image/jpeg;base64," in world.store.text(f"{PLACE}/v4/page-2.svg")
     with pytest.raises(OwnerError, match="no place for a picture"):
         again.place_photo("story-1", 3, a_photo(), about)
 
@@ -345,11 +428,11 @@ def test_an_own_photo_takes_a_slides_place_and_stays(world: World, studio: Story
 
         return story_with(change)
 
-    now = saved(world, 3).pages[1].layout
+    now = saved(world, 4).pages[1].layout
     another = Layout.SPLIT if now is Layout.FULL else Layout.FULL
     world.model.answers[StoryPlan] = other(another, "A window with rain")
     again.revise("story-1", "Another layout", page=2)
-    assert "data:image/jpeg;base64," in world.store.text(f"{PLACE}/v4/page-2.svg")
+    assert "data:image/jpeg;base64," in world.store.text(f"{PLACE}/v5/page-2.svg")
     assert again.without_photo == []
     world.model.answers[StoryPlan] = other(Layout.TYPE, "")
     again.revise("story-1", "Only words", page=2)
@@ -358,11 +441,12 @@ def test_an_own_photo_takes_a_slides_place_and_stays(world: World, studio: Story
 
 def test_the_owners_edit_of_the_file_is_drawn(world: World, studio: StoryStudio) -> None:
     studio.tell("Smaller jobs", "warm", 6)
+    studio.draw("story-1")
     content = json.loads(world.store.text(f"{PLACE}/visual.json"))
     content["pages"][4]["heading"] = "I say it my way"
     world.store.write(f"{PLACE}/visual.json", json.dumps(content).encode())
     studio.render("story-1")
-    assert "I say it my way" in world.store.text(f"{PLACE}/v2/page-5.svg")
+    assert "I say it my way" in world.store.text(f"{PLACE}/v3/page-5.svg")
 
 
 # The drawing
