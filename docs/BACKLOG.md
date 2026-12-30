@@ -42,6 +42,8 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 47 | 2026-12-29 | After a week with four or more editions, "earlier themes" repeats that one week |
 | 48 | 2026-12-29 | Why an answer was refused can quote the model's own words in the second try. The steps that write have no tools, so the effect is small |
 | 49 | 2026-12-29 | Pillow 13.0.0 has a published weakness in `ImageMath` (CVE-2026-137940) without a fix. The project doesn't use that part. Update when a fixed version is out |
+| 50 | 2026-12-29 | The two command-line tools from npm are pinned, but npm has no lock file here. Today both need only their own packages, at exact versions. Look again when they are updated |
+| 51 | 2026-12-29 | FFmpeg isn't told which kinds of address it may open. It only gets files that the program made or copied, and no way to use this was found |
 | 28 | 2026-12-28 | Search words on X are English, so posts in Hindi script are rarely found. Grok's search covers some |
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |
