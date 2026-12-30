@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1130" role="img" aria-labelledby="title about" font-family="'IBM Plex Sans','Segoe UI',Helvetica,Arial,sans-serif">
+<title id="title">One program, in layers</title>
+<desc id="about">Five layers: how it is started, the saket command, the areas, the shared core, and the services outside.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker><marker id="t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0F766E"/></marker></defs>
+<rect width="1600" height="1130" rx="24" fill="#F3F6F9"/>
+<text x="60" y="74" font-size="40" font-weight="700" fill="#0F172A" text-anchor="start">One program, in layers</text>
+<text x="60" y="112" font-size="24" font-weight="400" fill="#475569" text-anchor="start">Every area uses the same core, and every service sits behind a small interface that tests can replace.</text>
+<rect x="60" y="145" width="1480" height="156" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="84" y="183" font-size="22" font-weight="700" fill="#0F766E" text-anchor="start">HOW IT IS STARTED</text>
+<rect x="84" y="201" width="467" height="78" rx="14" fill="#0F172A" stroke="#0F172A" stroke-width="2.5"/>
+<text x="317.5" y="231" font-size="25" font-weight="700" fill="#FFFFFF" text-anchor="middle">Plain words</text>
+<text x="317.5" y="265" font-size="20" font-weight="400" fill="#B6C2D1" text-anchor="middle">Claude Code or Codex, with skills</text>
+<rect x="567" y="201" width="467" height="78" rx="14" fill="#0F172A" stroke="#0F172A" stroke-width="2.5"/>
+<text x="800.5" y="231" font-size="25" font-weight="700" fill="#FFFFFF" text-anchor="middle">Terminal</text>
+<text x="800.5" y="265" font-size="20" font-weight="400" fill="#B6C2D1" text-anchor="middle">uv run saket …</text>
+<rect x="1049" y="201" width="467" height="78" rx="14" fill="#0F172A" stroke="#0F172A" stroke-width="2.5"/>
+<text x="1282.5" y="231" font-size="25" font-weight="700" fill="#FFFFFF" text-anchor="middle">GitHub Actions</text>
+<text x="1282.5" y="265" font-size="20" font-weight="400" fill="#B6C2D1" text-anchor="middle">on a schedule, or from a phone</text>
+<path d="M800 301 L800 331" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="60" y="337" width="1480" height="76" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="800.0" y="384" font-size="27" font-weight="700" fill="#0F172A" text-anchor="middle">saket: one command, three kinds of run (offline, dry-run, production)</text>
+<path d="M800 413 L800 443" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="60" y="449" width="1480" height="176" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="84" y="487" font-size="22" font-weight="700" fill="#0F766E" text-anchor="start">WHAT IT DOES</text>
+<rect x="84" y="505" width="191" height="98" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="179.5" y="533" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Research</text>
+<text x="179.5" y="565" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">the week&#x27;s</text>
+<text x="179.5" y="591" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">edition</text>
+<rect x="291" y="505" width="191" height="98" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="386.5" y="533" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Drafts</text>
+<text x="386.5" y="565" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">newsletter,</text>
+<text x="386.5" y="591" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">posts</text>
+<rect x="498" y="505" width="191" height="98" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="593.5" y="533" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Visuals</text>
+<text x="593.5" y="565" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">carousels,</text>
+<text x="593.5" y="591" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">charts</text>
+<rect x="705" y="505" width="191" height="98" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="800.5" y="533" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Inbox</text>
+<text x="800.5" y="565" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">phone to</text>
+<text x="800.5" y="591" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">draft</text>
+<rect x="911" y="505" width="191" height="98" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="1006.5" y="533" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Video</text>
+<text x="1006.5" y="565" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">edit from</text>
+<text x="1006.5" y="591" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">words</text>
+<rect x="1118" y="505" width="191" height="98" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="1213.5" y="533" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Publish</text>
+<text x="1213.5" y="565" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">approve,</text>
+<text x="1213.5" y="591" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">send once</text>
+<rect x="1325" y="505" width="191" height="98" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="1420.5" y="533" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Analytics</text>
+<text x="1420.5" y="565" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">results,</text>
+<text x="1420.5" y="591" font-size="19" font-weight="400" fill="#33524E" text-anchor="middle">costs</text>
+<path d="M800 625 L800 655" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="60" y="661" width="1480" height="176" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="84" y="699" font-size="22" font-weight="700" fill="#0F766E" text-anchor="start">WHAT ALL OF THEM SHARE</text>
+<rect x="84" y="717" width="225" height="98" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="196.5" y="745" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Evidence</text>
+<text x="196.5" y="777" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">claims, links</text>
+<text x="196.5" y="803" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">and checks</text>
+<rect x="325" y="717" width="225" height="98" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="437.5" y="745" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Asking</text>
+<text x="437.5" y="777" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">one retry,</text>
+<text x="437.5" y="803" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">then refuse</text>
+<rect x="567" y="717" width="225" height="98" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="679.5" y="745" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Store</text>
+<text x="679.5" y="777" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">this Mac</text>
+<text x="679.5" y="803" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">or Drive</text>
+<rect x="808" y="717" width="225" height="98" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="920.5" y="745" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Spending</text>
+<text x="920.5" y="777" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">limits set</text>
+<text x="920.5" y="803" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">beforehand</text>
+<rect x="1049" y="717" width="225" height="98" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="1161.5" y="745" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Safe log</text>
+<text x="1161.5" y="777" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">no private</text>
+<text x="1161.5" y="803" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">words</text>
+<rect x="1291" y="717" width="225" height="98" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="1403.5" y="745" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Preferences</text>
+<text x="1403.5" y="777" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">your voice</text>
+<text x="1403.5" y="803" font-size="19" font-weight="400" fill="#4B4384" text-anchor="middle">and rules</text>
+<path d="M800 837 L800 867" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="60" y="873" width="1480" height="176" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="84" y="911" font-size="22" font-weight="700" fill="#0F766E" text-anchor="start">SERVICES OUTSIDE, ONE FILE EACH</text>
+<rect x="84" y="929" width="225" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="196.5" y="957" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Writing</text>
+<text x="196.5" y="989" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">Claude</text>
+<text x="196.5" y="1015" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">or Codex</text>
+<rect x="325" y="929" width="225" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="437.5" y="970" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Seeing</text>
+<text x="437.5" y="1002" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">Gemini</text>
+<rect x="567" y="929" width="225" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="679.5" y="957" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Local tools</text>
+<text x="679.5" y="989" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">Whisper, FFmpeg,</text>
+<text x="679.5" y="1015" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">Chrome</text>
+<rect x="808" y="929" width="225" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="920.5" y="957" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Google</text>
+<text x="920.5" y="989" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">Drive, Gmail,</text>
+<text x="920.5" y="1015" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">Photos</text>
+<rect x="1049" y="929" width="225" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="1161.5" y="957" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Sending</text>
+<text x="1161.5" y="989" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">Buffer,</text>
+<text x="1161.5" y="1015" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">YouTube</text>
+<rect x="1291" y="929" width="225" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="1403.5" y="970" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">Avatars</text>
+<text x="1403.5" y="1002" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">HeyGen</text>
+<rect x="60" y="1073" width="26" height="26" rx="6" fill="#0F172A" stroke="#0F172A" stroke-width="2.5"/>
+<text x="98" y="1094" font-size="21" font-weight="400" fill="#475569" text-anchor="start">the owner</text>
+<rect x="233.5" y="1073" width="26" height="26" rx="6" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="271.5" y="1094" font-size="21" font-weight="400" fill="#475569" text-anchor="start">areas of the program</text>
+<rect x="533.5" y="1073" width="26" height="26" rx="6" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="571.5" y="1094" font-size="21" font-weight="400" fill="#475569" text-anchor="start">shared core</text>
+<rect x="730.0" y="1073" width="26" height="26" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="768.0" y="1094" font-size="21" font-weight="400" fill="#475569" text-anchor="start">replaced by stand-ins in tests</text>
+</svg>
