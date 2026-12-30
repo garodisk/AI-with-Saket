@@ -51,6 +51,8 @@ A length is different, because the owner asked for it. Then a whole sentence may
 - The choice is made from the words, and from how clearly they were heard. The program doesn't judge the picture or the voice.
 - A recording without speech isn't joined. It is kept as something to show.
 - All parts get the same size, speed and loudness in a new file, `recording.mp4`. The recordings themselves are only read.
+- Parts that go forwards in one recording are made in one go, and the results are joined. So the memory it needs doesn't grow with the length of a recording, also when a late take moves to the front. For a moment the disk holds the film twice.
+- A file that is cut off is refused. If a recording doesn't say how long it is, as many made in a browser don't, it is read through once.
 
 ## Captions
 
@@ -120,10 +122,10 @@ In production, every finished version is copied to `videos/<name>/` in Drive. In
 Only HeyGen for now. It goes through the owner's plan, which uses its credits, or through the API, which costs money. The setting `through` chooses, and nothing falls back to the other.
 
 - `saket video avatar script-1` shows the words to be spoken and the estimate, in credits or dollars, and stops. The price per minute is a setting, because HeyGen's documentation gives none.
-- `--approve-credits 15`, or `--approve-usd 2` for the API, allows that one video, if the estimate is no more than that and no more than the setting's own limit. The plan must also have enough credits left.
+- `--approve-credits 15`, or `--approve-usd 2` for the API, allows that one video, if the estimate is no more than that and no more than the setting's own limit. The plan must also have enough credits left, and an unknown number counts as none. The API also needs a line for `heygen` in `config/spending.toml`, and the estimate must fit in what is left of that month.
 - The plan is reached through Codex's sign-in, without a model. Only the tools listed in `heygen_plan.py` can be named, and none of them publishes, deletes or buys.
 - The credits a video used are the difference in the plan's balance before and after it, so work done in HeyGen at the same moment is counted too.
-- The request is recorded before it is sent, in `data/avatars/` for every kind of run together, so that a script tried in a dry run isn't bought again in production. Another avatar or voice is another video. Running the command again carries on with the same video and never orders a second one. If an answer was lost, the API gets the same request with the same key, for a day. The plan has no such key, so the program looks for a video with the order's title instead. If it still can't tell, it stops and says so.
+- The request is recorded before it is sent, in `data/avatars/` for every kind of run together, so that a script tried in a dry run isn't bought again in production. Another avatar or voice is another video. Running the command again carries on with the same video and never orders a second one, also after its file was deleted. An open order is finished the way it was made: if `through` was changed since, the program stops, because a yes to credits isn't a yes to dollars. If an answer was lost, the API gets the same request with the same key, for a day. The plan has no such key, so the program looks for a video with the order's title instead. If it still can't tell, it stops and says so.
 - A script with an open `[Your take: …]` or an outdated fact is refused.
 - The finished video becomes a normal project, marked as made with AI, so that publishing can label it.
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from saket_os.editions import NEW_YORK
 from saket_os.errors import OwnerError
-from saket_os.inbox.folder import Item, Kind
+from saket_os.inbox.folder import Item, Kind, kind_of
 from saket_os.inbox.work import RECORD, Handled, Handler, State, load_log
 from saket_os.store import save
 from saket_os.video.ffmpeg import look_at
@@ -42,6 +42,8 @@ def register(workspace: Workspace, items: Iterable[Item], remark: str = "") -> l
 
 def add_file(workspace: Workspace, file: Path) -> tuple[Handled, bool]:
     """A file from this computer. The second answer says if it wasn't in the inbox yet."""
+    if kind_of(file.name) not in MEDIA:
+        raise OwnerError("Only recordings and pictures can be added")
     inbox = workspace.open_inbox()
     same = load_log(workspace.store).items.get(inbox.fingerprint(file))
     if same:

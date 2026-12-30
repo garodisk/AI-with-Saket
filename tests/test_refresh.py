@@ -1,5 +1,6 @@
 """New revisions: only the chosen part is looked at again, and nothing earlier is ever changed."""
 
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -9,9 +10,11 @@ from pathlib import Path
 import pytest
 
 from saket_os.cli import main
+from saket_os.drafts.book import load_book
 from saket_os.drafts.commands import create
 from saket_os.errors import OwnerError, ServiceError
-from saket_os.evidence import Access
+from saket_os.evidence import Access, Passage
+from saket_os.providers import Request
 from saket_os.publishing.outdated import withdraw_outdated
 from saket_os.publishing.posts import load_queue, save_queue
 from saket_os.publishing.prepare import Wanted, check_origin, prepare
@@ -21,18 +24,22 @@ from saket_os.research.answers import (
     CarouselIdeas,
     ClaimList,
     Discussions,
+    Event,
     FoundPages,
     FoundPosts,
     Ideas,
     Newsletter,
     Report,
+    Selection,
+    Signal,
     Summary,
+    Theme,
     Trends,
 )
 from saket_os.research.edition import run_edition
-from saket_os.research.ledger import batch_material, correct
+from saket_os.research.ledger import batch_material, correct, ledger_lines
 from saket_os.research.outside import Export, X, about_what, sources_in
-from saket_os.research.refresh import late_reports, ledger_lines, refresh
+from saket_os.research.refresh import late_reports, refresh
 from saket_os.research.settings import ResearchSettings, load_research_settings, load_sources
 from saket_os.research.to_drive import to_drive
 from saket_os.research.versions import (
@@ -45,6 +52,7 @@ from saket_os.research.versions import (
     next_revision,
     use,
 )
+from saket_os.research.weekly import pdf_name
 from saket_os.research.writing import file_problems
 from saket_os.research.x_api import Post
 from saket_os.settings import RunMode
@@ -131,8 +139,36 @@ def test_a_report_about_x_gives_posts_and_keeps_bookmarks_apart() -> None:
     assert sources(as_json) == both
     assert sources(f'[{{"url": "{saved}", "bookmarked": true}}]') == {saved: Access.PRIVATE_EXPORT}
     assert sources(open_post, "x-bookmarks.md") == {open_post: Access.PRIVATE_EXPORT}
+    assert sources(f"```json\n{as_json}\n```") == both
+    assert sources(f"Here it is:\n```json\n{as_json}\n```\n") == both
     # A post that is in the open part as well is no secret.
     assert sources(f"{FROM_GROK}\n## More\n- {saved}")[saved] is Access.TOOL_EXPORT
+
+
+OPEN, KEPT = "https://x.com/builder/status/71", "https://x.com/saver/status/72"
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        f'{{"x": {{"posts": [{{"url": "{OPEN}"}}], "bookmarks": [{{"url": "{KEPT}"}}]}}}}',
+        f'{{"open": ["{OPEN}"], "mine": {{"bookmarks": {{"new": ["{KEPT}"]}}}}}}',
+        f'[{{"url": "{OPEN}"}}, {{"url": "{KEPT}", "about": {{"bookmarked": true}}}}]',
+        f'[{{"url": "{OPEN}", "bookmarked": false}}, {{"url": "{KEPT}", "from": "bookmarks"}}]',
+        f'[{{"name": "X", "posts": ["{OPEN}"]}}, {{"name": "Bookmarks", "posts": ["{KEPT}"]}}]',
+        f"**Posts**\n\n- {OPEN} is good\n\n**Your bookmarks**\n\n- {KEPT} is better",
+        f"1. Posts\n- {OPEN} is good\n\n2. Bookmarks\n- {KEPT} is better",
+        f"Posts:\n{OPEN}\n\nBookmarks:\n1. {KEPT}",
+        f"Posts\n=====\n{OPEN}\n\nBookmarks\n=========\n{KEPT}",
+        f"# Report\n1. {OPEN} 20 likes, 9 bookmarks\n2. {KEPT} (bookmarked by you)",
+        f"Posts\n- {OPEN}\n20 likes, 9 bookmarks\n\n**Your bookmarks (12)**\n\n- {KEPT}",
+        f"1. Posts (5)\n- {OPEN}\n\n2. Bookmarks (5)\n- {KEPT}",
+        f"Posts\n- {OPEN}\n\nBookmarks - 2026-12-28\n- {KEPT}",
+        f"Posts\n- {OPEN}\n\nTop 10 bookmarks by likes\n- {KEPT}",
+    ],
+)
+def test_bookmarks_are_found_in_other_shapes_too(shape: str) -> None:
+    assert sources(shape) == {OPEN: Access.TOOL_EXPORT, KEPT: Access.PRIVATE_EXPORT}
 
 
 @pytest.mark.parametrize(
@@ -182,6 +218,113 @@ def test_bookmarks_reach_the_private_report_and_never_anything_public() -> None:
     batch = batch_material(world.store, manifest.edition)
     assert SAID in str(batch.claims)
     assert SAVED not in str(batch.claims) + str(batch.sources)
+    # Ideas become drafts and scripts, so what was saved privately isn't behind them either.
+    for request in world.model.asked:
+        if request.output in (Ideas, CarouselIdeas, Newsletter):
+            assert SAVED not in str(request.evidence)
+
+
+def test_nothing_from_a_bookmark_is_in_a_search_or_names_an_event() -> None:
+    """The paid searches send their words to X. A title goes with its claims into public texts."""
+    leak = "Made-up teams keep invoice prompts private"
+
+    def together(request: Request[Selection]) -> Selection:
+        by_title = {h["title"]: h["id"] for h in json.loads(request.evidence)["headlines"]}
+        saved = next(name for title, name in by_title.items() if SAVED in title)
+        an_open = next(name for title, name in by_title.items() if "PaperKite" in title)
+        why = {"why_it_matters": "Made-up reason"}
+        return Selection(
+            events=[
+                Event(title=leak, headline_ids=[saved], **why),
+                Event(title=leak, headline_ids=[saved, an_open], **why),
+            ]
+        )
+
+    def about(request: Request[FoundPosts]) -> FoundPosts:
+        asked.extend(json.loads(request.evidence)["events"])
+        return FoundPosts(posts=[])
+
+    asked: list[str] = []
+    world = World(reports=Folder({GROK: FROM_GROK}))
+    world.model.answers |= {Selection: together, FoundPosts: about}
+    _, manifest = run_edition(world.workspace(), paid_x(SETTINGS), SOURCES)
+    searches = [r for r in world.model.asked if r.x_search or r.web_search]
+    assert {r.output for r in searches} == {FoundPages, FoundPosts, Discussions}
+    for request in searches:
+        assert SAVED[:40] not in request.evidence
+        assert leak not in request.evidence
+    assert asked == ["1"]  # the event that is only in the bookmarks isn't looked for
+    batch = batch_material(world.store, manifest.edition)
+    assert batch.claims
+    assert leak not in {claim.event for claim in batch.claims.values()}
+    # The saved list of events is read again when their first sources are looked for.
+    saved = json.loads(world.store.text(f"editions/{WEEK}/state/main-events.json"))
+    assert [event["title"] == leak for event in saved["events"]] == [True, False]
+
+
+def test_an_old_edition_that_saw_bookmarks_gives_a_revision_without_their_words() -> None:
+    """Its saved titles are as the model wrote them, and only the new edition is changed."""
+    leak = "Made-up teams keep invoice prompts private"
+    world = edition()
+    lines = ledger_lines(world.store.text(f"editions/{WEEK}/sources.jsonl"))
+    for line in lines:
+        for claim in line.claims:
+            claim.event = leak
+    kept = [line for line in lines if line.kind != "origin"]
+    ledger = "".join(f"{line.model_dump_json()}\n" for line in kept).encode()
+    world.store.files[f"editions/{WEEK}/sources.jsonl"] = ledger
+    old = json.loads(world.store.text(f"editions/{WEEK}/manifest.json"))
+    old |= {"kept_apart": False, "x_files": ["x-research-2026-12-27.md"]}
+    world.store.files[f"editions/{WEEK}/manifest.json"] = json.dumps(old).encode()
+    events = f"editions/{WEEK}/state/main-events.json"
+    saved = json.loads(world.store.text(events))
+    for event in saved["events"]:
+        event["title"] = leak
+    world.store.files[events] = json.dumps(saved).encode()
+    world.pass_time(days=1)
+    first = again(world, Component.NEWS)
+    world.web = Linked()
+    world.model.asked.clear()
+    second = again(world, Component.FIRST_SOURCES)  # the stories are still the old edition's
+    for manifest in (first, second):
+        assert leak not in text(world, manifest, "sources.jsonl")
+    for request in world.model.asked:
+        if request.output in (Ideas, CarouselIdeas, Newsletter):
+            assert leak not in request.evidence
+    assert world.store.files[f"editions/{WEEK}/sources.jsonl"] == ledger
+
+
+def test_a_theme_that_rests_on_a_bookmark_is_not_told_to_the_next_newsletter() -> None:
+    world = edition()
+    world.reports.files[GROK] = FROM_GROK
+    hidden = "A made-up team hides its prompts"
+
+    def themes(request: Request[Trends]) -> Trends:
+        claims = json.loads(request.evidence)["claims"]
+        named = {SAVED: hidden, SAID: "Receipts are sorted by agents"}
+        return Trends(
+            themes=[
+                Theme(
+                    name=name,
+                    evidence=Passage(text="It was said.", claim_ids=[claim["id"]]),
+                    counterexample=Passage(text="It may pass.", claim_ids=[]),
+                    signal=Signal.NEW,
+                )
+                for claim in claims
+                for quote, name in named.items()
+                if quote in claim["quote"] or claim["quote"] in quote
+            ]
+        )
+
+    world.model.answers[Trends] = themes
+    again(world, Component.X)
+    world.pass_time(days=7)
+    world.model.asked.clear()
+    run_edition(world.workspace(), SETTINGS, SOURCES)
+    seen = {request.output: str(request.evidence) for request in world.model.asked}
+    assert hidden in seen[Trends]  # the private report may compare with it
+    for shape in (Newsletter, Ideas, CarouselIdeas):
+        assert hidden not in seen[shape]
 
 
 # A new look at one part
@@ -338,6 +481,104 @@ def test_a_report_that_came_late_makes_one_revision_without_another_email() -> N
     _, following = run_edition(world.workspace(), SETTINGS, SOURCES)
     assert (following.edition, following.instagram_files) == ("2027-01-04", [])
     assert late_reports(world.workspace(), SETTINGS, WEEK) == []
+
+
+def test_files_that_are_not_text_stay_with_their_edition_and_a_late_report_still_joins(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    world = edition()
+    pdf, photo = f"editions/{WEEK}/{pdf_name(WEEK)}", f"editions/{WEEK}/whiteboard.png"
+    with pytest.raises(UnicodeDecodeError):
+        world.store.files[pdf].decode()  # as from Chrome. Otherwise this test proves nothing
+    world.store.files[photo] = b"\x89PNG\xff\x00 the owner's own"
+    before = files_of(world, WEEK)
+    world.reports.files |= {GROK: FROM_GROK, MUSE: MARKDOWN}
+    opened = replace(world.workspace(), local=LocalStore(tmp_path))
+    monkeypatch.setattr(commands, "open_workspace", lambda _mode: opened)
+    assert main(["research", "run"]) == 0  # the scheduled command finds both reports itself
+    manifest = latest_delivered(world.workspace())
+    assert manifest
+    assert (manifest.edition, manifest.refreshed) == (SECOND, [Component.X, Component.INSTAGRAM])
+    assert files_of(world, WEEK) == before
+    new = files_of(world, SECOND)
+    assert new[f"editions/{SECOND}/whiteboard.png"] == before[photo]
+    assert [name for name in new if name.endswith(".pdf")] == [
+        f"editions/{SECOND}/{pdf_name(SECOND)}"
+    ]
+    assert len(world.mail.sent) == 1
+    assert main(["research", "run"]) == 0  # and nothing is left to do
+    assert next_revision(world.workspace(), WEEK) == f"{WEEK}-r3"
+
+
+def test_a_late_report_that_fails_is_told_once_and_an_empty_one_is_no_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    world = edition()
+    opened = replace(world.workspace(), local=LocalStore(tmp_path))
+    monkeypatch.setattr(commands, "open_workspace", lambda _mode: opened)
+    world.reports.files[MUSE] = MARKDOWN
+    world.model.answers[ClaimList] = ClaimList(claims=[])
+    assert main(["research", "run", "--last-try"]) == 0
+    assert len(world.mail.sent) == 1  # the edition's own
+    world.reports.files[GROK] = "# X research\n\nA quiet week."  # no post, so nothing to use
+    assert main(["research", "run", "--last-try"]) == 0
+    assert len(world.mail.sent) == 1
+    world.model.answers[ClaimList] = ServiceError("The model", "is down", 500)
+    world.reports.files["instagram-research-2026-12-27.md"] = f"{MARKDOWN}\nMore."
+    assert main(["research", "run"]) == 1  # a real failure isn't hidden by the empty report
+    world.reports.files["x-research-2026-12-27.md"] = FROM_GROK
+    for _ in range(2):
+        assert main(["research", "run", "--last-try"]) == 1
+    assert [subject for subject, _ in world.mail.sent][1:] == [
+        f"Research edition {WEEK} needs attention"
+    ]
+
+
+# A correction holds for every edition of the week
+
+
+@pytest.mark.parametrize("text", ["", "PaperKite is free now"])
+@pytest.mark.parametrize("corrected_in", [WEEK, SECOND])
+def test_a_correction_in_one_edition_of_the_week_reaches_what_was_made_from_another(
+    tmp_path: Path, corrected_in: str, text: str
+) -> None:
+    world = edition()
+    world.local = tmp_path
+    approved(world, ("x-1", "x"), ("x-2", "x"))
+    world.reports.files[GROK] = FROM_GROK
+    again(world, Component.X)
+    [post, other] = load_queue(world.store).posts
+    book = load_book(world.store, WEEK)
+    [claim] = book.find(post.origin.name).latest.claims
+    assert claim not in book.find(other.origin.name).latest.claims
+    correct(world.workspace(), corrected_in, claim, text)
+    for name in (WEEK, SECOND):
+        found = batch_material(world.store, name).claims.get(claim)
+        assert (found.text if found else "") == text
+    with pytest.raises(OwnerError, match="was corrected"):
+        check_origin(world.workspace(), post)
+    assert withdraw_outdated(world.workspace()) == 1
+    assert [bool(p.approved_code) for p in load_queue(world.store).posts] == [False, True]
+
+
+def test_the_newest_correction_counts_and_a_whole_new_edition_keeps_it() -> None:
+    world = edition()
+    claim = next(iter(batch_material(world.store, WEEK).claims))
+    run_edition(world.workspace(), SETTINGS, SOURCES, revision=True)  # from research of its own
+    for name in (WEEK, SECOND, WEEK):  # an older word must not win by the order of the names
+        correct(world.workspace(), name, claim, "")
+        assert claim not in batch_material(world.store, WEEK).claims
+        world.pass_time(hours=1)
+        other = SECOND if name == WEEK else WEEK
+        correct(world.workspace(), other, claim, "It is right after all")
+        for edition_of_the_week in (WEEK, SECOND):
+            found = batch_material(world.store, edition_of_the_week).claims[claim]
+            assert found.text == "It is right after all"
+        world.pass_time(hours=1)
+    world.pass_time(days=7)  # another week has evidence of its own
+    _, following = run_edition(world.workspace(), SETTINGS, SOURCES)
+    kept = batch_material(world.store, following.edition).claims.get(claim)
+    assert kept is None or kept.text != "It is right after all"
 
 
 # Which one counts

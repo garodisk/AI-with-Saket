@@ -236,6 +236,7 @@ Agreed on 2026-12-29, in this order, on `dev`. Each ends with tests, `STATUS.md`
 | 8 | Channel rules and YouTube | Buffer, and approval of exact content | What each channel takes, images on posts, YouTube directly |
 | 9 | Gemini images | Spending limits and records | A paid key of its own with $5 a month, for covers and illustrations. Waits for the owner's credit |
 | 10 | Feedback (built) | Lasting preferences | What the owner said about each version, kept apart from lasting preferences |
+| 10b | Release hardening (built, waits for the owner's merge) | An audit of everything on `main` | Its findings reproduced, fixed and tested offline, or in `BACKLOG.md`. The locks on GitHub written down as steps in `SETUP.md`. Nothing live was used |
 | 11 | Acceptance | Offline tests | One video from idea to approval request, and one text-only piece, on the Mac and in the cloud with the Mac off. A table of what works where |
 
 ## Left out on purpose

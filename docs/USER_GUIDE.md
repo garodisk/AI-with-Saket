@@ -45,7 +45,7 @@ Every workflow command takes `--mode`:
 | `--mode dry-run` | Real sources and models. Results stay on this computer in `data/dry-run/` |
 | `--mode production` | The real thing. Results go to Google Drive, with one email |
 
-Forgetting `--mode` is always safe. Three kinds of command have no such choice: `saket setup` and `saket edition` only look, `saket google` always uses your real Google account, and `saket publish pause` and `resume` insist that you say the mode.
+Forgetting `--mode` is safe, except for the commands without such a choice. The three that end in `to-drive` always write to your real Drive, and the one for research also sends its email if it is the week's first. `saket setup` and `saket edition` only look. `saket google` always uses your real Google account. `saket publish pause` and `resume` insist that you say the mode.
 
 ### With your computer off
 
@@ -354,7 +354,7 @@ The folder has `videos`, `pictures`, `voice` and `ideas` inside. Use them if you
 [Set it up](SETUP.md#google-photos) once. Then:
 
 1. `uv run saket photos pick --most 3 --mode production` prints a link. Open it on your iPhone or anywhere else, with the same Google account, and choose your videos and photos.
-2. `uv run saket photos import --mode production` copies them to `drop-here`. Add `--wait` to let it wait while you choose.
+2. `uv run saket photos import --mode production` copies them to `drop-here`. Add `--wait` to let it wait while you choose. A file it can't use, such as a RAW photo (`.dng`), is named and left out, and the others still come.
 
 The program sees only what you pick, and can't change your library. A file you picked before isn't fetched again. **Photos gives videos as its own copy, "high quality" but not the original file.** Photos come as you took them, without the place. For the best quality, share the recording from your phone to Drive instead.
 
@@ -620,10 +620,10 @@ Open the project in Claude Code or Codex and say what you want. Both read `AGENT
 
 | You say | What happens |
 |---|---|
-| "Add the Mistral blog to research" | It changes `config/sources.toml`, tests the feed, and shows you the change |
-| "The newsletter is too formal" | It asks whether that is for this issue or from now on. From now on means a change to `config/voice.md` |
-| "Spend at most 50 cents a run on X" | It changes `config/providers.toml` |
-| "The summary missed the biggest story" | A line in `BACKLOG.md` with what you saw, then a fix with a test |
-| "I'd like alerts on WhatsApp" | A request in `BACKLOG.md`, and a plan before any building |
+| "Make this shorter" | It changes that one piece |
+| "The newsletter is too formal" | It asks whether that is for this issue or from now on. From now on is a preference: it says it back in one sentence, and saves it privately after your yes |
+| "Add the Mistral blog to research", "spend at most 50 cents a run on X" | That is a setting. It says which file in `config/` would change, and changes it only after you say yes to a development task |
+| "The summary missed the biggest story" | It says what it found. If the program is at fault, it asks whether to make it a development task: a line in `BACKLOG.md`, then a fix with a test |
+| "I'd like alerts on WhatsApp" | It says that no command does this yet and asks the same. After a yes: a request in `BACKLOG.md`, and a plan before any building |
 
 A change to settings is a normal change to the project: it is checked, committed to `dev` and reaches the cloud when you merge it to `main`. Spending, publishing and new permissions always wait for your yes.

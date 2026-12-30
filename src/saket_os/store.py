@@ -8,12 +8,14 @@ import os
 import re
 import shutil
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+
+from saket_os.errors import DamagedError
 
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
@@ -89,13 +91,56 @@ class LocalStore:
         return self.root.joinpath(*path_parts(path))
 
 
+@dataclass(frozen=True)
+class ReadOnce:
+    """For a look at many things that rest on the same few files. In Drive each read takes time.
+
+    What is written goes straight on, and is read again.
+    """
+
+    store: Store
+    _files: dict[str, bytes | None] = field(default_factory=dict)
+    _names: dict[str, list[str]] = field(default_factory=dict)
+
+    def read(self, path: str) -> bytes | None:
+        if path not in self._files:
+            self._files[path] = self.store.read(path)
+        return self._files[path]
+
+    def write(self, path: str, content: bytes) -> None:
+        self._forget()
+        self.store.write(path, content)
+
+    def write_file(self, path: str, file: Path) -> None:
+        self._forget()
+        self.store.write_file(path, file)
+
+    def fetch_file(self, path: str, to: Path) -> bool:
+        return self.store.fetch_file(path, to)
+
+    def names(self, folder: str) -> list[str]:
+        if folder not in self._names:
+            self._names[folder] = self.store.names(folder)
+        return self._names[folder]
+
+    def link(self, folder: str) -> str:
+        return self.store.link(folder)
+
+    def _forget(self) -> None:
+        self._files.clear()
+        self._names.clear()
+
+
 def checksum(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
 def load[Model: BaseModel](store: Store, path: str, model: type[Model]) -> Model | None:
     content = store.read(path)
-    return None if content is None else model.model_validate_json(content)
+    try:
+        return None if content is None else model.model_validate_json(content)
+    except ValidationError:  # its message would repeat what is in the file
+        raise DamagedError(f"{path} is damaged or from a newer version") from None
 
 
 def save(store: Store, path: str, value: BaseModel) -> None:

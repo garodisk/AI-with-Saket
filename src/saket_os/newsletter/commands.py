@@ -68,7 +68,8 @@ def _desk(options: argparse.Namespace) -> tuple[Workspace, Desk]:
 
 def _draw(workspace: Workspace, desk: Desk, part: str, kind: Kind, shows: str) -> None:
     def draws(kind: Kind, subject: str) -> Made:
-        return studio_for(workspace, desk.batch).make(kind, SIZES.get(kind), subject, "newsletter")
+        studio = studio_for(workspace, desk.batch, desk.writer.material)
+        return studio.make(kind, SIZES.get(kind), subject, "newsletter")
 
     desk.illustrate(part, kind, shows, draws)
 

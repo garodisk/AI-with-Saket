@@ -6,10 +6,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from pydantic import Field
 
-from saket_os.errors import OwnerError
+from saket_os.errors import OwnerError, ServiceError
 from saket_os.evidence import Record
 from saket_os.google.photos import (
     MOST_AT_ONCE,
@@ -19,8 +20,8 @@ from saket_os.google.photos import (
     PickKind,
     Readiness,
 )
-from saket_os.inbox.folder import file_checksum
-from saket_os.inbox.library import register
+from saket_os.inbox.folder import Kind, file_checksum, kind_of
+from saket_os.inbox.library import MEDIA, register
 from saket_os.inbox.work import Handled, load_log
 from saket_os.research.ledger import INBOX
 from saket_os.store import load, save
@@ -56,7 +57,8 @@ class Brought:
     new: list[Handled] = field(default_factory=list)
     known: list[Handled] = field(default_factory=list)  # already here, so not fetched or kept twice
     later: list[str] = field(default_factory=list)  # Google is still preparing these
-    failed: list[str] = field(default_factory=list)
+    missed: list[str] = field(default_factory=list)  # not sent this time. The link stays open
+    failed: list[str] = field(default_factory=list)  # won't work next time either, and why
     chosen: bool = True
 
 
@@ -103,7 +105,7 @@ def bring_in(
     for item in chosen:
         _bring_one(workspace, state, picking, item, result)
         save(workspace.store, RECORD, state)  # after each, so that a stopped run carries on
-    if not result.later:
+    if not result.later and not result.missed:
         photos.end(picking)
         state.picking = None
         save(workspace.store, RECORD, state)
@@ -124,22 +126,42 @@ def _bring_one(
     if before and before.item in here:
         result.known.append(here[before.item])
         return
-    if item.readiness is not Readiness.READY:
-        waiting = item.readiness is Readiness.PROCESSING
-        (result.later if waiting else result.failed).append(item.name)
+    video = item.kind is PickKind.VIDEO
+    # Before it is fetched. FFmpeg decides about a video, because it reads far more kinds.
+    if not video and kind_of(item.name) not in MEDIA:
+        result.failed.append(f"{item.name} (this kind of file isn't supported)")
         return
-    inbox, video = workspace.open_inbox(), item.kind is PickKind.VIDEO
+    if item.readiness is Readiness.PROCESSING:
+        result.later.append(item.name)
+        return
+    if item.readiness is Readiness.FAILED:
+        result.failed.append(f"{item.name} (Google couldn't prepare it)")
+        return
+    inbox = workspace.open_inbox()
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / f"picked{Path(item.name).suffix.lower()}"
-        workspace.photos().fetch(picking, item, file)
+        try:
+            workspace.photos().fetch(picking, item, file)
+        except EndedError:
+            raise
+        except ServiceError as error:
+            if error.status == 401:  # the sign-in, so every file would fail
+                raise
+            (result.failed if error.for_good else result.missed).append(f"{item.name} ({error})")
+            return
         same = load_log(workspace.store).items.get(inbox.fingerprint(file))
         if same:
             handled = same
             result.known.append(handled)
         else:
-            seconds = look_at(file).seconds if video else 0.0
-            facts = {"taken": item.taken, "seconds": seconds}
+            try:
+                seconds = look_at(file).seconds if video else 0.0
+            except OwnerError as error:
+                result.failed.append(f"{item.name} ({error})")
+                return
+            facts: dict[str, Any] = {"taken": item.taken, "seconds": seconds}
             facts |= {"width": item.width, "height": item.height}
+            facts |= {"kind": Kind.CLIP} if video else {}  # its name may not say so
             added = inbox.add(file, item.name).model_copy(update=facts)
             remark = NOT_THE_ORIGINAL if video else FROM_PHOTOS
             (handled,) = register(workspace, [added], remark)

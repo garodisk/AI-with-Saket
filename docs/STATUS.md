@@ -1,19 +1,19 @@
 # Status
 
-**Now:** all eight phases are on `main`, tested offline. Nothing is scheduled and nothing has been published. On `dev`, [the next stages](plan.md#the-next-stages) are under way: revisions, the visual engine and the weekly PDF work with the real services.
+**Now:** the hardening after the audit of 2026-12-29 is merged, with backups and the guide for [other computers](MIGRATION.md). Both are offline-tested. Nothing is scheduled and nothing has been published. Research, writing and visuals work with the real services on a Mac. The cloud, publishing and avatars still need their first live test.
 
 ## Next steps
 
 In this order. Whoever takes over, person or agent, starts at the first one that isn't done.
 
-1. **The owner reads both editions** and says which is more useful (backlog 22). The improved one is in Drive as `editions/2026-12-28`. Then they decide about the merge to `main`. Merging starts no schedule and publishes nothing: each scheduled job also needs a repository variable set to `on`.
+1. **The owner reads both editions** and says which is more useful (backlog 22). The improved one is in Drive as `editions/2026-12-28`. Each scheduled job needs a repository variable set to `on`, and none is.
 2. **Compare the X price with the console** (backlog 23), and set the OpenRouter key's own limit to $5. It is $10 now.
 3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research reports` must find Muse's report and Grok's. The next ones come on 4 January 2027. What Grok calls its file, and how it writes it, is known only then.
 4. **A real recording for the video workflow:** two or three takes from the owner's phone. Editing decisions are made by Codex on the ChatGPT plan. Claude stays the provider for research and writing.
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
-6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can only be tried after the merge, with the secrets on GitHub.
+6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can be tried once the secrets are on GitHub.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
-8. **The merge to `main`:** the findings of the review are fixed, so it waits only for the owner's yes. After it come the weekly schedule and the cloud's research folder (backlog 31), which are the owner's to decide too. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
+8. **The first cloud test:** first the [locks on GitHub](SETUP.md#turn-on-the-cloud), which don't exist yet, then the secrets, one run started by hand, then the weekly schedule and the cloud's research folder (backlog 31). The switches are the owner's. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
 
 Update this list in the same commit as the work.
 
@@ -34,7 +34,7 @@ Update this list in the same commit as the work.
 | What it cost: `spending` and `research estimate` | **Live-verified** 2026-12-28 | The month's record is in Drive. X's own count (70 posts) and OpenRouter's ($0.46) equal ours. One small Claude request recorded its model, tokens, time and API price. Still needed: a whole edition recorded as it runs, because the first one was entered afterwards from its own saved counts |
 | 1. Revisions, and a new look at one part | **Live-verified** 2026-12-29 | A new look at where the news came from, on the real edition: 5.4 minutes instead of 51, six more sources, 186 claims instead of 154, no charge. The files it didn't touch are the same, and so is the older edition. The other parts are offline-tested |
 | 1. The weekly PDF | **Live-verified** 2026-12-29, on a Mac | 50 pages from the real edition in 20 seconds, with the reading list by Claude on the plan, no charge. Still needed: the email with it attached, and the owner's opinion |
-| 1. Weekly schedule in the cloud | Offline-tested | Google sign-in, GitHub secrets and a merge |
+| 1. Weekly schedule in the cloud | Offline-tested | The locks and secrets on GitHub, and one good run by hand |
 | 2. The newsletter | **Live-verified** 2026-12-29, up to a finished package | One issue from the real edition in 1:49 minutes with a cover and three pictures, by Claude and Codex on the plans, no charge. Tried on a copy: rough words became a perspective that adds nothing, an exact sentence stayed exact, and changing one story in 10 seconds left the others the same. Both versions and every picture were copied to Drive, and all files there have the same checksums. Still needed: the owner's opinion, and one issue published by hand |
 | 2. Posts and scripts | **Live-verified** 2026-12-29 in a dry run | Claude wrote four LinkedIn posts and six X posts from the real edition in 44 seconds, no charge and no paragraph dropped. A post with a place left for the owner's view was refused, changed on request, and then stopped at the request for approval. Still needed: the owner's opinion of them |
 | Visuals: carousels, diagrams, charts | **Live-verified** 2026-12-29 | Two carousels, a diagram, a chart and a table from the real edition, with Codex on the ChatGPT plan: 14 to 33 seconds each, no charge. Changing one page of six left the other five the same. In English, Hindi and Hinglish. Still needed: the owner's opinion, and a photo on a real cover |
@@ -48,6 +48,8 @@ Update this list in the same commit as the work.
 | 4. Video from one or more recordings | **Live-verified** 2026-12-29 with a computer's voice | Three made-up recordings became one video of 15 seconds in 29 seconds, with the real speech program (its small model) and Codex on the plan, no charge: the better take was used and moved to its place, and an aside went. Smaller captions took 5 seconds of thinking and 1.4 of drawing. Then two made-up phone recordings, one English and one Hinglish, went the whole way in a dry run with the large speech model and Claude: noted in the inbox, cut, changed on request, delivered to a practice folder, and stopped at the request for approval. Each took about a minute and a half. Its first try wrote "AI" wrong in the captions, which the word list in `config/speech.toml` fixed. Still needed: two or three real recordings, one of them in Hinglish, that the owner judges, and a project copied to the real Drive |
 | 4. Video with an AI avatar | Offline-tested | The owner's choice of avatar, and approval of the credits for one test video |
 | 5. Publishing | Offline-tested | One approved test post for each channel |
+| Backups, and taking turns between computers | Offline-tested | One backup of the code in Drive that is read back the same. Then two computers that really try to publish at once |
+| Windows with WSL2 | Planned | The steps in [MIGRATION.md](MIGRATION.md) followed once on a real laptop |
 | 6. Feedback | Offline-tested | Real posts that are a week old, and a Buffer key that may read results |
 
 ## Services
@@ -74,7 +76,7 @@ Update this list in the same commit as the work.
 | Buffer: reading its channels | **Live-verified** 2026-12-29 | The key works. YouTube, X and Instagram are connected, LinkedIn isn't yet |
 | Google Chrome, PDF and PNG | **Live-verified** 2026-12-29 | On a Mac, about a second a file, without a network. GitHub's runners have it too, which isn't tried yet |
 | Feedback for each version | Offline-tested | The owner's first words about real pieces |
-| Commands in the cloud (`Operate`) | Offline-tested | The merge, the secrets, the environment `publishing`, and one run that is looked at signed out. Whether each cloud agent may start a workflow is unknown |
+| Commands in the cloud (`Operate`) | Offline-tested | The locks and secrets on GitHub, the environment `publishing`, and one run that is looked at signed out. Whether each cloud agent may start a workflow is unknown |
 | YouTube: uploading straight there | Offline-tested | The owner's sign-in, and one approved private upload. Its fields come from Google's documentation of December 2026 |
 | Buffer: uploads, posts and results | Offline-tested | An approved test post. Its guide and its reference disagree in places: see `BACKLOG.md` |
 | Drive, large files | **Live-verified** 2026-12-29, small ones only | A file sent in a resumable upload came back the same. A break in the middle is offline-tested |
@@ -92,6 +94,7 @@ Numbers are from `plan.md`.
 | 6 | Offline: `test_video.py` and `test_avatar.py`. Words that change the meaning survive, originals stay the same, a request changes only what it names, and an avatar is never ordered without approval or twice. An independent review found nine problems, all fixed with tests. Open: one real English and one real Hinglish recording |
 | 7 | Offline: `test_publishing.py`. Nothing goes out without approval of that exact content, every kind of change ends the approval, and a lost answer, a restart or a second command doesn't post twice. An independent review found three problems, all fixed with tests. Open: one approved test post on each platform |
 | 8 | Offline: `test_analytics.py`. Posts are compared only at the same age in the same place, small groups and missing numbers are named, and nothing reaches the next ideas until it is accepted. An independent review found seven problems, all fixed with tests. Open: a report on real posts |
+| Hardening | An audit's findings, each reproduced before it was fixed. Offline: `test_refresh.py`, `test_publishing.py`, `test_newsletter.py`, `test_inbox.py`, `test_video_takes.py`, `test_photos.py`, `test_avatar.py`, `test_cloud.py`, `test_workflows.py`, `test_injection.py`. Joining takes in another order needs 0.57 GB for a minute of video at any length tried, where half a minute needed 2.4 GB before. Open: everything that needs GitHub's own settings, Google Photos, HeyGen or Buffer |
 | Since the merge | Two independent reviews of everything new found 14 important problems, on 2026-12-29: in what a public log may show, in facts that were corrected, in the owner's own edits and in the newsletter's sources. All are fixed, each with a test that fails on the old code or a check of the real thing. The reviews read code and ran nothing |
 | 1.1 to 1.11 | Done. `make check` on a Mac and in CI, `test_checks.py`, `test_hooks.py`, `test_editions.py`, `test_providers.py`, `test_credentials.py`, `test_settings.py`, and two reviews |
 | 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.11 | Offline: `test_research.py` |

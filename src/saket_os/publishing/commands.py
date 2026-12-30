@@ -15,13 +15,12 @@ from saket_os.publishing.posts import (
     Paused,
     Post,
     State,
-    alone,
     load_queue,
     problems,
     refuse,
     save_queue,
 )
-from saket_os.publishing.prepare import Wanted, check_origin, is_open, prepare
+from saket_os.publishing.prepare import Wanted, check_origin, is_open, is_unchanged, prepare
 from saket_os.publishing.send import Sender, approve, up_to_date, with_destination
 from saket_os.publishing.settings import (
     Route,
@@ -29,12 +28,13 @@ from saket_os.publishing.settings import (
     Service,
     load_publishing_settings,
 )
+from saket_os.publishing.turn import alone
 from saket_os.research.answers import Audience
-from saket_os.safe_log import Event, PublicId, log, log_error, show_private
+from saket_os.safe_log import Event, OwnersName, log, log_error, show_private
 from saket_os.settings import RunMode
 from saket_os.store import save
 from saket_os.video.deliver import note_approvals
-from saket_os.workspace import Workspace, open_workspace
+from saket_os.workspace import Workspace, open_workspace, reading_once
 
 WENT_WRONG = {State.UNCERTAIN, State.REFUSED, State.PREPARED, State.SENDING}
 
@@ -107,12 +107,12 @@ def moment(text: str) -> datetime:
     return here
 
 
-def _log(post: Post) -> None:
+def _log(post: Post, holds: bool = True) -> None:
     log(
         Event.PUBLISH,
-        post=PublicId(post.id),
+        post=OwnersName(post.id),
         state=post.state,
-        approved=post.approved,
+        approved=post.approved and holds,
         send=post.public.send,
     )
 
@@ -181,7 +181,7 @@ def run_prepare(options: argparse.Namespace) -> int:
         again=options.again,
         visual=options.visual,
     )
-    with alone(workspace.local):
+    with alone(workspace):
         queue = load_queue(workspace.store)
         post = prepare(workspace, queue, wanted, channel)
         # A dry run sends nothing, so it needs no Buffer key.
@@ -203,8 +203,12 @@ def _show(workspace: Workspace, post: Post) -> None:
 
 
 def run_list(options: argparse.Namespace) -> int:
-    for post in load_queue(open_workspace(options.mode).store).posts:
-        _log(post)
+    workspace = reading_once(open_workspace(options.mode))
+    for post in load_queue(workspace.store).posts:
+        holds = not is_open(post) or not post.approved or is_unchanged(workspace, post)
+        _log(post, holds)
+        if not holds:
+            show_private(f"{post.id}: what it was made from has changed. Prepare it again")
     return 0
 
 
@@ -226,7 +230,7 @@ def run_approve(options: argparse.Namespace) -> int:
         if input("\nPublish exactly this? Type yes: ").strip().casefold() != "yes":
             raise OwnerError("Not approved")
         code = post.code
-    with alone(workspace.local):
+    with alone(workspace):
         post = approve(workspace, settings, options.post, code)
         if post.file:
             note_approvals(workspace, post.origin.name)
@@ -236,7 +240,7 @@ def run_approve(options: argparse.Namespace) -> int:
 
 def run_change(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    with alone(workspace.local):
+    with alone(workspace):
         post = _changed(workspace, options)
     _log(post)
     show_private(described(post))
@@ -270,7 +274,7 @@ def _changed(workspace: Workspace, options: argparse.Namespace) -> Post:
 
 def run_drop(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
-    with alone(workspace.local):
+    with alone(workspace):
         queue = load_queue(workspace.store)
         post = queue.find(options.post)
         if not is_open(post):
@@ -289,7 +293,7 @@ def _report(post: Post, error: Exception) -> None:
 @contextmanager
 def _sender(options: argparse.Namespace) -> Generator[Sender]:
     workspace, settings = open_workspace(options.mode), load_publishing_settings()
-    with alone(workspace.local):
+    with alone(workspace):
         yield Sender(workspace, workspace.publisher(), settings, _report)
 
 
@@ -361,7 +365,7 @@ def run_done(options: argparse.Namespace) -> int:
         raise OwnerError("The address must start with https://")
     if options.at and options.at > workspace.now():
         raise OwnerError("That time hasn't come yet")
-    with alone(workspace.local):
+    with alone(workspace):
         queue = load_queue(workspace.store)
         post = queue.find(options.post)
         if post.public.send is not Send.BY_HAND and post.state is not State.UNCERTAIN:

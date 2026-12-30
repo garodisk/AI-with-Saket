@@ -28,7 +28,7 @@ from saket_os.editions import Edition, edition_for
 from saket_os.evidence import Record
 from saket_os.options import add_mode
 from saket_os.research.versions import missing_edition
-from saket_os.safe_log import Event, PublicId, log, log_error, show_private
+from saket_os.safe_log import Event, OwnersName, PublicId, log, log_error, show_private
 from saket_os.settings import Job
 from saket_os.store import load, save
 from saket_os.workspace import Workspace, open_workspace
@@ -193,7 +193,7 @@ def run_add(options: argparse.Namespace) -> int:
         options.post,
         dict(options.numbers),
     )
-    log(Event.ANALYTICS, post=PublicId(track.id), age=age, numbers=len(options.numbers))
+    log(Event.ANALYTICS, post=OwnersName(track.id), age=age, numbers=len(options.numbers))
     return 0
 
 

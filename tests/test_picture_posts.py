@@ -3,6 +3,7 @@
 import argparse
 import io
 import json
+from contextlib import nullcontext
 
 import pytest
 from PIL import Image
@@ -11,11 +12,13 @@ from saket_os.analytics.results import place_of
 from saket_os.analytics.settings import Where
 from saket_os.cli import main
 from saket_os.errors import OwnerError, ServiceError
+from saket_os.publishing import commands
 from saket_os.publishing.buffer import post_input
 from saket_os.publishing.pictures import how_many, opening_of
 from saket_os.publishing.posts import Picture, Post, Queue, State, load_queue, problems
 from saket_os.publishing.prepare import check_facts
 from saket_os.publishing.settings import PublishingSettings, Service
+from saket_os.research.ledger import correct
 from saket_os.research.versions import load_manifest, manifest_path
 from saket_os.settings import RunMode
 from saket_os.speech import Word
@@ -123,6 +126,26 @@ def test_another_order_is_another_post(told: Studio) -> None:
     assert other.code != post.code
 
 
+@pytest.mark.parametrize("command", [("change", STORY, "--text", "New words"), ("drop", STORY)])
+def test_a_post_that_is_withdrawn_during_its_upload_is_not_sent(
+    told: Studio, monkeypatch: pytest.MonkeyPatch, command: tuple[str, ...]
+) -> None:
+    """On GitHub the other command runs on another computer, so no lock stops it."""
+    assert told.run("prepare", "story-1", "--channel", "instagram") == 0
+    approve(told, STORY)
+    monkeypatch.setattr(commands, "alone", lambda _workspace: nullcontext())
+
+    def other_run() -> None:
+        told.desk.meanwhile = lambda: None
+        assert told.run(*command) == 0
+
+    told.desk.meanwhile = other_run
+    told.run("send")
+    assert told.desk.uploads
+    assert not told.desk.posts
+    assert not any(post.approved_code for post in told.posts())
+
+
 def test_pictures_that_arrived_are_not_uploaded_again(told: Studio) -> None:
     assert told.run("prepare", "story-1", "--channel", "instagram") == 0
     approve(told, STORY)
@@ -146,7 +169,7 @@ def test_a_corrected_fact_stops_the_carousel(told: Studio) -> None:
     approve(told, STORY)
     shelf = json.loads(told.world.store.text("visuals/2026-12-28/visuals.json"))
     claim = next(iter(shelf["visuals"][0]["versions"][-1]["claims"]))
-    assert main(["drafts", "correct", claim, "--withdraw"]) == 0
+    correct(told.world.workspace(), "2026-12-28", claim, "")
     assert told.run("send") == 1
     assert told.run("prepare", "story-1", "--channel", "instagram") == 1
     assert told.desk.posts == {}

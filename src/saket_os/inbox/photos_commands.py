@@ -36,7 +36,7 @@ def run_import(options: argparse.Namespace) -> int:
         chosen=done.chosen,
         new=len(done.new),
         already_here=len(done.known),
-        not_ready=len(done.later),
+        not_ready=len(done.later) + len(done.missed),
         failed=len(done.failed),
     )
     if lines := [described(handled) for handled in [*done.new, *done.known]]:
@@ -44,5 +44,7 @@ def run_import(options: argparse.Namespace) -> int:
     if done.later:
         show_private(f"Google is still preparing: {', '.join(done.later)}. Import again later")
     if done.failed:
-        show_private(f"Google couldn't prepare: {', '.join(done.failed)}")
-    return 1 if done.failed else 0
+        show_private(f"Left out: {', '.join(done.failed)}")
+    if done.missed:
+        show_private(f"Didn't arrive: {', '.join(done.missed)}. Import again")
+    return 1 if done.failed or done.missed else 0

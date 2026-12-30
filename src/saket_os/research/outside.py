@@ -20,6 +20,16 @@ HANDLE = re.compile(r"(?<![\w/@.])@([A-Za-z0-9_](?:[\w.]{0,28}\w)?)")
 STARTS_A_PART = re.compile(r"^(#{1,6} |\d+[.)] |\|)")
 HEADING = re.compile(r"^(#{1,6}) +(.*)")
 BOOKMARKS = re.compile(r"bookmark", re.IGNORECASE)
+IS_BOOKMARKED = re.compile(r"bookmarked|(?:my|your|from|in|the owner's) bookmarks?", re.IGNORECASE)
+ONLY_BOOKMARKS = re.compile(r"\W*(?:\w+\W+)?bookmarks?\W*", re.IGNORECASE)
+FENCED = re.compile(r"\A\s*(?:[^\n{\[]*\n)?\s*```\w*\n(.*?)\n\s*```\s*\Z", re.DOTALL)
+# How many a post has, next to its other numbers. A number alone can be in a heading.
+COUNTED = re.compile(
+    r"\d[KM]?\W{0,3}(?:likes|views|reposts|retweets|replies|quotes)\b"
+    r"|\b(?:likes|views|reposts|retweets|replies|quotes)\W{1,3}\d",
+    re.IGNORECASE,
+)
+LONGEST_HEADING = 80
 LONGEST_PART = 3000
 KEPT_DAYS = 14  # as far back as an edition may look. Then only the report's name is kept
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -139,7 +149,7 @@ def sources_in(export: Export, about: About) -> list[Source]:
             for link in links:
                 posts.setdefault(link, []).append(part)
                 bookmarked[link] = bookmarked.get(link, True) and (private or export.bookmarks)
-        else:
+        elif not (about is X and (private or export.bookmarks)):  # no post, so of no use here
             starts = not general or part.startswith("#")
             if starts or len(general[-1]) + len(part) >= LONGEST_PART:
                 general.append(part)  # a new section, or more of a long one
@@ -167,22 +177,21 @@ def _parts(text: str, about: About) -> Iterator[tuple[str, bool]]:
     """Each part, and whether it is about the owner's bookmarks.
 
     JSON gives one part for each entry. Otherwise a heading, number or table row starts one.
+    When the shape leaves a doubt, a part counts as private.
     """
+    fenced = FENCED.match(text)
     try:
-        entries = _entries(json.loads(text))
-    except ValueError:
+        entries = _entries(json.loads(fenced[1] if fenced else text))
+    except (ValueError, RecursionError):
         pass
     else:
         for key, entry in entries:
-            private = isinstance(entry, dict) and any(
-                BOOKMARKS.search(name) and value for name, value in entry.items()
-            )
-            yield _as_lines(entry), private or bool(BOOKMARKS.search(key))
+            yield _as_lines(entry), bool(BOOKMARKS.search(key)) or _tells_of_bookmarks(entry)
         return
     parts: list[list[str]] = [[]]
     for line in ESCAPED.sub(r"\1", text).splitlines():
         has_own_link = about.post.search(line) and any(about.post.search(o) for o in parts[-1])
-        if STARTS_A_PART.match(line) or has_own_link:
+        if STARTS_A_PART.match(line) or has_own_link or _opens_bookmarks(line, about):
             parts.append([])
         parts[-1].append(line)
     joined = [part for lines in parts if (part := "\n".join(lines).strip())]
@@ -191,23 +200,61 @@ def _parts(text: str, about: About) -> Iterator[tuple[str, bool]]:
     # A title such as "X research and bookmarks" doesn't make the whole report private.
     several = sum(bool(BOOKMARKS.search(match[2])) for match in headings) > 1
     title = headings[0][0] if several else None
+    unmarked = False  # below a line that looks like a heading about bookmarks, but isn't marked
     for part in joined:
         if match := HEADING.match(part):
+            unmarked = False
             above = {level: title for level, title in above.items() if level < len(match[1])}
             above[len(match[1])] = "" if match[0] == title else match[2]
-        yield part, any(BOOKMARKS.search(title) for title in above.values())
+        unmarked = unmarked or any(_opens_bookmarks(line, about) for line in part.splitlines())
+        private = unmarked or any(BOOKMARKS.search(title) for title in above.values())
+        yield part, private or bool(about.post.search(part) and IS_BOOKMARKED.search(part))
+
+
+def _opens_bookmarks(line: str, about: About) -> bool:
+    """Such as "**Your bookmarks**" or "3. Bookmarks:". Only a marked heading ends that part."""
+    return (
+        bool(BOOKMARKS.search(line))
+        and len(line) <= LONGEST_HEADING
+        and not line[:1].isspace()  # that belongs to the entry above it
+        and not HEADING.match(line)
+        and not about.post.search(line)
+        and not COUNTED.search(line)
+    )
+
+
+def _tells_of_bookmarks(entry: Any) -> bool:
+    """A name with something in it, or words, at any depth."""
+    if isinstance(entry, dict):
+        return any(
+            (BOOKMARKS.search(name) and value) or _tells_of_bookmarks(value)
+            for name, value in entry.items()
+        )
+    if isinstance(entry, list):
+        return any(map(_tells_of_bookmarks, entry))
+    return isinstance(entry, str) and bool(
+        IS_BOOKMARKED.search(entry) or ONLY_BOOKMARKS.fullmatch(entry)
+    )
 
 
 def _entries(value: Any, key: str = "") -> list[tuple[str, Any]]:
-    """Every entry, with the name of the list it is in."""
+    """Every entry, with the names of all the lists and groups it is in."""
     if isinstance(value, list):
-        return [(key, entry) for entry in value]
+        nested = [_entries(entry, key) for entry in value if isinstance(entry, list)]
+        plain = [(key, entry) for entry in value if not isinstance(entry, list)]
+        return [*plain, *(found for entries in nested for found in entries)]
     if isinstance(value, dict):
-        lists = {name: item for name, item in value.items() if isinstance(item, list)}
-        rest = {name: item for name, item in value.items() if not isinstance(item, list)}
-        found = [(name, entry) for name, entries in lists.items() for entry in entries]
+        groups = {name: item for name, item in value.items() if _holds_entries(item)}
+        rest = {name: item for name, item in value.items() if name not in groups}
+        found = [e for name, item in groups.items() for e in _entries(item, f"{key} {name}")]
         return [*found, *([(key, rest)] if rest else [])]
     return [(key, value)]
+
+
+def _holds_entries(value: Any) -> bool:
+    if isinstance(value, dict):
+        return any(map(_holds_entries, value.values()))
+    return isinstance(value, list)
 
 
 def _as_lines(entry: Any) -> str:

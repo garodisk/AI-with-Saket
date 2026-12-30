@@ -4,14 +4,15 @@ import argparse
 from pathlib import Path
 
 from saket_os.drafts.book import load_book, read_text
-from saket_os.drafts.commands import edition_ideas
+from saket_os.drafts.from_edition import UNUSABLE_IDEA, chosen_idea
 from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
 from saket_os.feedback import asked_for
 from saket_os.inbox.library import brought_here, mark_used, named
 from saket_os.options import add_mode
 from saket_os.research.answers import Audience, CarouselIdea, Language
-from saket_os.research.ledger import batch_material, chosen_batch
+from saket_os.research.ledger import batch_material, chosen_batch, rests_on, usable_claims
+from saket_os.research.writing import Material
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.visuals.book import (
@@ -23,7 +24,7 @@ from saket_os.visuals.book import (
     place_of,
     version_place,
 )
-from saket_os.visuals.ideas import find_ideas, ideas_as_text, load_ideas
+from saket_os.visuals.ideas import find_ideas, ideas_as_text, load_ideas, written
 from saket_os.visuals.making import words_on
 from saket_os.visuals.pictures import rights, taken_in
 from saket_os.visuals.plan import Arc, Kind, Origin, Size, Story, Visual
@@ -96,8 +97,9 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     action("show", "print its words, and where its files are", run_show)
 
 
-def studio_for(workspace: Workspace, batch: str) -> StoryStudio:
-    material = batch_material(workspace.store, batch)
+def studio_for(workspace: Workspace, batch: str, material: Material | None = None) -> StoryStudio:
+    """`material` is for a place that may use less than everything the edition found."""
+    material = material or batch_material(workspace.store, batch)
     own = [
         claim.quote
         for claim in material.claims.values()
@@ -158,7 +160,11 @@ def _carousel_idea(workspace: Workspace, batch: str, number: int) -> CarouselIde
         raise OwnerError("There are no carousel ideas yet. Run `saket visuals ideas` first")
     if not 1 <= number <= len(found.ideas):
         raise OwnerError(f"There are {len(found.ideas)} carousel ideas. Choose one by its number")
-    return found.ideas[number - 1]
+    idea = found.ideas[number - 1]
+    usable = usable_claims(workspace, batch, written(workspace.store, batch))
+    if not rests_on(idea.claim_ids, usable):
+        raise OwnerError(f"{UNUSABLE_IDEA}, or find new ones: `saket visuals ideas --again`")
+    return idea
 
 
 def run_ideas(options: argparse.Namespace) -> int:
@@ -195,10 +201,7 @@ def run_make(options: argparse.Namespace) -> int:
         book = load_book(workspace.store, batch)
         subject, draft = read_text(workspace.store, book, book.find(options.draft)), options.draft
     elif options.idea is not None:
-        ideas = edition_ideas(workspace, batch).ideas
-        if not 1 <= options.idea <= len(ideas):
-            raise OwnerError(f"The edition has {len(ideas)} ideas. Choose one by its number")
-        subject = ideas[options.idea - 1].model_dump_json()
+        subject = chosen_idea(workspace, batch, options.idea).model_dump_json()
     elif options.carousel is not None:
         idea = _carousel_idea(workspace, batch, options.carousel)
         subject = idea.model_dump_json(exclude={"ask_owner"})

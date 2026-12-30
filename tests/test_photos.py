@@ -131,6 +131,35 @@ def test_the_sign_in_is_sent_only_to_google(tmp_path: Path) -> None:
     assert FILES not in repr(picked())
 
 
+def test_a_video_is_followed_only_to_googles_own_places(tmp_path: Path) -> None:
+    def moved(to: str) -> httpx.Response:
+        return httpx.Response(302, headers={"Location": to})
+
+    clip = Picked(
+        "a", "a.mov", PickKind.VIDEO, datetime.now(UTC), 1, 1, Readiness.READY, f"{FILES}/a"
+    )
+    picking = Picking(id="session-1", link="", until=datetime.now(UTC), most=1)
+    photos, service = google(
+        moved("https://video-downloads.googleusercontent.com/x"), httpx.Response(200, content=b"v")
+    )
+    photos.fetch(picking, clip, tmp_path / "a.mov")
+    assert (tmp_path / "a.mov").read_bytes() == b"v"
+    assert service.requests[-1].url.host == "video-downloads.googleusercontent.com"
+    for place in (
+        "https://example.com/x",
+        "http://lh3.googleusercontent.com/x",
+        "https://googleusercontent.com.example.com/x",
+        "https://user@example.com/.googleusercontent.com",
+    ):
+        photos, service = google(moved(place))
+        with pytest.raises(ServiceError, match="unknown address"):
+            photos.fetch(picking, clip, tmp_path / "b.mov")
+        assert len(service.requests) == 2  # the sign-in and the first address, and no more
+    photos, service = google(*[moved(f"{FILES}/a")] * 6)
+    with pytest.raises(ServiceError, match="couldn't send"):
+        photos.fetch(picking, clip, tmp_path / "c.mov")
+
+
 def test_what_went_wrong_is_explained() -> None:
     with pytest.raises(EndedError, match="photos pick"):
         google(httpx.Response(404))[0].look(a_picking())
@@ -235,7 +264,10 @@ def test_an_import_waits_for_the_choice_and_for_google(phone: World) -> None:
     ]
     begin(work, 2)
     first = bring_in(work)
-    assert (first.later, first.failed) == (["later.mov"], ["broken.mov"])
+    assert (first.later, first.failed) == (
+        ["later.mov"],
+        ["broken.mov (Google couldn't prepare it)"],
+    )
     album.items = [picked("later.mov", PickKind.VIDEO)]
     again = bring_in(work)  # with the same link, and it has the content of the first one
     assert (again.later, again.known[0].item.name, album.ended) == ([], "IMG_1.mov", 2)
@@ -253,10 +285,10 @@ def test_a_stopped_import_carries_on_and_an_old_link_is_replaced(phone: World) -
     album = Breaks(CLIP, second)
     work = signed_in(phone, album)
     begin(work, 2)
-    with pytest.raises(ServiceError):
-        bring_in(work)
+    [missed] = bring_in(work).missed
+    assert missed.startswith("b.jpg") and album.ended == 0  # the link stays open for it
     assert len(bring_in(work).new) == 1
-    assert album.fetched.count("IMG_1.mov") == 1
+    assert (album.fetched.count("IMG_1.mov"), album.ended) == (1, 1)
 
     class Ended(Album):
         def look(self, picking: Picking) -> Picking:
@@ -272,7 +304,66 @@ def test_a_stopped_import_carries_on_and_an_old_link_is_replaced(phone: World) -
         begin(work, 0)
 
 
+def test_one_bad_file_never_stops_the_others(phone: World, tmp_path: Path) -> None:
+    class Mixed(Album):
+        def fetch(self, picking: Picking, item: Picked, to: Path) -> None:
+            if item.name == "gone.jpg":
+                raise ServiceError("Google Photos", "couldn't send a file", 404)
+            super().fetch(picking, item, to)
+            if item.name == "damaged.mov":
+                to.write_bytes(b"not a film")
+
+    def one(name: str, after: int, kind: PickKind = PickKind.PHOTO) -> Picked:
+        return picked(name, kind, taken=CLIP.taken + timedelta(minutes=after))
+
+    album = Mixed(
+        one("raw.dng", 1),
+        one("moving.GIF", 2),
+        one("gone.jpg", 3),
+        one("damaged.mov", 4, PickKind.VIDEO),
+        one("old.avi", 5, PickKind.VIDEO),
+        one("good.jpg", 6),
+    )
+    work = signed_in(phone, album)
+    begin(work, 6)
+    done = bring_in(work)
+    assert [handled.item.name for handled in done.new] == ["old.avi", "good.jpg"]
+    assert done.new[0].item.kind is Kind.CLIP  # FFmpeg reads it, whatever its name
+    assert [name.split()[0] for name in done.failed] == [
+        "raw.dng",
+        "moving.GIF",
+        "gone.jpg",
+        "damaged.mov",
+    ]
+    assert album.fetched == [
+        "damaged.mov",
+        "old.avi",
+        "good.jpg",
+    ]  # no picture it can't use
+    kept = [path.name for path in (tmp_path / "inbox").rglob("*") if path.is_file()]
+    assert sorted(kept) == ["good.jpg", "old.avi"]
+    assert album.ended == 1
+
+    class SignedOut(Album):
+        def fetch(self, picking: Picking, item: Picked, to: Path) -> None:
+            raise ServiceError("Google Photos", "refused the request", 401)
+
+    begin(work, 1)
+    out = SignedOut(one("next.jpg", 7))
+    with pytest.raises(ServiceError):
+        bring_in(signed_in(phone, out))
+    assert out.ended == 0
+
+
 # The library
+
+
+def test_an_unlisted_file_is_refused_before_it_is_copied(phone: World, tmp_path: Path) -> None:
+    raw = tmp_path / "IMG_4.dng"
+    raw.write_bytes(b"raw")
+    with pytest.raises(OwnerError, match="Only recordings and pictures"):
+        inbox_commands.add_file(phone.workspace(), raw)
+    assert not (tmp_path / "inbox").exists()
 
 
 def test_a_file_from_this_computer_and_an_iphone_photo(phone: World, tmp_path: Path) -> None:

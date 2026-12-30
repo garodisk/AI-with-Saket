@@ -5,6 +5,8 @@ recorded later where it belongs. Nothing is lost: a dropped take stays in the pr
 that can be undone.
 """
 
+import tempfile
+import wave
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
@@ -15,11 +17,13 @@ from saket_os.evidence import as_material
 from saket_os.providers import Provider, Request
 from saket_os.speech import Word
 from saket_os.video.answers import Take, Takes
-from saket_os.video.ffmpeg import SOUND_RATE, run, whole_frame
+from saket_os.video.ffmpeg import SOUND_RATE, in_any, run, whole_frame
 from saket_os.video.plan import bare, protected_in
 from saket_os.video.project import Cut, CutReason, Media, Span, checked_path
 from saket_os.video.settings import CutRules, VideoSettings
 from saket_os.video.timing import SENTENCE_END, sentences
+
+SIDES, SAMPLE_BYTES = 2, 2  # stereo, 16 bits
 
 
 @dataclass(frozen=True)
@@ -195,49 +199,108 @@ def cuts_for(takes: Sequence[Take], order: Sequence[Span]) -> list[Cut]:
     return cuts
 
 
+def forward_runs(strips: Sequence[Strip]) -> list[list[Strip]]:
+    """Neighbours from one recording, as long as they go forwards in it."""
+    runs: list[list[Strip]] = []
+    for strip in strips:
+        last = runs[-1][-1] if runs else None
+        if last and last.recording == strip.recording and last.last_frame <= strip.first_frame:
+            runs[-1].append(strip)
+        else:
+            runs.append([strip])
+    return runs
+
+
 def put_together(
     recordings: Sequence[Media], strips: Sequence[Strip], settings: VideoSettings, to: Path
 ) -> None:
-    """One film from parts of several. All get the same size, speed and loudness."""
-    frame, each = settings.frame, SOUND_RATE // settings.frame.fps
-    inputs, graph, pairs = [], [], ""
-    for number, media in enumerate(recordings):
-        inputs += ["-i", str(checked_path(media))]
-        mine = [place for place, strip in enumerate(strips) if strip.recording == number]
-        if not mine:
-            continue
-        graph.append(
-            f"[{number}:v:0]fps={frame.fps}:start_time=0,"
-            f"{whole_frame((frame.width, frame.height), media.hdr)},format=yuv420p,"
-            f"tpad=stop_mode=clone:stop_duration=1,"
-            f"split={len(mine)}" + "".join(f"[v{place}]" for place in mine)
+    """One film from parts of several. All get the same size, speed and loudness.
+
+    FFmpeg keeps every raw picture that it has read and can't use yet. A take that moves to the
+    front would make it keep the whole recording: gigabytes for a minute. So each run of parts
+    that goes forwards is made by itself, and the finished runs are joined.
+    """
+    with tempfile.TemporaryDirectory(dir=to.parent, prefix=".joining-") as folder:
+        work = Path(folder)
+        listed = ["ffconcat version 1.0"]
+        for number, together in enumerate(forward_runs(strips)):
+            media, name = recordings[together[0].recording], f"run-{number}.mp4"
+            _pictures_of(media, together, settings, work / name)
+            seconds = sum(s.last_frame - s.first_frame for s in together) / settings.frame.fps
+            listed.append(f"file {name}\nduration {seconds:.6f}")
+        (work / "runs.txt").write_text("\n".join(listed) + "\n")
+        _sound_of(recordings, strips, settings, work / "sound.wav")
+        run(
+            "putting the recordings together",
+            [
+                *("-f", "concat", "-safe", "0", "-i", "runs.txt", "-i", "sound.wav"),
+                *("-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k"),
+                *("-movflags", "+faststart", "film.mp4"),
+            ],
+            work,
+            to.parent,
         )
-        level = f"loudnorm=I={settings.sound.loudness}:TP=-1.5:LRA=11,aresample={SOUND_RATE},"
-        heard = f"[{number}:a:0]aresample={SOUND_RATE}:async=1:first_pts=0,{level}"
-        silence = f"anullsrc=r={SOUND_RATE}:cl=stereo,"
-        graph.append(
-            f"{heard if media.sound else silence}aformat=channel_layouts=stereo,apad,"
-            f"asplit={len(mine)}" + "".join(f"[a{place}]" for place in mine)
-        )
-    for place, strip in enumerate(strips):
-        first, last = strip.first_frame, strip.last_frame
-        graph.append(
-            f"[v{place}]trim=start_frame={first}:end_frame={last},setpts=PTS-STARTPTS[w{place}]"
-        )
-        graph.append(
-            f"[a{place}]atrim=start_sample={first * each}:end_sample={last * each},"
-            f"asetpts=PTS-STARTPTS[b{place}]"
-        )
-        pairs += f"[w{place}][b{place}]"
-    graph.append(f"{pairs}concat=n={len(strips)}:v=1:a=1[v][a]")
-    unfinished = to.with_name(f"unfinished-{to.name}")
+        (work / "film.mp4").replace(to)
+
+
+def _pictures_of(media: Media, strips: Sequence[Strip], settings: VideoSettings, to: Path) -> None:
+    """Counts pictures from the start of the recording, so that a cut is always the same one."""
+    frame = settings.frame
+    wanted = in_any([(strip.first_frame, strip.last_frame - 1) for strip in strips])
+    count = sum(strip.last_frame - strip.first_frame for strip in strips)
     run(
         "putting the recordings together",
         [
-            *(*inputs, "-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]"),
+            *("-i", str(checked_path(media)), "-an", "-vf"),
+            f"fps={frame.fps}:start_time=0,tpad=stop_mode=clone:stop_duration=1,"
+            f"select='{wanted}',setpts=N/{frame.fps}/TB,"
+            f"{whole_frame((frame.width, frame.height), media.hdr)},format=yuv420p",
+            *("-frames:v", str(count), "-r", str(frame.fps)),
             *("-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p"),
-            *("-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(unfinished.resolve())),
+            to.name,
         ],
         to.parent,
+        to.parent.parent,
     )
-    unfinished.replace(to)
+
+
+def _sound_of(
+    recordings: Sequence[Media], strips: Sequence[Strip], settings: VideoSettings, to: Path
+) -> None:
+    """Each recording gets its loudness as a whole. Then its parts are copied, to the sample."""
+    each, places = SOUND_RATE // settings.frame.fps, {}
+    for number in {strip.recording for strip in strips if recordings[strip.recording].sound}:
+        places[number] = to.with_name(f"sound-{number}.wav")
+        run(
+            "putting the recordings together",
+            [
+                *("-i", str(checked_path(recordings[number])), "-vn", "-map", "0:a:0", "-af"),
+                f"aresample={SOUND_RATE}:async=1:first_pts=0,"
+                f"loudnorm=I={settings.sound.loudness}:TP=-1.5:LRA=11,aresample={SOUND_RATE}",
+                *("-ac", str(SIDES), "-c:a", "pcm_s16le", places[number].name),
+            ],
+            to.parent,
+            to.parent.parent,
+        )
+    with wave.open(str(to), "wb") as film:
+        film.setnchannels(SIDES)
+        film.setsampwidth(SAMPLE_BYTES)
+        film.setframerate(SOUND_RATE)
+        for strip in strips:
+            place = places.get(strip.recording)
+            _copy_sound(place, strip.first_frame * each, strip.last_frame * each, film)
+
+
+def _copy_sound(place: Path | None, first: int, last: int, film: wave.Wave_write) -> None:
+    """A second at a time. Silence where the recording has no sound, or none left."""
+    left = last - first
+    if place:
+        with wave.open(str(place), "rb") as sound:
+            sound.setpos(min(first, sound.getnframes()))
+            while left and (some := sound.readframes(min(left, SOUND_RATE))):
+                film.writeframesraw(some)
+                left -= len(some) // (SIDES * SAMPLE_BYTES)
+    while left:
+        size = min(left, SOUND_RATE)
+        film.writeframesraw(bytes(size * SIDES * SAMPLE_BYTES))
+        left -= size

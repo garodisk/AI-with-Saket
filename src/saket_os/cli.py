@@ -6,7 +6,7 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from saket_os import cloud, costs, setup_check
+from saket_os import backup, cloud, costs, setup_check
 from saket_os.analytics import commands as analytics
 from saket_os.drafts import commands as drafts
 from saket_os.editions import edition_for
@@ -66,6 +66,7 @@ def parser() -> argparse.ArgumentParser:
     analytics.add_commands(commands)
     preferences.add_commands(commands, research.add_mode)
     feedback.add_commands(commands)
+    backup.add_commands(commands)
     cloud.add_commands(commands, parser)
     return root
 

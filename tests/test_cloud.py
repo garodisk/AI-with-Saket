@@ -16,6 +16,7 @@ from saket_os.cloud import ALLOWED, COSTS_MONEY, checked, job_for, run_start, ru
 from saket_os.credentials import Setting
 from saket_os.drafts import commands as drafts
 from saket_os.errors import OwnerError
+from saket_os.publishing import commands as sending
 from saket_os.settings import Auth, Job, ProviderName, load_provider_settings
 from tests.test_drafts import world
 from tests.test_providers import Service
@@ -159,6 +160,46 @@ def test_a_reason_that_quotes_something_goes_by_email_only(
     assert "Secret plan" not in said.out + said.err
     assert "the reason is in the email" in said.err
     assert 'The bar "Secret plan"' in world.mail.sent[-1][1]
+
+
+GUARDED = {
+    "protection_rules": [{"type": "required_reviewers", "reviewers": [{"type": "User"}]}],
+    "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True},
+}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(404),
+        httpx.Response(403),
+        httpx.Response(200, json={"protection_rules": [], "deployment_branch_policy": None}),
+        httpx.Response(200, json=GUARDED | {"protection_rules": [{"type": "wait_timer"}]}),
+        httpx.Response(200, json=GUARDED | {"protection_rules": [{"reviewers": []}]}),
+        httpx.Response(200, json=GUARDED | {"deployment_branch_policy": None}),
+    ],
+)
+def test_nothing_is_sent_unless_github_asks_the_owner_first(
+    answer: httpx.Response, world: World, github: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[str] = []
+    monkeypatch.setattr(sending, "run_send", lambda options: ran.append(options.post) or 0)
+    monkeypatch.setattr(cloud, "Http", lambda _name: Service(answer).http)
+    world.mail.sent.clear()
+    assert github("send", "publish send x-1 --code 12345678") == 1
+    assert ran == [] and "must have a required reviewer" in world.mail.sent[-1][1]
+
+
+def test_an_approved_post_is_sent_when_github_asks_the_owner(
+    github: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[str] = []
+    service = Service(httpx.Response(200, json=GUARDED))
+    monkeypatch.setattr(sending, "run_send", lambda options: ran.append(options.post) or 0)
+    monkeypatch.setattr(cloud, "Http", lambda _name: service.http)
+    assert github("send", "publish send x-1 --code 12345678") == 0
+    assert ran == ["x-1"]
+    assert str(service.requests[0].url).endswith("/someone/something/environments/publishing")
 
 
 def test_nobody_runs_it_elsewhere(capsys: pytest.CaptureFixture[str]) -> None:

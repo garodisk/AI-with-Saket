@@ -1,6 +1,8 @@
 """Takes, zooms, transitions, lengths, and projects that move between computers."""
 
+import subprocess
 import sys
+from array import array
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -27,10 +29,12 @@ from saket_os.video.render import Render, review_file
 from saket_os.video.settings import VideoSettings
 from saket_os.video.takes import (
     Recording,
+    Strip,
     choose_takes,
     cut_into_strips,
     cuts_for,
     ended,
+    forward_runs,
     put_together,
     story_order,
 )
@@ -168,6 +172,95 @@ def test_recordings_without_words_or_sound_are_joined_in_order(
     strips, _ = cut_into_strips(parts, order, 30)
     put_together(recordings, strips, small, tmp_path / "both.mp4")
     assert look_at(tmp_path / "both.mp4").seconds == pytest.approx(2, abs=0.1)
+
+
+PEAK = """
+import resource, sys
+from pathlib import Path
+from saket_os.video.commands import media_from
+from saket_os.video.settings import load_video_settings
+from saket_os.video.takes import Strip, put_together
+given = load_video_settings()
+frame = given.frame.model_copy(update={"width": 540, "height": 960})
+strips = [Strip(0, *map(int, part.split("-"))) for part in sys.argv[3:]]
+film = media_from(Path(sys.argv[1]), "film")
+put_together([film], strips, given.model_copy(update={"frame": frame}), Path(sys.argv[2]))
+print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+"""
+
+
+@pytest.mark.slow
+def test_a_take_that_moves_to_the_front_needs_no_more_memory(tmp_path: Path) -> None:
+    """FFmpeg once kept every raw picture before the moved part: 3 GB for 30 seconds."""
+    film = made_up_recording(tmp_path / "film.mp4", seconds=20)
+
+    def peak(name: str, *strips: str) -> int:
+        given = [str(film), str(tmp_path / name), *strips]
+        done = subprocess.run(
+            [sys.executable, "-c", PEAK, *given], capture_output=True, text=True, check=True
+        )
+        return int(done.stdout)
+
+    in_order = peak("a.mp4", "0-600")
+    assert peak("b.mp4", "500-600", "0-500") < 1.3 * in_order
+
+
+@pytest.mark.slow
+def test_parts_in_another_order_keep_every_picture_and_their_sound(
+    small: VideoSettings, tmp_path: Path
+) -> None:
+    """The recording gets brighter by 40 each second, and beeps in every second one."""
+    films = []
+    for name, sound in (("one", "sine=f=440:r=44100:d=5"), ("two", "")):
+        file = tmp_path / f"{name}.mp4"
+        light = "color=black:s=270x480:r=30:d=5,format=gray,geq=lum='30+40*floor(T)'"
+        beeps = ["-f", "lavfi", "-i", f"{sound},volume='mod(floor(t),2)':eval=frame"]
+        run("x", ["-f", "lavfi", "-i", light, *(beeps if sound else []), str(file)], tmp_path)
+        films.append(commands.media_from(file, name))
+    parts = [(0, 3), (0, 0), (1, 4), (1, 1), (0, 1), (0, 2)]  # which recording, and which second
+    strips = [Strip(which, at * 30, at * 30 + 30) for which, at in parts]
+    assert [len(together) for together in forward_runs(strips)] == [1, 1, 1, 1, 2]
+    put_together(films, strips, small, tmp_path / "film.mp4")
+    one = ["-vf", "scale=1:1,format=gray", "-f", "rawvideo", "light.gray"]
+    run("x", ["-i", "film.mp4", *one], tmp_path)
+    seen = (tmp_path / "light.gray").read_bytes()
+    assert len(seen) == 30 * len(parts)
+    for number, light in enumerate(seen):
+        stored = 30 + 40 * parts[number // 30][1]  # video keeps black as 16 and white as 235
+        assert light == pytest.approx((stored - 16) * 255 / 219, abs=8), number
+    heard = ["-ac", "1", "-ar", "8000", "-f", "s16le", "sound.raw"]
+    run("x", ["-i", "film.mp4", "-vn", *heard], tmp_path)
+    sound = array("h", (tmp_path / "sound.raw").read_bytes())
+    for number, (which, at) in enumerate(parts):
+        middle = sound[number * 8000 + 800 : number * 8000 + 7200]
+        assert (max(middle) > 1000) == (which == 0 and at % 2 == 1), number
+
+
+@pytest.mark.slow
+def test_a_recording_with_hundreds_of_pauses_is_joined(
+    small: VideoSettings, tmp_path: Path
+) -> None:
+    """FFmpeg refuses a condition with more than 100 parts in a row."""
+    file = tmp_path / "long.mp4"
+    run("x", ["-f", "lavfi", "-i", "testsrc=s=54x96:r=30:d=32", str(file)], tmp_path)
+    strips = [Strip(0, at, at + 2) for at in range(0, 900, 4)]
+    assert len(forward_runs(strips)) == 1
+    put_together([commands.media_from(file, "long")], strips, small, tmp_path / "film.mp4")
+    assert look_at(tmp_path / "film.mp4").seconds == pytest.approx(450 / 30, abs=0.1)
+
+
+@pytest.mark.slow
+def test_a_cut_off_file_is_refused_and_a_missing_length_is_worked_out(tmp_path: Path) -> None:
+    whole = made_up_recording(tmp_path / "whole.mp4", seconds=4, size="270x480")
+    run("x", ["-i", "whole.mp4", "-c", "copy", "-movflags", "+faststart", "fast.mp4"], tmp_path)
+    content = (tmp_path / "fast.mp4").read_bytes()
+    (tmp_path / "half.mp4").write_bytes(content[: len(content) // 2])
+    with pytest.raises(OwnerError, match="cut off"):
+        look_at(tmp_path / "half.mp4")
+    # A screen recording made in a browser doesn't say how long it is.
+    vp8 = ["-c:v", "libvpx", "-deadline", "realtime", "-c:a", "libopus"]
+    run("x", ["-i", str(whole), *vp8, "-live", "1", "-f", "webm", "live.webm"], tmp_path)
+    assert look_at(tmp_path / "live.webm").seconds == pytest.approx(4, abs=0.2)
 
 
 # How it looks

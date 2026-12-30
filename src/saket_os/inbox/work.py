@@ -5,7 +5,7 @@ import re
 import tempfile
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
@@ -16,7 +16,7 @@ from pydantic import Field
 from saket_os.alerts import AlertRecord, AlertState, send_once
 from saket_os.asking import ask, instructions
 from saket_os.drafts.book import Kind as DraftKind
-from saket_os.drafts.commands import writer_for
+from saket_os.drafts.from_edition import writer_for
 from saket_os.drafts.writing import DraftWriter
 from saket_os.editions import NEW_YORK
 from saket_os.errors import OwnerError, ServiceError
@@ -108,6 +108,7 @@ class Handler:
     settings: InboxSettings
     research: ResearchSettings
     tell: bool = True  # no email, when the owner is there and sees how it ends
+    unread: dict[str, Exception] = field(default_factory=dict)  # Google Docs that didn't open
 
     def run(self) -> Counter[State]:
         """Handles what is new and what failed before. Says how each one ended."""
@@ -121,7 +122,8 @@ class Handler:
             if self._is_open(log.items.get(item.fingerprint))
         }
         # New things first, so that one that keeps failing can't hold them up.
-        order = sorted(waiting.items(), key=lambda pair: pair[0] in log.items)
+        # What couldn't be read comes last: if that was an outage, the run ends there.
+        order = sorted(waiting.items(), key=lambda p: (p[0] in self.unread, p[0] in log.items))
         done: Counter[State] = Counter()
         for key, item in order[: self.settings.most_items_per_run]:
             earlier = log.items.get(key)
@@ -133,6 +135,8 @@ class Handler:
             save(store, RECORD, log)
             out_of_service = False
             try:
+                if key in self.unread:
+                    raise self.unread[key]
                 handled.state = self.handle(name, item)
             except Exception as error:
                 # One bad item must not hold up the rest. The log says where it went wrong.
@@ -158,14 +162,23 @@ class Handler:
 
     def _with_text_read(self, items: Sequence[Item], log: Log) -> list[Item]:
         """Gives each Google Doc the fingerprint of its words. An empty one hasn't arrived yet."""
-        found = []
+        found, out_of_service = [], False
         for item in items:
             if item.exported:
                 if item.fingerprint not in log.documents:
-                    text = self._words_of(item).strip()
+                    if out_of_service:
+                        continue  # each would wait as long again. The next run reads them
+                    try:
+                        text = self._words_of(item).strip()
+                    except (OwnerError, UnicodeDecodeError) as error:
+                        self.unread[item.fingerprint] = error  # it fails in its turn, by itself
+                        out_of_service = is_out_of_service(error)
+                        found.append(item)
+                        continue
                     if not text:
                         continue
                     log.documents[item.fingerprint] = checksum(text.encode())
+                    log.items.pop(item.fingerprint, None)  # it failed before, without its words
                 item = item.model_copy(update={"fingerprint": log.documents[item.fingerprint]})
             found.append(item)
         return found
@@ -254,7 +267,12 @@ class Handler:
         with tempfile.TemporaryDirectory() as folder:
             suffix = ".txt" if item.exported else Path(item.name).suffix.lower()
             place = Path(folder) / f"item{suffix}"
-            self.inbox.fetch(item, place)
+            try:
+                self.inbox.fetch(item, place)
+            except ServiceError as error:
+                if error.for_good:  # this item's fault, so it must not hold up the others
+                    raise OwnerError(str(error)) from None
+                raise
             if item.kind is Kind.VOICE:
                 return self.speech.transcribe(place).text
             return note_text(place)
@@ -378,13 +396,13 @@ class Handler:
     def _draft(self, writer: DraftWriter) -> None:
         """Adds what is missing. Counts of zero are skipped."""
         wanted = self.settings.drafts
-        for kind, count, field in (
+        for kind, count, setting in (
             (DraftKind.LINKEDIN_POST, wanted.linkedin_posts, "linkedin_posts"),
             (DraftKind.X_POST, wanted.x_posts, "x_posts"),
         ):
             if count:
-                limits = getattr(writer.settings, field).model_copy(update={"count": count})
-                writer.settings = writer.settings.model_copy(update={field: limits})
+                limits = getattr(writer.settings, setting).model_copy(update={"count": count})
+                writer.settings = writer.settings.model_copy(update={setting: limits})
                 writer.posts(kind, [])
         if wanted.video_scripts and not writer.has("script-1"):
             idea = {"about": "Make the one point of the owner's note, or of the page they sent."}

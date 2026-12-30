@@ -300,7 +300,7 @@ A map of the single files is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#wher
 
 ## Moving to another computer
 
-GitHub has the code but none of the private work. [Move to another computer](docs/SETUP.md#move-to-another-computer) lists what to bring: `.env`, `.private/`, `data/` and the original recordings. Carry `.env` by hand, never through Git, Drive or a chat.
+GitHub has the code but none of the private work. [Run it on another computer](docs/MIGRATION.md) has the steps for a Mac, Windows and the cloud. `uv run saket backup code` and `uv run saket backup private` keep copies in Google Drive, without credentials.
 
 ## Known limits
 

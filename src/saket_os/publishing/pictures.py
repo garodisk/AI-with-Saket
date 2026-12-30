@@ -108,7 +108,7 @@ def shown(workspace: Workspace, batch: str, name: str, service: Service) -> Show
     made = load_shelf(store, batch).find(name)
     if not made.latest.drawn:
         raise OwnerError(needs_a_yes(made))
-    _refuse_outdated(workspace, batch, made)
+    refuse_outdated(workspace, batch, name)
     place = version_place(batch, name, made.latest.number)
     visual = Visual.model_validate_json(_file(workspace, place, made, EDITABLE))
     if PLACEHOLDER.search(visual.model_dump_json()):
@@ -154,14 +154,15 @@ def _as_jpeg(png: bytes, service: Service) -> bytes:
     return done.getvalue()
 
 
-def _refuse_outdated(workspace: Workspace, batch: str, made: Made) -> None:
+def refuse_outdated(workspace: Workspace, batch: str, name: str) -> None:
+    made = load_shelf(workspace.store, batch).find(name)
     if is_outdated(made, dict(batch_material(workspace.store, batch).claims)):
         raise OwnerError("A fact in this visual was corrected. Revise the visual first")
 
 
 def check_visual(workspace: Workspace, origin: Origin) -> None:
     made = load_shelf(workspace.store, origin.batch).find(origin.visual)
-    _refuse_outdated(workspace, origin.batch, made)
+    refuse_outdated(workspace, origin.batch, origin.visual)
     if made.latest.number != origin.visual_version:
         raise OwnerError("The visual changed since this post was prepared. Prepare it again")
 

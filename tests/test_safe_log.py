@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from saket_os.errors import OwnerError
-from saket_os.safe_log import Event, log, log_error
+from saket_os.safe_log import Event, OwnersName, kept_private, log, log_error
 from saket_os.settings import ProviderName
 
 
@@ -38,3 +38,17 @@ def test_an_unexpected_error_hides_its_message(capsys: pytest.CaptureFixture[str
 def test_an_error_for_the_owner_is_shown(capsys: pytest.CaptureFixture[str]) -> None:
     log_error(OwnerError("SAKET_GROK_API_KEY is missing"))
     assert capsys.readouterr().err == "error: SAKET_GROK_API_KEY is missing\n"
+
+
+def test_a_name_the_owner_chose_is_only_in_the_email(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log(Event.VIDEO, project=OwnersName("a-secret-client"), files=2)
+    assert "project=a-secret-client files=2" in capsys.readouterr().out  # at the owner's computer
+    with kept_private() as said:
+        log(Event.VIDEO, project=OwnersName("a-secret-client"), files=2)
+    assert said == ["video project=a-secret-client files=2"]
+    assert capsys.readouterr().out == "video project=hidden files=2\n"
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    log(Event.VIDEO, project=OwnersName("a-secret-client"), files=2)
+    assert "secret" not in capsys.readouterr().out

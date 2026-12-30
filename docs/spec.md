@@ -37,7 +37,7 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 
 | Job | Can be done by |
 |---|---|
-| `write` | `claude`, `codex`, `gemini`, `openrouter` |
+| `write`, `design` (visuals), `edit` (videos) | `claude`, `codex`, `gemini`, `openrouter` |
 | `search_web` | `claude`, `codex` |
 | `watch_video` | `gemini` |
 | `search_x` | `openrouter`, with a Grok model, or `grok` |
@@ -83,18 +83,28 @@ Only https pages at public addresses are read. The address is checked and then c
 
 ## Logs
 
-- A log line is a named event with numbers, dates, true or false values and fixed names. Free text is refused, so source text can't leak by accident.
+- A log line is a named event with numbers, dates, true or false values and fixed names. Free text is refused, so source text can't leak by accident. On GitHub a name the owner may have chosen, such as a video project's, shows as `hidden`, and the email has it.
 - An unexpected error prints its type and where it happened, never its message. An error written for the owner prints its message, which never holds a credential, source text or model output.
 
 ## Commands in the cloud
 
 `operate.yml` runs one of the program's own commands, asked for by an agent without credentials or by the owner's phone. There is no second set of logic.
 
-- **An allow-list** in `cloud.py` says which commands, and which of three jobs runs each. A job has only the credentials it needs. Making an edition, spending money, signing in and approving aren't on it.
+- **An allow-list** in `cloud.py` says which commands, and which of three jobs runs each. A job has only the credentials it needs. Making an edition, spending money, signing in and approving aren't on it. That GitHub's own settings are right can't be tested here: `SETUP.md` lists them.
 - **The command is checked twice** by the program's own parser: before it is started, and on GitHub. No shell sees it. Files are named by their inbox name, so a command can't read the computer's own files.
-- **Sending** is a job of its own, in an environment that waits for the owner's yes on GitHub. It also needs the post's approval, like everywhere.
+- **Sending** is a job of its own, in the environment `publishing`, which waits for the owner's yes on GitHub. It also needs the post's approval, like everywhere. GitHub makes a missing environment by itself, without that wait. So the program first asks GitHub whether `publishing` has a required reviewer and allows only chosen branches, and sends nothing if it hasn't, or if it can't tell.
+- **The key for uploading to YouTube** is only in `publishing`. Every other job runs without a reviewer, so none of them has it.
+- **One queue:** every workflow that writes to Drive shares one, and up to 100 runs wait their turn. Sending has a queue of its own, so that waiting for a yes holds up nothing else. A send can so overlap with another command. Saving the list of posts therefore puts in only what that run changed, a post that went out never becomes unsent, and a send looks once more just before the post goes out. Every publishing command in production also takes a turn in Drive (`publishing/turn-….json`): it says so first, waits, looks, and stops if another computer or GitHub has the turn. It says so and looks again right before each post goes out. A turn that isn't renewed ends after 45 minutes.
 - **Private words:** GitHub doesn't list a run's inputs publicly, and the program takes the command from the event's file, because GitHub prints environment variables. Answers, errors, costs and links go to the owner by email. The log has names and counts.
 - **Providers:** `[cloud]` in `config/providers.toml` replaces a provider that can't sign in there. It is a setting, not a fallback: if it fails, nothing else is tried.
+
+## Backups
+
+- `saket backup code` keeps `main` as GitHub has it, and `saket backup private` keeps `data/` and `.private/`. Each is a new folder. No command changes or deletes an older one.
+- No credential goes into one. `.env` files are left out, gitleaks looks through the unpacked files and the whole history, and the program looks for each of the owner's own keys. If it finds one, or gitleaks is missing, nothing is kept.
+- The private one takes only texts and pictures, by the endings of their names. Recordings and videos of any kind stay out, and it says how many files it left out.
+- The code must be the same as the commit, file by file. Each uploaded file is read back and compared. The checksums are written last.
+- They run only on the owner's computer.
 
 ## Checks
 

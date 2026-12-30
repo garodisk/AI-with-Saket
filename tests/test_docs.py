@@ -8,7 +8,13 @@ import pytest
 
 from saket_os.cli import parser
 
-GUIDES = [Path("README.md"), Path("AGENTS.md"), Path("docs/SETUP.md"), Path("docs/USER_GUIDE.md")]
+GUIDES = [
+    Path("README.md"),
+    Path("AGENTS.md"),
+    Path("docs/SETUP.md"),
+    Path("docs/MIGRATION.md"),
+    Path("docs/USER_GUIDE.md"),
+]
 DOCUMENTS = [Path("README.md"), Path("AGENTS.md"), *sorted(Path("docs").rglob("*.md"))]
 
 

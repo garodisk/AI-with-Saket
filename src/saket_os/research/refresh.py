@@ -26,7 +26,12 @@ from saket_os.research.answers import (
 from saket_os.research.collect import Candidate, Gap
 from saket_os.research.edition import Run, Spent, XFound, files_used
 from saket_os.research.first_sources import FirstSources
-from saket_os.research.ledger import batch_material
+from saket_os.research.ledger import (
+    batch_material,
+    ledger_lines,
+    mixes_in_bookmarks,
+    with_own_titles,
+)
 from saket_os.research.outside import INSTAGRAM, X
 from saket_os.research.settings import ResearchSettings, SourceSettings, Use
 from saket_os.research.steps import Claims, Read, extract_claims
@@ -49,7 +54,6 @@ from saket_os.research.writing import (
     COVERED_HEADING,
     GAPS_HEADING,
     LIMITS_HEADING,
-    LedgerLine,
     Material,
     Writer,
     carousel_files,
@@ -90,6 +94,10 @@ TITLES = {
     Component.INSTAGRAM: "how creators present AI on Instagram",
 }
 PROMPTS = {Component.X: "x_posts", Component.INSTAGRAM: "creators"}
+
+
+class NothingNewError(OwnerError):
+    """Everything worked, and there was nothing to add."""
 
 
 @dataclass(frozen=True)
@@ -175,8 +183,9 @@ class Refresh:
         first = run.step("first-sources", FirstSources, lambda: run.first(chosen, read))
         writer = self.workspace.provider(Job.WRITE)
         claims, sources = {}, {}
+        mixed = mixes_in_bookmarks(self.workspace.store, whole.edition)  # it named the stories
         for number, pages in first.pages.items():
-            title = chosen.events[number].title
+            title = pages[0].title if mixed else chosen.events[number].title
             some = run.step(
                 f"claims-{number + 1}",
                 Claims,
@@ -208,7 +217,7 @@ class Refresh:
         # The end of the period is now: a paid search can only find what it can still see.
         found = self.run.on_x(self.base.since, self.workspace.now(), reported)
         if not found.sources:  # not saved, so it can be tried again
-            raise OwnerError(
+            raise NothingNewError(
                 "There is nothing new from X. No new report came, and the paid searches "
                 + ("found nothing" if self.run.settings.use.paid_x_api else "are switched off")
             )
@@ -230,11 +239,15 @@ class Refresh:
         run, store, base = self.run, self.workspace.store, self.base
         manifest, day = run.manifest, f"{self.workspace.now():%Y-%m-%d}"
         old = f"{FOLDER}/{base.edition}"
-        names = [name for name in store.names(old) if name not in OWN_FILES]
+        # Not only text: the owner may have put a picture there. The edition's PDF is made again.
+        names = [n for n in store.names(old) if n not in OWN_FILES and n != base.pdf]
         files = {name: store.read(f"{old}/{name}") or b"" for name in names}
         report = files["research.md"].decode()
         known = {line.id for line in ledger_lines(files["sources.jsonl"].decode())}
         ledger = files["sources.jsonl"].decode()
+        if mixes_in_bookmarks(store, base.edition):  # the new edition says that it keeps them apart
+            lines = with_own_titles(ledger_lines(ledger))
+            ledger = "".join(f"{line.model_dump_json()}\n" for line in lines)
         gaps = [gap for gap in base.gaps if not _settled(gap, parts)]
         news, provider = self.known, self.workspace.provider(Job.WRITE)
         checked: dict[str, str] = {}
@@ -280,7 +293,7 @@ class Refresh:
         manifest.rewritten = ["research.md", "sources.jsonl", *rewritten]
         manifest.edits_left_behind = edited_files(self.workspace, base, rewritten)
         for name, content in files.items():
-            run.put(name, content.decode())
+            run.put(name, content)
 
     def _derived(self, news: Material, ledger: str, wanted: Collection[str]) -> dict[str, str]:
         """What rests on the research, written again from all of it."""
@@ -302,7 +315,7 @@ class Refresh:
             if line.kind == SourceKind.INSTAGRAM
             for claim in line.claims
         ]
-        ideas = run.step("ideas", Ideas, lambda: writer.ideas(learned))
+        ideas = run.step("ideas", Ideas, lambda: public.ideas(learned))
         carousels = run.step(
             "carousels", CarouselIdeas, lambda: public.carousels(looks_in_words(), learned)
         )
@@ -350,11 +363,12 @@ def refresh(
             refused.append(error)
     if not parts:
         _nothing(run)
-        raise (
-            refused[0]
-            if refused
-            else OwnerError(f"Nothing new was found, so {base.edition} stays the one that counts")
+        # A real failure is told before "nothing new", which a scheduled run takes for a success.
+        failed = [error for error in refused if not isinstance(error, NothingNewError)]
+        nothing = NothingNewError(
+            f"Nothing new was found, so {base.edition} stays the one that counts"
         )
+        raise [*failed, *refused, nothing][0]
     work.write(parts)
     manifest.refreshed = [part.component for part in parts]
     run.make_pdf()
@@ -394,6 +408,7 @@ def _started(workspace: Workspace, base: Manifest, wanted: list[Component]) -> M
         started=workspace.now(),
         based_on=base.edition,
         refreshed=wanted,
+        kept_apart=True,
         x_files=list(base.x_files),
         instagram_files=list(base.instagram_files),
         gaps=list(base.gaps),
@@ -435,7 +450,3 @@ def _insert(text: str, part: str, before: Sequence[str]) -> str:
         if place := re.search(rf"^{re.escape(heading)}$", text, re.MULTILINE):
             return f"{text[: place.start()]}{part}\n\n{text[place.start() :]}"
     return f"{text.rstrip()}\n\n{part}\n"
-
-
-def ledger_lines(text: str) -> list[LedgerLine]:
-    return [LedgerLine.model_validate_json(line) for line in text.splitlines() if line.strip()]

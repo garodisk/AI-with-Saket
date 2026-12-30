@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
@@ -32,7 +32,7 @@ from saket_os.research.youtube import LiveYouTube, YouTube
 from saket_os.settings import Job, RunMode, load_provider_settings
 from saket_os.speech import Speech, local_speech
 from saket_os.spending import Account, load_spending_settings
-from saket_os.store import LocalStore, Store
+from saket_os.store import LocalStore, ReadOnce, Store
 from saket_os.usage import METER, Meter
 from saket_os.video.avatar import Avatars, HeyGen
 from saket_os.video.heygen_plan import Codex, HeyGenPlan
@@ -89,6 +89,11 @@ class Workspace:
             for job, provider in self._providers.items()
             if isinstance(provider, Metered)
         }
+
+
+def reading_once(workspace: Workspace) -> Workspace:
+    """The same, for a look at many things. Not for changing what it read."""
+    return replace(workspace, store=ReadOnce(workspace.store))
 
 
 def open_workspace(mode: RunMode, process: Mapping[str, str] = os.environ) -> Workspace:

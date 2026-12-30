@@ -23,6 +23,7 @@ class DriveAccess(StrEnum):
 
 class GoogleSettings(SettingsModel):
     drive_folder: str
+    backup_folder: str
     drive_access: DriveAccess
 
     @property
