@@ -1,19 +1,19 @@
 # Status
 
-**Now:** all eight phases are on `main`, tested offline. Nothing is scheduled and nothing has been published. On `dev`, [the next stages](plan.md#the-next-stages) are under way: revisions, the visual engine and the weekly PDF work with the real services.
+**Now:** everything built so far is on `main`, merged on 2026-12-29. Nothing is scheduled and nothing has been published. Research, writing and visuals work with the real services on a Mac. The cloud, publishing and avatars still need their first live test.
 
 ## Next steps
 
 In this order. Whoever takes over, person or agent, starts at the first one that isn't done.
 
-1. **The owner reads both editions** and says which is more useful (backlog 22). The improved one is in Drive as `editions/2026-12-28`. Then they decide about the merge to `main`. Merging starts no schedule and publishes nothing: each scheduled job also needs a repository variable set to `on`.
+1. **The owner reads both editions** and says which is more useful (backlog 22). The improved one is in Drive as `editions/2026-12-28`. Each scheduled job needs a repository variable set to `on`, and none is.
 2. **Compare the X price with the console** (backlog 23), and set the OpenRouter key's own limit to $5. It is $10 now.
 3. **Google service account:** the owner follows [the research folder](SETUP.md#the-research-folder), and `uv run saket research reports` must find Muse's report and Grok's. The next ones come on 4 January 2027. What Grok calls its file, and how it writes it, is known only then.
 4. **A real recording for the video workflow:** two or three takes from the owner's phone. Editing decisions are made by Codex on the ChatGPT plan. Claude stays the provider for research and writing.
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
-6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can only be tried after the merge, with the secrets on GitHub.
+6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can be tried once the secrets are on GitHub.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
-8. **The merge to `main`:** the findings of the review are fixed, so it waits only for the owner's yes. After it come the weekly schedule and the cloud's research folder (backlog 31), which are the owner's to decide too. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
+8. **The first cloud test,** now that the merge is done: the secrets on GitHub, one run started by hand, then the weekly schedule and the cloud's research folder (backlog 31). The switches are the owner's. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
 
 Update this list in the same commit as the work.
 
