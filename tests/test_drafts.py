@@ -20,7 +20,7 @@ from saket_os.publishing.prepare import Wanted, prepare
 from saket_os.publishing.settings import load_publishing_settings
 from saket_os.research.answers import Audience, Language
 from saket_os.research.edition import run_edition
-from saket_os.research.ledger import batch_material, chosen_batch, correct
+from saket_os.research.ledger import batch_material, chosen_batch, correct, said_elsewhere
 from saket_os.research.settings import load_research_settings
 from saket_os.safe_log import PublicId, show_private
 from saket_os.visuals import commands as visuals
@@ -403,3 +403,15 @@ def test_every_command_runs_offline(
     assert main(["drafts", "script", "99"]) == 1
     assert main(["drafts", "correct", claim, "--text", " "]) == 1
     assert main(["drafts", "show", "nothing"]) == 1
+
+
+def test_only_a_claim_can_be_corrected(world: World) -> None:
+    """A source has an ID in the same file. Blank lines after an edit do no harm."""
+    path = f"editions/{MONDAY}/sources.jsonl"
+    world.store.files[path] += b"\n\n"
+    source = json.loads(world.store.text(path).splitlines()[0])
+    with pytest.raises(OwnerError, match="no claim"):
+        correct(world.workspace(), MONDAY, source["id"], "")
+    claim = source["claims"][0]["id"]
+    correct(world.workspace(), MONDAY, claim, "")
+    assert isinstance(said_elsewhere(world.workspace(), MONDAY, claim), list)

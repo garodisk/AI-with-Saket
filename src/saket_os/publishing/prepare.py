@@ -10,7 +10,7 @@ from saket_os.drafts.book import Kind, fingerprint, load_book, read_text, state_
 from saket_os.drafts.book import State as DraftState
 from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import NEWSLETTERS, invented_experiences
-from saket_os.errors import OwnerError
+from saket_os.errors import CANT_TELL, OwnerError
 from saket_os.evidence import as_material, unsupported_numbers, without_links
 from saket_os.inbox.folder import file_checksum
 from saket_os.preferences import owners_voice
@@ -308,6 +308,8 @@ def is_unchanged(workspace: Workspace, post: Post) -> bool:
     try:
         if post.origin.batch and post.origin.name != post.origin.visual:
             check_draft(workspace, post.origin)
+    except CANT_TELL:
+        raise
     except OwnerError:
         return False
     return facts_hold(workspace, post)
@@ -329,6 +331,8 @@ def facts_hold(workspace: Workspace, post: Post) -> bool:
         book = load_book(workspace.store, origin.batch)
         draft = book.find(origin.name)
         return state_of(workspace.store, book, draft, claims) is not DraftState.OUTDATED
+    except CANT_TELL:
+        raise
     except OwnerError:
         return False
 

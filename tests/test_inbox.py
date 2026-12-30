@@ -232,6 +232,38 @@ def test_a_google_doc_that_does_not_open_holds_up_nothing(
     assert len(load_log(world.store).items) == 2  # the failed one is gone
 
 
+def test_an_outage_costs_one_wait_and_the_rest_goes_on(world: World) -> None:
+    class Down(Desk):
+        tried = 0
+
+        def items(self) -> list[Item]:
+            return [
+                item.model_copy(update={"exported": True, "size": 0, "fingerprint": item.name})
+                if item.name.startswith("doc")
+                else item
+                for item in super().items()
+            ]
+
+        def fetch(self, item: Item, to: Path) -> None:
+            if item.name.startswith("doc"):
+                self.tried += 1
+                raise ServiceError("Google Drive", "couldn't send a file", 403, limited=True)
+            super().fetch(item, to)
+
+    note = "I think this is worth saying"
+    world.inbox = Down(world, doc1_txt="one", doc2_txt="two", doc3_txt="three", z_txt=note)
+    for _ in range(4):  # an outage never uses up the three tries
+        world.inbox.tried = 0
+        handle(world)
+        assert world.inbox.tried == 1
+        done = {handled.state for handled in load_log(world.store).items.values()}
+        assert State.DRAFTED in done  # in the first run already
+    states = sorted(handled.state for handled in load_log(world.store).items.values())
+    assert states == [State.DRAFTED, State.FAILED]
+    [failed] = [h for h in load_log(world.store).items.values() if h.state is State.FAILED]
+    assert failed.attempts == 0
+
+
 def test_a_google_doc_that_opens_the_second_time_is_handled_once(world: World) -> None:
     """If it opened later in the same run, it would be known by another name the next time."""
 
@@ -428,8 +460,18 @@ def test_a_download_is_tried_again_and_leaves_no_half_file(tmp_path: Path) -> No
     with pytest.raises(OwnerError, match="couldn't send a file"):
         Service(*halves).http.download("https://drive.test/1", tmp_path / "c")
     assert not (tmp_path / "c").exists()
-    with pytest.raises(OwnerError, match="403"):
-        Service(httpx.Response(403)).http.download("https://drive.test/1", tmp_path / "b")
+    reasons = {"cannotExportFile": True, "userRateLimitExceeded": False}
+    reasons["downloadQuotaExceeded"] = False
+    for reason, for_good in reasons.items():
+        body = {"error": {"code": 403, "errors": [{"reason": reason}]}}
+        for ask in ("download", "send"):
+            http = Service(httpx.Response(403, json=body)).http
+            with pytest.raises(ServiceError, match="403") as error:
+                if ask == "download":
+                    http.download("https://drive.test/1", tmp_path / "b")
+                else:
+                    http.send("GET", "https://drive.test/1")
+            assert error.value.for_good is for_good, reason
 
 
 def test_saved_links_and_notes_are_read(tmp_path: Path) -> None:

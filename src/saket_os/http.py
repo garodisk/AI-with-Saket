@@ -1,5 +1,6 @@
 """One small client for the services we have an account with. web.py reads untrusted pages."""
 
+import re
 import ssl
 import time
 from collections.abc import Callable, Mapping
@@ -13,6 +14,8 @@ import truststore
 from saket_os.errors import ServiceError, UncertainError
 
 TRY_AGAIN = {429, 500, 502, 503, 504}
+# Google says "too much" with a 403 as well, and only the reason in the answer tells it apart.
+LIMITED = re.compile(r"rate_?limit|limit_?exceeded|quota|resource_?exhausted", re.IGNORECASE)
 PIECE = 32 * 256 * 1024  # Google takes uploads in multiples of 256 KiB
 CARRY_ON = 308  # "Resume Incomplete", in Google's uploads
 LONGEST_WAIT_SECONDS = 60.0
@@ -83,7 +86,9 @@ class Http:
                     "failed, so the request may have gone through",
                     response.status_code,
                 )
-            raise ServiceError(self.service, "refused the request", response.status_code)
+            raise ServiceError(
+                self.service, "refused the request", response.status_code, _is_limited(response)
+            )
         raise AssertionError("the last attempt always returns or raises")
 
     def json(self, method: str, url: str, **options: Any) -> dict[str, Any]:
@@ -118,7 +123,7 @@ class Http:
         same, headers = "", dict(options.pop("headers", {}))
         attempt = 1
         while True:
-            status = None
+            status, limited = None, False
             there = unfinished.stat().st_size if unfinished.exists() else 0
             rest = {"Range": f"bytes={there}-", "If-Range": same} if there and same else {}
             try:
@@ -138,6 +143,9 @@ class Http:
                         unfinished.replace(to)
                         return
                     status = response.status_code
+                    if status == 403:
+                        response.read()
+                        limited = _is_limited(response)
                     if response.has_redirect_location and moves < MOST_MOVES:
                         place = str(response.url.join(response.headers["Location"]))
                         if not onward(place):
@@ -147,7 +155,7 @@ class Http:
             except (httpx.HTTPError, httpx.InvalidURL):
                 pass
             if attempt == self.attempts or (status and status not in TRY_AGAIN):
-                raise ServiceError(self.service, "couldn't send a file", status)
+                raise ServiceError(self.service, "couldn't send a file", status, limited)
             self.sleep(2.0**attempt)
             attempt += 1
 
@@ -204,6 +212,10 @@ class Http:
         asked = response.headers.get("Retry-After", "")
         wait = float(asked) if asked.isdigit() else 2.0**attempt
         return min(wait, LONGEST_WAIT_SECONDS)
+
+
+def _is_limited(response: httpx.Response) -> bool:
+    return response.status_code == 403 and bool(LIMITED.search(response.text[:5000]))
 
 
 def _arrived(response: httpx.Response) -> int:

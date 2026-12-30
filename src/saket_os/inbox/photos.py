@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from pydantic import Field
 
@@ -19,7 +20,7 @@ from saket_os.google.photos import (
     PickKind,
     Readiness,
 )
-from saket_os.inbox.folder import file_checksum, kind_of
+from saket_os.inbox.folder import Kind, file_checksum, kind_of
 from saket_os.inbox.library import MEDIA, register
 from saket_os.inbox.work import Handled, load_log
 from saket_os.research.ledger import INBOX
@@ -125,7 +126,9 @@ def _bring_one(
     if before and before.item in here:
         result.known.append(here[before.item])
         return
-    if kind_of(item.name) not in MEDIA:  # before it is fetched, so that no copy is left behind
+    video = item.kind is PickKind.VIDEO
+    # Before it is fetched. FFmpeg decides about a video, because it reads far more kinds.
+    if not video and kind_of(item.name) not in MEDIA:
         result.failed.append(f"{item.name} (this kind of file isn't supported)")
         return
     if item.readiness is Readiness.PROCESSING:
@@ -134,7 +137,7 @@ def _bring_one(
     if item.readiness is Readiness.FAILED:
         result.failed.append(f"{item.name} (Google couldn't prepare it)")
         return
-    inbox, video = workspace.open_inbox(), item.kind is PickKind.VIDEO
+    inbox = workspace.open_inbox()
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / f"picked{Path(item.name).suffix.lower()}"
         try:
@@ -156,8 +159,9 @@ def _bring_one(
             except OwnerError as error:
                 result.failed.append(f"{item.name} ({error})")
                 return
-            facts = {"taken": item.taken, "seconds": seconds}
+            facts: dict[str, Any] = {"taken": item.taken, "seconds": seconds}
             facts |= {"width": item.width, "height": item.height}
+            facts |= {"kind": Kind.CLIP} if video else {}  # its name may not say so
             added = inbox.add(file, item.name).model_copy(update=facts)
             remark = NOT_THE_ORIGINAL if video else FROM_PHOTOS
             (handled,) = register(workspace, [added], remark)

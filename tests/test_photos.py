@@ -327,17 +327,21 @@ def test_one_bad_file_never_stops_the_others(phone: World, tmp_path: Path) -> No
     work = signed_in(phone, album)
     begin(work, 6)
     done = bring_in(work)
-    assert [handled.item.name for handled in done.new] == ["good.jpg"]
+    assert [handled.item.name for handled in done.new] == ["old.avi", "good.jpg"]
+    assert done.new[0].item.kind is Kind.CLIP  # FFmpeg reads it, whatever its name
     assert [name.split()[0] for name in done.failed] == [
         "raw.dng",
         "moving.GIF",
         "gone.jpg",
         "damaged.mov",
-        "old.avi",
     ]
-    assert album.fetched == ["damaged.mov", "good.jpg"]  # nothing is fetched that can't be used
+    assert album.fetched == [
+        "damaged.mov",
+        "old.avi",
+        "good.jpg",
+    ]  # no picture it can't use
     kept = [path.name for path in (tmp_path / "inbox").rglob("*") if path.is_file()]
-    assert kept == ["good.jpg"]
+    assert sorted(kept) == ["good.jpg", "old.avi"]
     assert album.ended == 1
 
     class SignedOut(Album):

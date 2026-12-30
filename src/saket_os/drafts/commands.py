@@ -7,7 +7,7 @@ from saket_os.drafts.book import Kind, load_book, read_text, state_of
 from saket_os.drafts.from_edition import chosen_idea, usable_ideas, writer_for
 from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, DraftWriter
-from saket_os.errors import OwnerError
+from saket_os.errors import CANT_TELL, OwnerError
 from saket_os.feedback import asked_for
 from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.options import add_mode
@@ -155,11 +155,20 @@ def run_correct(options: argparse.Namespace) -> int:
         raise OwnerError("Say what the claim should say, or use --withdraw")
     said = out_and_true(workspace)
     correct(workspace, edition, options.claim, options.text or "")
-    if withdrawn := withdraw_outdated(workspace):
-        posts = "post" if withdrawn == 1 else "posts"
-        show_private(f"{withdrawn} approved {posts} rested on it and can't go out any more")
-    for post in sorted(said - out_and_true(workspace)):
-        show_private(f"{post} is already at its channel, with this fact. Change or delete it there")
+    try:
+        if withdrawn := withdraw_outdated(workspace):
+            posts = "post" if withdrawn == 1 else "posts"
+            show_private(f"{withdrawn} approved {posts} rested on it and can't go out any more")
+        for post in sorted(said - out_and_true(workspace)):
+            show_private(
+                f"{post} is already at its channel, with this fact. Change or delete it there"
+            )
+    except CANT_TELL:
+        show_private(
+            "The correction is saved, and nothing that rests on it can go out. But not every post "
+            "could be looked at, so look yourself at what is out already"
+        )
+        raise
     for name, claim in said_elsewhere(workspace, edition, options.claim):
         show_private(f"{claim} in {name} rests on the same words. Correct it too if it is wrong")
     return run_list(options)

@@ -7,7 +7,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 
 from saket_os.drafts.writing import NOT_REPORTED, PLACEHOLDER, x_length
 from saket_os.errors import OwnerError
@@ -149,8 +149,21 @@ class Post(Record):
         return self.approved_code == self.code
 
 
+# How far a post has got. What another run found out about it is never replaced by less.
+STEPS = {
+    State.PREPARED: 0,
+    State.REFUSED: 0,
+    State.SENDING: 1,
+    State.UNCERTAIN: 1,
+    State.HANDED_OVER: 2,
+    State.PUBLISHED: 3,
+    State.REMOVED: 3,
+}
+
+
 class Queue(Record):
     posts: list[Post] = Field(default_factory=list)
+    _seen: dict[str, str] = PrivateAttr(default_factory=dict)  # each post as it was read or saved
 
     def find(self, name: str) -> Post:
         for post in self.posts:
@@ -164,11 +177,42 @@ class Paused(Record):
 
 
 def load_queue(store: Store) -> Queue:
-    return load(store, QUEUE, Queue) or Queue()
+    return _as_seen(load(store, QUEUE, Queue) or Queue())
+
+
+def _as_seen(queue: Queue) -> Queue:
+    queue._seen = {post.id: post.model_dump_json() for post in queue.posts}
+    return queue
 
 
 def save_queue(store: Store, queue: Queue) -> None:
+    """Puts in only what changed here, because on GitHub another run may have saved since.
+
+    Drive has no locks. Without this, a list that was read before a post went out would bring its
+    approval back, and the post would go out again.
+    """
+    saved = {post.id: post for post in load_queue(store).posts}
+    kept = []
+    for post in queue.posts:
+        other, before = saved.pop(post.id, None), queue._seen.get(post.id)
+        changed_here = post.model_dump_json() != before
+        if other is None:
+            # Dropped by another run, unless it is new here or has gone out.
+            if before is None or (changed_here and STEPS[post.state]):
+                kept.append(post)
+            continue
+        changed_there = other.model_dump_json() != before
+        if changed_there and (not changed_here or STEPS[other.state] > STEPS[post.state]):
+            for name in Post.model_fields:  # in place, for whoever is working through the list
+                setattr(post, name, getattr(other, name))
+        elif changed_there and other.approved_code != post.approved_code:
+            post.approved_code, post.approved_at = "", None  # both changed it, so ask again
+        kept.append(post)
+    # What is left was made by another run, or was dropped here. One that went out stays.
+    kept += [p for p in saved.values() if p.id not in queue._seen or STEPS[p.state]]
+    queue.posts = kept
     save(store, QUEUE, queue)
+    _as_seen(queue)
 
 
 @contextmanager

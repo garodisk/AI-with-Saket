@@ -36,7 +36,9 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 38 | 2026-12-29 | A recording that came from Photos and the same one from Drive are two different files, so they aren't recognized as copies |
 | 39 | 2026-12-29 | `newsletter to-drive` takes about five minutes, because it copies about 150 small files one after another |
 | 43 | 2026-12-29 | A correction reaches every edition of its week, but not other weeks. The same fact in an older edition is corrected there |
-| 44 | 2026-12-29 | Sending has its own queue on GitHub, so it can write the list of posts at the same moment as a content command. Wait for one to end before you start the other |
+| 44 | 2026-12-29 | Sending has its own queue on GitHub, so it can overlap with a command that changes the list of posts. Each puts in only its own changes, and a send looks again just before a post goes out. Because Drive has no locks, about a second is left in which one can still miss the other. A send corrects that when it saves again |
+| 52 | 2026-12-29 | If HeyGen's API accepts a video and then fails to make it, the estimate stays counted in the month. Whether HeyGen charges for that isn't known, so it counts as spent. If its bill says no, raise the limit for that month |
+| 53 | 2026-12-29 | A Google Doc that couldn't be opened three times is still asked for in each run. That is one small request, and it is how the Doc comes in once you have shared it properly |
 | 45 | 2026-12-29 | Only `publishing` is checked for its locks before it is used. Nothing checks `production`, or that `main` is protected |
 | 46 | 2026-12-29 | Avatar orders have no lock across computers. Order from one Mac only |
 | 47 | 2026-12-29 | After a week with four or more editions, "earlier themes" repeats that one week |

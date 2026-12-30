@@ -122,7 +122,8 @@ class Handler:
             if self._is_open(log.items.get(item.fingerprint))
         }
         # New things first, so that one that keeps failing can't hold them up.
-        order = sorted(waiting.items(), key=lambda pair: pair[0] in log.items)
+        # What couldn't be read comes last: if that was an outage, the run ends there.
+        order = sorted(waiting.items(), key=lambda p: (p[0] in self.unread, p[0] in log.items))
         done: Counter[State] = Counter()
         for key, item in order[: self.settings.most_items_per_run]:
             earlier = log.items.get(key)
@@ -161,14 +162,17 @@ class Handler:
 
     def _with_text_read(self, items: Sequence[Item], log: Log) -> list[Item]:
         """Gives each Google Doc the fingerprint of its words. An empty one hasn't arrived yet."""
-        found = []
+        found, out_of_service = [], False
         for item in items:
             if item.exported:
                 if item.fingerprint not in log.documents:
+                    if out_of_service:
+                        continue  # each would wait as long again. The next run reads them
                     try:
                         text = self._words_of(item).strip()
                     except (OwnerError, UnicodeDecodeError) as error:
                         self.unread[item.fingerprint] = error  # it fails in its turn, by itself
+                        out_of_service = is_out_of_service(error)
                         found.append(item)
                         continue
                     if not text:

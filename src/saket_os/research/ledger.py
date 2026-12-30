@@ -226,8 +226,7 @@ def corrected(store: Store, batch: str, claims: list[Claim]) -> dict[str, Claim]
 
 def correct(workspace: Workspace, batch: str, claim: str, text: str) -> None:
     """Changes a claim, or withdraws it if the text is empty. The files stay as they were."""
-    ledger = workspace.store.read(f"{home(batch)}/sources.jsonl") or b""
-    if f'"id":"{claim}"' not in ledger.decode():
+    if claim not in _claims_in(workspace.store, batch):
         raise OwnerError(f"{batch} has no claim with that ID")
     corrections = load(workspace.store, _path(batch), Corrections) or Corrections()
     corrections.claims[claim] = Correction(text=text.strip(), at=workspace.now())
@@ -257,5 +256,8 @@ def said_elsewhere(workspace: Workspace, batch: str, claim: str) -> list[tuple[s
 def _claims_in(store: Store, batch: str) -> dict[str, tuple[str, str]]:
     """Each claim's page and the words it was taken from, before any correction."""
     content = store.read(f"{home(batch)}/sources.jsonl") or b""
-    lines = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
-    return {claim.id: (line.id, normalized(claim.quote)) for line in lines for claim in line.claims}
+    return {
+        claim.id: (line.id, normalized(claim.quote))
+        for line in ledger_lines(content.decode())
+        for claim in line.claims
+    }

@@ -14,6 +14,7 @@ import pytest
 
 from saket_os.cli import main
 from saket_os.drafts import commands as drafts
+from saket_os.drafts.book import load_book
 from saket_os.errors import OwnerError, ServiceError, UncertainError
 from saket_os.evidence import REMOVED
 from saket_os.made_up.media import made_up_recording
@@ -31,6 +32,7 @@ from saket_os.publishing.buffer import (
     the_channel,
 )
 from saket_os.publishing.by_hand import as_page
+from saket_os.publishing.outdated import out_and_true, withdraw_outdated
 from saket_os.publishing.posts import Post, Public, State, load_queue, problems, save_queue
 from saket_os.publishing.prepare import suggest_text
 from saket_os.publishing.settings import (
@@ -41,14 +43,15 @@ from saket_os.publishing.settings import (
     load_publishing_settings,
 )
 from saket_os.research.edition import run_edition
-from saket_os.research.ledger import correct
+from saket_os.research.ledger import batch_material, correct
 from saket_os.research.settings import load_research_settings
 from saket_os.settings import RunMode
 from saket_os.video.commands import home, media_from, new_project, render
 from saket_os.video.settings import load_video_settings
+from saket_os.workspace import Workspace
 from tests.test_providers import Service as Connection
 from tests.test_research import SOURCES
-from tests.world import PowerCutError, World
+from tests.world import MemoryStore, PowerCutError, World
 
 X_DRAFT = "x-2026-12-28-x-1"
 
@@ -890,6 +893,104 @@ def test_the_channels_command_shows_what_buffer_has(
     studio.desk.connected = False
     assert studio.run("channels") == 0
     assert re.search(r"twitter: Twitter \(must be connected again\)", capsys.readouterr().out)
+
+
+def test_a_run_that_read_the_list_earlier_does_not_bring_an_approval_back(studio: Studio) -> None:
+    """Two runs on GitHub: a command read the list, then a post went out, then it saves."""
+    name = studio.approved()
+    store = studio.world.store
+    earlier = load_queue(store)
+    assert studio.run("prepare", "x-2", "--channel", "x") == 0
+    assert studio.run("send", name) == 0
+    earlier.posts[0].problem = "it looked at this one"  # also if it changed the same post
+    save_queue(store, earlier)
+    assert [post.state for post in studio.posts()] == [State.HANDED_OVER, State.PREPARED]
+    assert studio.run("send") == 0
+    assert len(studio.desk.posts) == 1
+    assert earlier.posts[0].state is State.HANDED_OVER  # and the run itself knows now
+
+
+def test_two_runs_that_change_one_post_ask_again(studio: Studio) -> None:
+    name = studio.approved()
+    store = studio.world.store
+    sending = load_queue(store)
+    assert studio.run("change", name, "--text", "New words") == 0
+    sending.find(name).uploaded["a"] = "asset-1"
+    save_queue(store, sending)
+    assert not studio.post(name).approved_code
+    sending = load_queue(store)
+    sending.find(name).uploaded["b"] = "asset-2"
+    assert studio.run("drop", name) == 0
+    save_queue(store, sending)
+    assert studio.posts() == []
+
+
+class Unreachable(MemoryStore):
+    """Drive, on a day when it doesn't give one kind of file."""
+
+    broken = ""
+
+    def read(self, path: str) -> bytes | None:
+        if self.broken and path.endswith(self.broken):
+            raise ServiceError("Google Drive", "refused the request", 503)
+        return super().read(path)
+
+
+def test_an_outage_ends_no_approval_and_calls_nothing_wrong(
+    studio: Studio, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = studio.approved()
+    studio.world.store = store = Unreachable(studio.world.store.files)
+    store.broken = "sources.jsonl"
+    with pytest.raises(ServiceError):
+        withdraw_outdated(studio.world.workspace())
+    assert studio.run("list") == 1
+    assert "has changed" not in capsys.readouterr().out
+    assert studio.run("send", name) == 1  # it can't be checked, so it isn't sent
+    assert not studio.desk.posts
+    store.broken = ""
+    book = store.files["drafts/2026-12-28/drafts.json"]
+    store.files["drafts/2026-12-28/drafts.json"] = b"{"
+    with pytest.raises(OwnerError, match="damaged"):
+        withdraw_outdated(studio.world.workspace())
+    store.files["drafts/2026-12-28/drafts.json"] = book
+    assert studio.post(name).approved
+    assert studio.run("send", name) == 0
+    assert len(studio.desk.posts) == 1
+    store.broken = "sources.jsonl"  # nor does it call a post wrong that is out already
+    with pytest.raises(ServiceError):
+        out_and_true(studio.world.workspace())
+
+
+def test_a_correction_is_saved_even_if_the_posts_cannot_be_looked_at(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    studio.approved()
+    [claim, *_] = load_book(studio.world.store, "2026-12-28").find("x-1").latest.claims
+
+    def refused(_workspace: Workspace) -> int:
+        raise ServiceError("Google Drive", "refused the request", 503)
+
+    monkeypatch.setattr(drafts, "withdraw_outdated", refused)
+    assert main(["drafts", "correct", claim, "--withdraw"]) == 1
+    assert "The correction is saved" in capsys.readouterr().out
+    assert claim not in batch_material(studio.world.store, "2026-12-28").claims
+
+
+def test_a_long_list_reads_each_file_once(studio: Studio) -> None:
+    for number in range(1, 5):
+        studio.approved(f"x-2026-12-28-x-{number}")
+    assert studio.run("send") == 0
+    read: list[str] = []
+
+    class Counting(MemoryStore):
+        def read(self, path: str) -> bytes | None:
+            read.append(path)
+            return super().read(path)
+
+    studio.world.store = Counting(studio.world.store.files)
+    assert len(out_and_true(studio.world.workspace())) == 4
+    assert read.count("editions/2026-12-28/sources.jsonl") == 1
 
 
 def test_a_list_shows_an_approval_only_while_it_counts(

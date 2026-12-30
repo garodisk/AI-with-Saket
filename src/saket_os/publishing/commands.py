@@ -34,7 +34,7 @@ from saket_os.safe_log import Event, OwnersName, log, log_error, show_private
 from saket_os.settings import RunMode
 from saket_os.store import save
 from saket_os.video.deliver import note_approvals
-from saket_os.workspace import Workspace, open_workspace
+from saket_os.workspace import Workspace, open_workspace, reading_once
 
 WENT_WRONG = {State.UNCERTAIN, State.REFUSED, State.PREPARED, State.SENDING}
 
@@ -203,7 +203,7 @@ def _show(workspace: Workspace, post: Post) -> None:
 
 
 def run_list(options: argparse.Namespace) -> int:
-    workspace = open_workspace(options.mode)
+    workspace = reading_once(open_workspace(options.mode))
     for post in load_queue(workspace.store).posts:
         holds = not is_open(post) or not post.approved or is_unchanged(workspace, post)
         _log(post, holds)

@@ -3,6 +3,7 @@
 import argparse
 import io
 import json
+from contextlib import nullcontext
 
 import pytest
 from PIL import Image
@@ -11,6 +12,7 @@ from saket_os.analytics.results import place_of
 from saket_os.analytics.settings import Where
 from saket_os.cli import main
 from saket_os.errors import OwnerError, ServiceError
+from saket_os.publishing import commands
 from saket_os.publishing.buffer import post_input
 from saket_os.publishing.pictures import how_many, opening_of
 from saket_os.publishing.posts import Picture, Post, Queue, State, load_queue, problems
@@ -122,6 +124,26 @@ def test_another_order_is_another_post(told: Studio) -> None:
     turned = list(reversed(post.public.pictures))
     other = post.model_copy(update={"public": post.public.model_copy(update={"pictures": turned})})
     assert other.code != post.code
+
+
+@pytest.mark.parametrize("command", [("change", STORY, "--text", "New words"), ("drop", STORY)])
+def test_a_post_that_is_withdrawn_during_its_upload_is_not_sent(
+    told: Studio, monkeypatch: pytest.MonkeyPatch, command: tuple[str, ...]
+) -> None:
+    """On GitHub the other command runs on another computer, so no lock stops it."""
+    assert told.run("prepare", "story-1", "--channel", "instagram") == 0
+    approve(told, STORY)
+    monkeypatch.setattr(commands, "alone", lambda _local: nullcontext())
+
+    def other_run() -> None:
+        told.desk.meanwhile = lambda: None
+        assert told.run(*command) == 0
+
+    told.desk.meanwhile = other_run
+    told.run("send")
+    assert told.desk.uploads
+    assert not told.desk.posts
+    assert not any(post.approved_code for post in told.posts())
 
 
 def test_pictures_that_arrived_are_not_uploaded_again(told: Studio) -> None:
