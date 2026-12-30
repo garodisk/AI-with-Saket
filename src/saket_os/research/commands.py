@@ -24,7 +24,7 @@ from saket_os.research.edition import (
 )
 from saket_os.research.estimate import estimate
 from saket_os.research.outside import about_what, day_in, names, posts_in, save_export
-from saket_os.research.refresh import late_reports, refresh
+from saket_os.research.refresh import NothingNewError, late_reports, refresh
 from saket_os.research.reports import day_of, subject, wanted, words_in, words_of
 from saket_os.research.settings import (
     ResearchSettings,
@@ -142,14 +142,14 @@ def run_research(options: argparse.Namespace) -> int:
             scheduled=options.scheduled,
             revision=options.new_revision,
         )
+        _log(outcome, manifest)
+        if outcome in (Outcome.ALREADY_DELIVERED, Outcome.LATE_ADDITIONS):
+            _add_late_reports(workspace, manifest.week)
     except Exception as error:
         if options.last_try:
             name = revision_name(workspace, edition) if options.new_revision else edition.id
             report_failure(workspace, name, _reason(error))
         raise
-    _log(outcome, manifest)
-    if outcome in (Outcome.ALREADY_DELIVERED, Outcome.LATE_ADDITIONS):
-        _add_late_reports(workspace, manifest.week)
     show_used(workspace.accounts())
     if outcome is Outcome.NO_EVIDENCE:
         if options.last_try or not options.scheduled:
@@ -166,6 +166,8 @@ def _add_late_reports(workspace: Workspace, week: str) -> None:
     if late := late_reports(workspace, settings, week):
         try:
             _log(Outcome.REFRESHED, refresh(workspace, settings, load_sources(), late))
+        except NothingNewError:
+            pass  # a report without anything to use is no reason for the run to fail
         finally:
             withdraw_outdated(workspace)
 

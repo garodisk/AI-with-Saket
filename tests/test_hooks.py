@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -100,3 +101,54 @@ def test_passing_checks_let_the_turn_end(project: Path) -> None:
     (project / "Makefile").write_text("quick:\n\t@true\n")
     run = run_hook("check_on_stop.py", {"stop_hook_active": False}, project)
     assert (run.returncode, run.stdout) == (0, "")
+
+
+# What Claude Code asks the owner about. Its rules use `*` for any text.
+
+
+def is_asked(command: str) -> bool:
+    rules = json.loads((HOOKS.parent / "settings.json").read_text())["permissions"]["ask"]
+    patterns = [rule.removeprefix("Bash(").removesuffix(")") for rule in rules]
+    return any(re.fullmatch(re.escape(p).replace(r"\*", ".*"), command) for p in patterns)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run saket video avatar script-1 --approve-credits 15",
+        "uv run saket video avatar script-1 --approve-credits 15 --mode dry-run",
+        "uv run saket video avatar script-1 --mode production --approve-credits=15",
+        "uv run saket video avatar --approve-usd 2 script-1 --mode production",
+        "uv run saket publish approve x-1 --code 12345678 --mode production",
+        "uv run saket publish send --mode=production x-1",
+        "uv run saket cloud start publish send x-1 --code 12345678",
+        "uv run saket research refresh x --paid --mode production",
+        "uv run saket research x --searches 5 --mode dry-run",
+        "uv run saket research to-drive 2026-12-28",
+        "uv run saket newsletter to-drive 2026-12-28",
+        "git push origin main",
+        "git push origin dev:main",
+        "git push --force origin HEAD:refs/heads/main",
+        "git merge dev",
+        "gh pr merge 12",
+    ],
+)
+def test_spending_publishing_and_main_are_asked_about(command: str) -> None:
+    assert is_asked(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run saket video avatar script-1 --mode production",
+        "uv run saket video avatar --choices",
+        "uv run saket publish list --mode production",
+        "uv run saket research refresh x --mode production",
+        "uv run saket research x --mode production",
+        "uv run saket cloud start newsletter show",
+        "git push origin dev",
+        "make check",
+    ],
+)
+def test_ordinary_work_is_not_asked_about(command: str) -> None:
+    assert not is_asked(command)

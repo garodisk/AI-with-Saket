@@ -14,6 +14,7 @@ from typing import Any, Protocol
 from saket_os.errors import NotSentError, OwnerError, ServiceError, UncertainError
 from saket_os.evidence import Record
 from saket_os.http import Http
+from saket_os.spending import Account, SetAside
 from saket_os.store import LocalStore, load, save
 from saket_os.usage import Line, Meter, Paid
 from saket_os.video.settings import AvatarSettings, Through
@@ -172,6 +173,7 @@ class Orders:
     now: Callable[[], datetime]
     sleep: Callable[[float], None] = time.sleep
     meter: Meter | None = None
+    account: Account | None = None  # this month's money, for the API
 
     def name_of(self, script: str) -> str:
         chosen = f"{self.settings.avatar_id}\n{self.settings.voice_id}\n{script}"
@@ -190,14 +192,23 @@ class Orders:
         """Orders the video if that was approved, waits for it and brings it here."""
         name = self.name_of(script)
         order = self.find(script)
-        new = order is None or order.state is OrderState.REFUSED
+        if order and order.state is OrderState.READY and not self.file(name).exists():
+            # Only its copy is gone. What it used was counted when it was made.
+            update = {"state": OrderState.ORDERED, "credits_before": None}
+            order = order.model_copy(update=update)
+        open_one = order and order.state in (OrderState.SENDING, OrderState.ORDERED)
+        if order and open_one and order.unit != self.settings.unit:
+            raise OwnerError(
+                f"This video was ordered for {order.unit}, and `through` in config/video.toml says "
+                f"{self.settings.unit} now. Set it back to finish that order first"
+            )
+        new, aside = order is None or order.state is OrderState.REFUSED, None
         if order is None or order.state is OrderState.REFUSED:
             self._check(script, approved)
             left, price = self.avatars.credits_left(), estimate(script, self.settings)[1]
-            if self.settings.through is Through.PLAN and left is not None and left < price:
-                raise OwnerError(
-                    f"Your HeyGen plan has {left} credits left, and this needs {price}"
-                )
+            self._check_means(left, price)
+            if self.account and self.settings.through is Through.API:
+                aside = self.account.set_aside(Decimal(str(price)))
             attempt = order.attempt + 1 if order else 1
             order = Order(
                 state=OrderState.SENDING,
@@ -210,7 +221,7 @@ class Orders:
             )
             save(self.store, self._path(name), order)
         if order.state is OrderState.SENDING:
-            order = self._send(name, order, script, new)
+            order = self._send(name, order, script, new, aside)
         if order.state is OrderState.ORDERED:
             order = self._wait(name, order)
         return self.file(name)
@@ -236,7 +247,26 @@ class Orders:
         if price > settings.most:
             raise OwnerError(f"The estimate is {price} {unit}, more than max_{unit}_per_video")
 
-    def _send(self, name: str, order: Order, script: str, new: bool) -> Order:
+    def _check_means(self, left: int | None, price: float) -> None:
+        """What can't be known counts as not there, so that nothing is bought by mistake."""
+        if self.settings.through is Through.PLAN:
+            if left is None:
+                raise OwnerError(
+                    "HeyGen doesn't say how many credits are left. Nothing was ordered"
+                )
+            if left < price:
+                raise OwnerError(
+                    f"Your HeyGen plan has {left} credits left, and this needs {price}"
+                )
+            return
+        if self.account is None:
+            raise OwnerError("There is no monthly limit for heygen, so nothing was ordered")
+        if self.account.limit - self.account.spent < Decimal(str(price)):
+            raise OwnerError("This month's limit for heygen doesn't allow this video")
+
+    def _send(
+        self, name: str, order: Order, script: str, new: bool, aside: SetAside | None
+    ) -> Order:
         if not new:
             if video := self.avatars.find(order.key):
                 return self._ordered(name, order, video)
@@ -265,6 +295,8 @@ class Orders:
             if new and refused:
                 order = order.model_copy(update={"state": OrderState.REFUSED})
                 save(self.store, self._path(name), order)
+                if self.account and aside:
+                    self.account.correct(aside, Decimal(0))
             raise
         return self._ordered(name, order, video)
 

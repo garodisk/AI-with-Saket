@@ -18,7 +18,7 @@ from saket_os.inbox.library import NEEDS_CONVERTING, brought_here, mark_used, na
 from saket_os.made_up.media import made_up_recording
 from saket_os.options import add_mode
 from saket_os.research.ledger import batch_material, chosen_batch
-from saket_os.safe_log import Event, PublicId, log, show_private
+from saket_os.safe_log import Event, OwnersName, PublicId, log, show_private
 from saket_os.settings import Job, RunMode
 from saket_os.speech import Word
 from saket_os.store import save
@@ -177,14 +177,14 @@ def render(
 
 def _deliver(workspace: Workspace, project: Project) -> None:
     newest = deliver(workspace, project).latest
-    log(Event.VIDEO, project=PublicId(project.name), delivered=newest)
+    log(Event.VIDEO, project=OwnersName(project.name), delivered=newest)
     show_private(workspace.store.link(f"{place_of(project.name)}/v{newest}"))
 
 
 def _announce(workspace: Workspace, project: Project, version: Version) -> None:
     log(
         Event.VIDEO,
-        project=PublicId(project.name),
+        project=OwnersName(project.name),
         version=version.number,
         seconds=version.rendered.seconds if version.rendered else 0,
         cuts=len(version.cuts),
@@ -370,7 +370,7 @@ def run_add(options: argparse.Namespace) -> int:
     save_project(workspace.local, project)
     if chosen.inbox:
         mark_used(workspace, [chosen.inbox], project.name)
-    log(Event.VIDEO, project=PublicId(project.name), files=len(project.media))
+    log(Event.VIDEO, project=OwnersName(project.name), files=len(project.media))
     if workspace.mode is RunMode.PRODUCTION and any(v.rendered for v in project.versions):
         _deliver(workspace, project)  # the next change may be asked for on another computer
     return 0
@@ -435,7 +435,7 @@ def run_list(options: argparse.Namespace) -> int:
     for project in [opened(workspace, name) for name in all_names(workspace)]:
         log(
             Event.VIDEO,
-            project=PublicId(project.name),
+            project=OwnersName(project.name),
             versions=len(project.versions),
             seconds=project.latest.rendered.seconds if project.latest.rendered else 0,
             finished=project.latest.rendered is not None,
@@ -490,7 +490,14 @@ def run_avatar(options: argparse.Namespace) -> int:
     if state_of(workspace.store, book, draft, claims) is State.OUTDATED:
         raise OwnerError("A fact in this script was corrected. Make the script again first")
     script = spoken_script(read_text(workspace.store, book, draft))
-    orders = Orders(workspace.paid, avatars, chosen, workspace.now, meter=workspace.meter)
+    orders = Orders(
+        workspace.paid,
+        avatars,
+        chosen,
+        workspace.now,
+        meter=workspace.meter,
+        account=workspace.account("heygen"),
+    )
     if orders.find(script) is None:
         seconds, price = estimate(script, chosen)
         show_private(script)
@@ -508,5 +515,5 @@ def run_avatar(options: argparse.Namespace) -> int:
         project = new_project(workspace, source, name, settings)
         render(workspace, project, project.latest, settings)
     else:
-        log(Event.VIDEO, project=PublicId(name), already_made=True)
+        log(Event.VIDEO, project=OwnersName(name), already_made=True)
     return 0

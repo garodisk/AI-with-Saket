@@ -123,12 +123,13 @@ class GooglePhotos:
         )
 
     def _download(self, item: Picked, to: Path) -> None:
-        place = urlsplit(item.address)
-        if place.scheme != "https" or not (place.hostname or "").endswith(FILE_HOST):
+        if not _is_googles(item.address):
             raise ServiceError("Google Photos", "gave an address that isn't Google's")
         # "=d" is the photo as it was taken, without its place. "=dv" is Google's copy of a video.
         ending = "=dv" if item.kind is PickKind.VIDEO else "=d"
-        self.http.download(item.address + ending, to, headers=self.access.headers())
+        self.http.download(
+            item.address + ending, to, onward=_is_googles, headers=self.access.headers()
+        )
 
     def _ask(self, method: str, path: str, session: bool = False, **options: Any) -> dict[str, Any]:
         headers = self.access.headers()
@@ -143,6 +144,12 @@ class GooglePhotos:
                     "`saket google sign-in --photos`. docs/SETUP.md has the steps"
                 ) from None
             raise
+
+
+def _is_googles(address: str) -> bool:
+    """Our sign-in goes along, so it must be a place where only Google keeps files."""
+    place = urlsplit(address)
+    return place.scheme == "https" and (place.hostname or "").endswith(FILE_HOST)
 
 
 def _seconds(text: Any, otherwise: float) -> float:

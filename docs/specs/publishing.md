@@ -39,6 +39,7 @@ Instagram, YouTube and X go through Buffer. LinkedIn and Substack are posted by 
 **What a post must pass before it can be prepared or sent:**
 
 - No open `[Your take: …]` or `[figure removed]` is left in it.
+- What it rests on can be read. After an outage or with a damaged file nothing is sent, and no approval ends because of it.
 - Its draft isn't outdated. A video's files are the ones that were rendered.
 - Its figures were said in the video, if a model wrote the text.
 - It fits the channel: length, a video or pictures where they are needed, the number of pictures, alt text for each, their shape for Instagram, and a title for YouTube.

@@ -13,7 +13,7 @@ import pytest
 
 from saket_os.cli import main
 from saket_os.drafts.commands import writer_for
-from saket_os.errors import OwnerError
+from saket_os.errors import OwnerError, ServiceError
 from saket_os.google.sign_in import Access
 from saket_os.http import Http
 from saket_os.inbox import commands
@@ -198,6 +198,95 @@ def test_a_google_doc_is_known_by_its_words(world: World) -> None:
     assert handle(world) == {}
 
 
+@pytest.mark.parametrize(
+    "refusal", [OwnerError("no"), ServiceError("Google Drive", "couldn't send a file", 403)]
+)
+def test_a_google_doc_that_does_not_open_holds_up_nothing(
+    world: World, refusal: OwnerError
+) -> None:
+    class Docs(Desk):
+        shut = 1000  # how often it still fails
+
+        def items(self) -> list[Item]:
+            return [
+                item.model_copy(update={"exported": True, "size": 0, "fingerprint": item.name})
+                if item.name.startswith("a")
+                else item
+                for item in super().items()
+            ]
+
+        def fetch(self, item: Item, to: Path) -> None:
+            if item.name.startswith("a") and self.shut:
+                self.shut -= 1
+                raise refusal
+            super().fetch(item, to)
+
+    world.inbox = Docs(world, a_txt="I think Docs are fine", b_txt="I think this is worth saying")
+    assert handle(world) == {State.DRAFTED: 1, State.FAILED: 1}
+    assert handle(world) == handle(world) == {State.FAILED: 1}
+    assert "failed: 1" in world.mail.sent[-1][1]  # after three tries the owner hears of it
+    assert handle(world) == {}
+    world.inbox.shut = 0
+    assert handle(world) == {State.DRAFTED: 1}
+    assert handle(world) == {}
+    assert len(load_log(world.store).items) == 2  # the failed one is gone
+
+
+def test_an_outage_costs_one_wait_and_the_rest_goes_on(world: World) -> None:
+    class Down(Desk):
+        tried = 0
+
+        def items(self) -> list[Item]:
+            return [
+                item.model_copy(update={"exported": True, "size": 0, "fingerprint": item.name})
+                if item.name.startswith("doc")
+                else item
+                for item in super().items()
+            ]
+
+        def fetch(self, item: Item, to: Path) -> None:
+            if item.name.startswith("doc"):
+                self.tried += 1
+                raise ServiceError("Google Drive", "couldn't send a file", 403, limited=True)
+            super().fetch(item, to)
+
+    note = "I think this is worth saying"
+    world.inbox = Down(world, doc1_txt="one", doc2_txt="two", doc3_txt="three", z_txt=note)
+    for _ in range(4):  # an outage never uses up the three tries
+        world.inbox.tried = 0
+        handle(world)
+        assert world.inbox.tried == 1
+        done = {handled.state for handled in load_log(world.store).items.values()}
+        assert State.DRAFTED in done  # in the first run already
+    states = sorted(handled.state for handled in load_log(world.store).items.values())
+    assert states == [State.DRAFTED, State.FAILED]
+    [failed] = [h for h in load_log(world.store).items.values() if h.state is State.FAILED]
+    assert failed.attempts == 0
+
+
+def test_a_google_doc_that_opens_the_second_time_is_handled_once(world: World) -> None:
+    """If it opened later in the same run, it would be known by another name the next time."""
+
+    class Slow(Desk):
+        tries = 0
+
+        def items(self) -> list[Item]:
+            about = {"exported": True, "size": 0, "fingerprint": "doc 1"}
+            return [item.model_copy(update=about) for item in super().items()]
+
+        def fetch(self, item: Item, to: Path) -> None:
+            self.tries += 1
+            if self.tries == 1:
+                raise ServiceError("Google", "didn't answer")
+            super().fetch(item, to)
+
+    world.inbox = Slow(world, a_txt="I think Docs are fine")
+    assert handle(world) == {State.FAILED: 1}
+    assert handle(world) == {State.DRAFTED: 1}
+    assert handle(world) == {}
+    assert len(load_log(world.store).items) == 1
+
+
 def test_a_video_link_is_watched(world: World) -> None:
     world.inbox = Desk(world, a_txt="https://youtu.be/abc123?si=tracking")
     assert handle(world) == {State.DRAFTED: 1}
@@ -371,8 +460,18 @@ def test_a_download_is_tried_again_and_leaves_no_half_file(tmp_path: Path) -> No
     with pytest.raises(OwnerError, match="couldn't send a file"):
         Service(*halves).http.download("https://drive.test/1", tmp_path / "c")
     assert not (tmp_path / "c").exists()
-    with pytest.raises(OwnerError, match="403"):
-        Service(httpx.Response(403)).http.download("https://drive.test/1", tmp_path / "b")
+    reasons = {"cannotExportFile": True, "userRateLimitExceeded": False}
+    reasons["downloadQuotaExceeded"] = False
+    for reason, for_good in reasons.items():
+        body = {"error": {"code": 403, "errors": [{"reason": reason}]}}
+        for ask in ("download", "send"):
+            http = Service(httpx.Response(403, json=body)).http
+            with pytest.raises(ServiceError, match="403") as error:
+                if ask == "download":
+                    http.download("https://drive.test/1", tmp_path / "b")
+                else:
+                    http.send("GET", "https://drive.test/1")
+            assert error.value.for_good is for_good, reason
 
 
 def test_saved_links_and_notes_are_read(tmp_path: Path) -> None:

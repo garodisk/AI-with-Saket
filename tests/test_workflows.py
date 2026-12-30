@@ -30,7 +30,9 @@ def test_secrets_are_only_used_from_main_and_only_ours(path: Path) -> None:
     text = path.read_text()
     assert "environment: production" in text
     assert "github.ref == 'refs/heads/main'" in text
-    assert "cancel-in-progress: false" in text
+    jobs = text.count("runs-on:")
+    assert text.count("cancel-in-progress: false") == text.count("queue: max") >= 1
+    assert text.count("group: drive") in (1, jobs - 1)  # all but sending, or the whole workflow
     assert set(re.findall(r"secrets\.(\w+)", text)) <= {setting.value for setting in Setting}
 
 
@@ -57,6 +59,14 @@ def test_the_daily_analytics_run_comes_after_the_report_time() -> None:
     found = re.search(r'cron: "(\d+) (\d+) \* \* \*"', text)
     assert found
     assert time(int(found[2]), int(found[1])) > load_analytics_settings().report_time
+
+
+def test_only_the_job_that_sends_can_upload_a_video() -> None:
+    """Whatever else runs has no reviewer, so it gets no key that only publishing needs."""
+    for path in WITH_SECRETS:
+        for job in re.split(r"\n  (?=\w+:\n    if:)", path.read_text().split("\njobs:")[1]):
+            if "SAKET_YOUTUBE_UPLOAD_TOKEN" in job:
+                assert "environment: publishing" in job
 
 
 def test_the_checks_use_no_secrets() -> None:

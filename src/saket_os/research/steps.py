@@ -281,7 +281,7 @@ def find_discussions(
             instructions=instructions(
                 "discussions", since=since.date(), until=until.date(), limit=limit
             ),
-            evidence=as_material(known_posts=[source.text[:200] for source in known]),
+            evidence=as_material(known_posts=[s.text[:200] for s in known if s.is_open]),
             output=Discussions,
             x_search=_days(since, until),
         ),

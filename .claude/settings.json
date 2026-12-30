@@ -1,6 +1,17 @@
 {
   "permissions": {
-    "ask": ["Bash(git push origin main*)", "Bash(git merge *)", "Bash(gh pr merge *)", "Bash(*saket publish approve*production*)", "Bash(*saket publish send*production*)", "Bash(*saket video avatar*approve-usd*production*)"],
+    "ask": [
+      "Bash(git push*main*)",
+      "Bash(git merge *)",
+      "Bash(*gh pr merge*)",
+      "Bash(*publish approve*production*)",
+      "Bash(*publish send*production*)",
+      "Bash(*cloud start*publish send*)",
+      "Bash(*video avatar*--approve-*)",
+      "Bash(*research refresh*--pa*)",
+      "Bash(*research x*--s*)",
+      "Bash(* to-drive*)"
+    ],
     "deny": ["Read(./.env)", "Edit(./.env)"]
   },
   "hooks": {

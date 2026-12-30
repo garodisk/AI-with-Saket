@@ -21,16 +21,16 @@ on:
 permissions:
   contents: read
 
-# One at a time. Drive has no locks of its own.
-concurrency:
-  group: operate
-  cancel-in-progress: false
-
 jobs:
   content:
     if: github.ref == 'refs/heads/main' && inputs.job == 'content'
     runs-on: ubuntu-latest
     environment: production
+    # The same queue as every other workflow that writes to Drive, which has no locks of its own.
+    concurrency:
+      group: drive
+      queue: max
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +59,11 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.job == 'media'
     runs-on: ubuntu-latest
     environment: production
+    # The same queue as every other workflow that writes to Drive, which has no locks of its own.
+    concurrency:
+      group: drive
+      queue: max
+      cancel-in-progress: false
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,11 +90,20 @@ jobs:
           SAKET_DRIVE_INBOX_FOLDER: ${{ secrets.SAKET_DRIVE_INBOX_FOLDER }}
         run: uv run --no-sync saket cloud run
 
-  # The environment "publishing" waits for the owner's own yes on GitHub before this starts.
+  # The environment "publishing" waits for the owner's own yes on GitHub before this starts. GitHub
+  # makes a missing environment by itself, without that. So the program looks, and refuses.
   send:
     if: github.ref == 'refs/heads/main' && inputs.job == 'send'
     runs-on: ubuntu-latest
     environment: publishing
+    # A queue of its own, so that waiting for the owner's yes holds up nothing else.
+    concurrency:
+      group: publishing
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read # to see that the environment really asks the owner
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,6 +114,7 @@ jobs:
 
       - name: Send what was approved
         env:
+          GH_TOKEN: ${{ github.token }}
           SAKET_BUFFER_API_KEY: ${{ secrets.SAKET_BUFFER_API_KEY }}
           SAKET_YOUTUBE_UPLOAD_TOKEN: ${{ secrets.SAKET_YOUTUBE_UPLOAD_TOKEN }}
           SAKET_GOOGLE_CLIENT_ID: ${{ secrets.SAKET_GOOGLE_CLIENT_ID }}

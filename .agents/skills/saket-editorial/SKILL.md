@@ -18,6 +18,7 @@ Read `../saket/SKILL.md` first, if you haven't in this conversation: it says whi
 | Their view in the newsletter | `newsletter take "<their exact words>"`, with `--on story-2` for one story and `--exact` if they want it word for word. Show the result and ask if it is what they meant |
 | A change to the newsletter | `newsletter show` lists the parts. `newsletter revise <part> "<what they asked>"`, one part at a time. Another picture: `newsletter illustrate <part> diagram` |
 | A practice newsletter in Drive | `newsletter to-drive <edition>`, without `--mode`. For a phone, link the PDF preview |
+| Their own edits in `newsletter.md` packed | `newsletter pack` |
 | To publish the newsletter | It is done by hand: `how-to-publish.md` in its newest folder has the steps |
 
 Never write a view or an experience for them. Where a text has `[Your take: …]`, ask.

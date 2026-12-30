@@ -5,8 +5,10 @@ were any, lies with the batch's visuals and counts instead of the edition's own.
 """
 
 from dataclasses import replace
+from datetime import datetime
 
 from saket_os.decisions import accepted_decisions
+from saket_os.evidence import Record
 from saket_os.preferences import preferences_text
 from saket_os.research.answers import CarouselIdeas
 from saket_os.research.ledger import batch_material, home, presentation_of
@@ -18,10 +20,12 @@ from saket_os.research.writing import (
     carousel_files,
 )
 from saket_os.settings import Job
-from saket_os.store import Store, load
+from saket_os.store import Store, load, save
 from saket_os.visuals.book import FOLDER
 from saket_os.visuals.settings import looks_in_words
 from saket_os.workspace import Workspace
+
+FOUND = "carousel-ideas-found.json"  # when a later list was made
 
 
 def places(batch: str) -> list[str]:
@@ -35,6 +39,16 @@ def load_ideas(store: Store, batch: str) -> CarouselIdeas | None:
     return None
 
 
+class Found(Record):
+    at: datetime
+
+
+def written(store: Store, batch: str) -> datetime | None:
+    """When a list was made later than its edition. None if the edition's own counts."""
+    found = load(store, f"{FOLDER}/{batch}/{FOUND}", Found)
+    return found.at if found else None
+
+
 def ideas_as_text(store: Store, batch: str) -> str:
     for place in places(batch):
         if content := store.read(f"{place}/{CAROUSEL_IDEAS}"):
@@ -44,7 +58,7 @@ def ideas_as_text(store: Store, batch: str) -> str:
 
 def find_ideas(workspace: Workspace, batch: str) -> CarouselIdeas:
     """From the claims that the batch already has. Nothing is researched again."""
-    store = workspace.store
+    store, began = workspace.store, workspace.now()
     material = replace(
         batch_material(store, batch),
         accepted=[decision.text for decision in accepted_decisions(store)],
@@ -55,4 +69,5 @@ def find_ideas(workspace: Workspace, batch: str) -> CarouselIdeas:
     found = writer.carousels(looks_in_words(), presentation_of(store, batch))
     for name, text in carousel_files(found, material).items():
         store.write(f"{FOLDER}/{batch}/{name}", text.encode())
+    save(store, f"{FOLDER}/{batch}/{FOUND}", Found(at=began))
     return found

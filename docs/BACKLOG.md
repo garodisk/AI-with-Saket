@@ -24,7 +24,8 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 25 | request | 2026-12-28 | Buffer's three free channels are Instagram, LinkedIn and X. YouTube's direct publisher is built and offline-tested, and off (`through` in `config/publishing.toml`). Left: the owner's sign-in and LinkedIn in Buffer | One approved test post on each channel, and one private test upload on YouTube |
 | 33 | request | 2026-12-28 | Avatar videos through HeyGen's MCP connection in the product's own Codex sign-in, on the owner's HeyGen plan. Three ways to make a video: a real recording, an avatar that Codex then edits, or a mix with supporting pictures. Each ends in the usual review, revision, approval and publishing. Ordering through the plan is built and offline-tested. Left: a real order, and the other two ways | One short avatar video and one mixed video, each approved before its credits were used |
 | 26 | request | 2026-12-28 | Steps 2 and 3 of `plan.md` | See there |
-| 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main` | A failing pull request can't be merged |
+| 2 | request | 2026-12-28 | Require CI to pass before anything reaches `main`. The steps are in `SETUP.md`, "Turn on the cloud". The setting is the owner's | A failing pull request can't be merged |
+| 42 | experiment | 2026-12-29 | See whether a send that waits for the owner's yes on GitHub holds back a second send. GitHub's documentation doesn't say | Two sends are started, the second is approved first, and what happened is noted here |
 
 ## Known limits
 
@@ -34,6 +35,17 @@ Types: `bug`, `request`, `experiment`, `limit`.
 | 37 | 2026-12-29 | Google Photos gives a video only as Google's own copy, not the original. The Picker offers nothing else. For full quality, share the recording to Drive |
 | 38 | 2026-12-29 | A recording that came from Photos and the same one from Drive are two different files, so they aren't recognized as copies |
 | 39 | 2026-12-29 | `newsletter to-drive` takes about five minutes, because it copies about 150 small files one after another |
+| 43 | 2026-12-29 | A correction reaches every edition of its week, but not other weeks. The same fact in an older edition is corrected there |
+| 44 | 2026-12-29 | Sending has its own queue on GitHub, so it can overlap with a command that changes the list of posts. Each puts in only its own changes, and a send looks again just before a post goes out. Because Drive has no locks, about a second is left in which one can still miss the other. A send corrects that when it saves again |
+| 52 | 2026-12-29 | If HeyGen's API accepts a video and then fails to make it, the estimate stays counted in the month. Whether HeyGen charges for that isn't known, so it counts as spent. If its bill says no, raise the limit for that month |
+| 53 | 2026-12-29 | A Google Doc that couldn't be opened three times is still asked for in each run. That is one small request, and it is how the Doc comes in once you have shared it properly |
+| 45 | 2026-12-29 | Only `publishing` is checked for its locks before it is used. Nothing checks `production`, or that `main` is protected |
+| 46 | 2026-12-29 | Avatar orders have no lock across computers. Order from one Mac only |
+| 47 | 2026-12-29 | After a week with four or more editions, "earlier themes" repeats that one week |
+| 48 | 2026-12-29 | Why an answer was refused can quote the model's own words in the second try. The steps that write have no tools, so the effect is small |
+| 49 | 2026-12-29 | Pillow 13.0.0 has a published weakness in `ImageMath` (CVE-2026-137940) without a fix. The project doesn't use that part. Update when a fixed version is out |
+| 50 | 2026-12-29 | The two command-line tools from npm are pinned, but npm has no lock file here. Today both need only their own packages, at exact versions. Look again when they are updated |
+| 51 | 2026-12-29 | FFmpeg isn't told which kinds of address it may open. It only gets files that the program made or copied, and no way to use this was found |
 | 28 | 2026-12-28 | Search words on X are English, so posts in Hindi script are rarely found. Grok's search covers some |
 | 3 | 2026-12-28 | The hook that protects `.env` is best effort for shell commands |
 | 4 | 2026-12-28 | The private-file check knows names and types. It can't tell that private text was pasted into a normal document |

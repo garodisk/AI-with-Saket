@@ -4,20 +4,22 @@ import argparse
 from pathlib import Path
 
 from saket_os.drafts.book import Kind, load_book, read_text, state_of
+from saket_os.drafts.from_edition import chosen_idea, usable_ideas, writer_for
 from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, DraftWriter
-from saket_os.errors import OwnerError
-from saket_os.evidence import SourceKind
+from saket_os.errors import CANT_TELL, OwnerError
 from saket_os.feedback import asked_for
-from saket_os.feedback.examples import liked_texts
 from saket_os.newsletter.issue import desk_for, write_issue
 from saket_os.options import add_mode
-from saket_os.research.answers import Ideas, Language
-from saket_os.research.ledger import batch_material, chosen_batch, correct
-from saket_os.research.versions import FOLDER as EDITIONS
+from saket_os.publishing.outdated import out_and_true, withdraw_outdated
+from saket_os.research.answers import Language
+from saket_os.research.ledger import (
+    batch_material,
+    chosen_batch,
+    correct,
+    said_elsewhere,
+)
 from saket_os.safe_log import Event, PublicId, log, show_private
-from saket_os.settings import Job
-from saket_os.store import load
 from saket_os.workspace import Workspace, open_workspace
 
 
@@ -54,33 +56,6 @@ def add_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]"
     change.add_argument("--withdraw", action="store_true")
 
 
-def writer_for(workspace: Workspace, edition: str) -> DraftWriter:
-    book = load_book(workspace.store, edition)
-    book.edition = edition
-    material = batch_material(workspace.store, edition)
-    # What the owner said, as it stands after corrections. A withdrawn part is gone from here too.
-    own = [
-        claim.quote
-        for claim in material.claims.values()
-        if material.sources[claim.source_id].kind is SourceKind.OWNER
-    ]
-    return DraftWriter(
-        workspace.provider(Job.WRITE),
-        workspace.store,
-        load_draft_settings(),
-        material,
-        book,
-        workspace.now,
-        "\n".join(own),
-        liked_texts(workspace.store),
-    )
-
-
-def edition_ideas(workspace: Workspace, edition: str) -> Ideas:
-    found = load(workspace.store, f"{EDITIONS}/{edition}/ideas.json", Ideas)
-    return found or Ideas(ideas=[], shortlist=[], reason_for_shortfall="")
-
-
 def create(workspace: Workspace, edition: str) -> DraftWriter:
     newsletter = desk_for(workspace, edition)
     write_issue(workspace, newsletter)  # nothing if there is one
@@ -88,7 +63,7 @@ def create(workspace: Workspace, edition: str) -> DraftWriter:
         newsletter.pack()
     writer = writer_for(workspace, edition)
     writer.dropped = newsletter.writer.dropped
-    ideas = edition_ideas(workspace, edition).ideas
+    ideas = usable_ideas(workspace, edition)
     for kind in (Kind.LINKEDIN_POST, Kind.X_POST):
         writer.posts(kind, ideas)
     return writer
@@ -116,10 +91,7 @@ def run_create(options: argparse.Namespace) -> int:
 def run_script(options: argparse.Namespace) -> int:
     workspace = open_workspace(options.mode)
     edition = chosen_batch(workspace, options.edition)
-    ideas = edition_ideas(workspace, edition).ideas
-    if not 1 <= options.idea <= len(ideas):
-        raise OwnerError(f"The edition has {len(ideas)} ideas. Choose one by its number")
-    idea = ideas[options.idea - 1]
+    idea = chosen_idea(workspace, edition, options.idea)
     name = f"script-{options.idea}"
     writer = writer_for(workspace, edition)
     chosen = idea.model_dump(mode="json")
@@ -181,5 +153,22 @@ def run_correct(options: argparse.Namespace) -> int:
     edition = chosen_batch(workspace, options.edition)
     if not options.withdraw and not options.text.strip():
         raise OwnerError("Say what the claim should say, or use --withdraw")
+    said = out_and_true(workspace)
     correct(workspace, edition, options.claim, options.text or "")
+    try:
+        if withdrawn := withdraw_outdated(workspace):
+            posts = "post" if withdrawn == 1 else "posts"
+            show_private(f"{withdrawn} approved {posts} rested on it and can't go out any more")
+        for post in sorted(said - out_and_true(workspace)):
+            show_private(
+                f"{post} is already at its channel, with this fact. Change or delete it there"
+            )
+    except CANT_TELL:
+        show_private(
+            "The correction is saved, and nothing that rests on it can go out. But not every post "
+            "could be looked at, so look yourself at what is out already"
+        )
+        raise
+    for name, claim in said_elsewhere(workspace, edition, options.claim):
+        show_private(f"{claim} in {name} rests on the same words. Correct it too if it is wrong")
     return run_list(options)

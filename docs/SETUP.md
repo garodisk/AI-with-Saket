@@ -122,7 +122,7 @@ Lets you pick videos and photos for the program. It uses the same Google app, an
 
 1. Run `uv run saket inbox folder --mode production`. It makes the folder `drop-here` under "Saket OS" in Drive, with a folder for each kind of file, and shows their addresses. To use another folder, put its ID, the part of its address after `folders/`, in `SAKET_DRIVE_INBOX_FOLDER`.
 2. Share a small text file to it from your phone, wait a moment, and run `uv run saket inbox look --mode production`.
-3. If the file can't be seen, the narrow permission isn't enough. **Best:** set up the [research folder](#the-research-folder)'s reader, share `drop-here` with it as **Viewer**, and set `drive_access = "shared_inbox"` in `config/google.toml`. It can read that folder and nothing else.
+3. If the file can't be seen, the narrow permission isn't enough. **Best:** set up the [research folder](#the-research-folder)'s reader, share `drop-here` with it as **Viewer**, and set `drive_access = "shared_inbox"` in `config/google.toml`. It can read that folder and nothing else. The cloud can't use this reader yet (backlog 31), so then run the inbox on your Mac.
 4. Without the reader, set `drive_access = "read_drive"` in `config/google.toml`, run `uv run saket google sign-in` again, tick the new permission, and update `SAKET_GOOGLE_REFRESH_TOKEN` on GitHub. The program can then read all of your Drive, though it only opens this folder. You can also stay with the narrow one and use `data/inbox/` on your Mac.
 
 ### The research folder
@@ -145,7 +145,7 @@ Without this, download the report and run `uv run saket research import-report <
 
 1. Connect Instagram, YouTube and X in Buffer. The free plan allows ten waiting posts for each.
 2. Make a personal key under **Settings**, **API**. Allow it to read the account, posts, results (`insights`) and media (`assets`), and to write posts and media.
-3. Put it in `SAKET_BUFFER_API_KEY`.
+3. Put it in `SAKET_BUFFER_API_KEY`, in `.env` and in the environment `publishing`. For the environment `production`, make a second key that may only read (account, posts, `insights`), and give it the same name there. If Buffer offers no such key, leave it out of `production`: then results are read on the Mac only.
 4. `uv run saket publish channels --mode dry-run` lists your channels. It changes nothing.
 
 Every channel starts as `send = "draft"` in `config/publishing.toml`, so the last button is still yours in Buffer.
@@ -168,7 +168,7 @@ CODEX_HOME=$HOME/.codex-saket codex mcp login heygen
 
 HeyGen offers an agent over a hundred tools through this sign-in, some of which publish, delete or cancel. The program can name only six: five that read, and the one that orders an avatar video. No model is involved.
 
-**`api`, for runs without this Mac:** make a key in HeyGen's API settings and put it in `SAKET_HEYGEN_API_KEY`. It has its own balance and costs extra money. Keep automatic reload off, and set `usd_per_minute` and `max_usd_per_video`. Nothing can be ordered before that.
+**`api`, for runs without this Mac:** make a key in HeyGen's API settings and put it in `SAKET_HEYGEN_API_KEY`. It has its own balance and costs extra money. Keep automatic reload off, set `usd_per_minute` and `max_usd_per_video`, and give `heygen` a line in `config/spending.toml`. Nothing can be ordered before that.
 
 ## Limits on spending
 
@@ -185,24 +185,31 @@ Four locks, from the inside out. Any one of them stops the spending.
 
 Do this once, after a dry run on your computer looks right. The cloud runs only what is on `main`, so first merge `dev` into `main` with a pull request on GitHub.
 
-1. In the repo on GitHub, open **Settings**, **Environments**, **New environment**, and name it `production`.
-2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
-3. Under **Environment secrets**, add each setting that `uv run saket setup research` lists, with the same name. Don't add them as repository secrets, which every branch can use.
-4. Open **Actions**, **Research**, **Run workflow**, on `main`. Wait for the edition and its email.
-5. When you are happy, open **Settings**, **Secrets and variables**, **Actions**, **Variables**, and add `RESEARCH_SCHEDULE` with the value `on`. Any other value, or deleting it, switches the schedule off.
-6. For the inbox, also add the secrets that `uv run saket setup inbox` lists, start **Inbox** by hand once, then add `INBOX_SCHEDULE` in the same way.
-7. For results, once you publish with Buffer: add the secrets that `uv run saket setup analytics` lists, start **Analytics** by hand once, then add `ANALYTICS_SCHEDULE`.
+**First the locks, before any secret and any run.** GitHub makes a missing environment by itself when a run asks for it, and that one protects nothing.
+
+1. Open **Settings**, **Environments**, **New environment**, and name it `production`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
+2. Make a second one, `publishing`, also only for `main`. Under **Required reviewers**, add yourself and save. Leave **Prevent self-review** off, or you can't release your own posts.
+3. Open **Settings**, **Rules**, **Rulesets**, **New branch ruleset**. Set it to **Active** and choose the branch `main`. Tick **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (with 0 approvals, because you are alone) and **Require status checks to pass**, and add the check `check`. Leave the bypass list empty. Whatever reaches `main` runs with the secrets, so this is the lock that matters most.
+4. Open **Settings**, **Actions**, **General**. Under **Workflow permissions**, choose **Read repository contents**. Under **Approval for running fork pull request workflows**, choose the strictest one.
+
+**Then the first run:**
+
+1. In the environment `production`, under **Environment secrets**, add each setting that `uv run saket setup research` lists, with the same name. Don't add them as repository secrets, which every branch can use.
+2. Open **Actions**, **Research**, **Run workflow**, on `main`. Wait for the edition and its email.
+3. When you are happy, open **Settings**, **Secrets and variables**, **Actions**, **Variables**, and add `RESEARCH_SCHEDULE` with the value `on`. Any other value, or deleting it, switches the schedule off.
+4. For the inbox, also add the secrets that `uv run saket setup inbox` lists, start **Inbox** by hand once, then add `INBOX_SCHEDULE` in the same way.
+5. For results, once you publish with Buffer: add the secrets that `uv run saket setup analytics` lists, start **Analytics** by hand once, then add `ANALYTICS_SCHEDULE`.
+
+GitHub often starts a scheduled run hours late: a Monday run at 21:00 has begun at 04:00 on Tuesday. The edition still covers the right week. If you need it at a certain time, start it by hand.
 
 **To run single commands with your computer off** (`Operate`):
 
 1. Add the secrets that `uv run saket setup drafts`, `visuals`, `video`, `inbox` and `publishing` list to the `production` environment. Most are there already. Codex can't use a ChatGPT plan on GitHub, so `[cloud]` in `config/providers.toml` gives its work to Claude there.
-2. Make a second environment named `publishing`, also only for `main`. Under **Required reviewers**, add yourself. Then nothing is sent before you press **Approve** on GitHub, also in its app.
-3. Put only the Google settings, `SAKET_ALERT_EMAIL`, `SAKET_BUFFER_API_KEY` and, if you use it, `SAKET_YOUTUBE_UPLOAD_TOKEN` in `publishing`.
-   The daily results read direct YouTube uploads only if that token is in `production` too. Without it they leave those videos out and say so.
-4. Open **Actions**, **Operate**, **Run workflow**, choose `content`, and enter `newsletter show`. An email with the answer must arrive, and the public log must not contain it.
-5. Before you use it for private words, open the run in a private window, signed out, and make sure that the command can't be seen.
-
-A useful extra: under **Settings**, **Rules**, add a rule for `main` that requires the `check` job to pass.
+   For `SAKET_BUFFER_API_KEY`, use a key that can only read: [Buffer](#buffer) says how.
+2. In `publishing`, put only the Google settings, `SAKET_ALERT_EMAIL`, `SAKET_BUFFER_API_KEY` with the key that can write and, if you use it, `SAKET_YOUTUBE_UPLOAD_TOKEN`. Nothing is sent before you press **Approve** on GitHub, also in its app. Before each send, the program asks GitHub whether the reviewer is still there, and stops if not.
+   Never put the YouTube token in `production`, where no reviewer waits. The daily results leave direct YouTube uploads out and say so. Read those on your Mac, with `uv run saket analytics collect --mode production`, while no cloud run is active.
+3. Open **Actions**, **Operate**, **Run workflow**, choose `content`, and enter `newsletter show`. An email with the answer must arrive, and the public log must not contain it.
+4. Before you use it for private words, open the run in a private window, signed out, and make sure that the command can't be seen.
 
 ## Change a schedule
 

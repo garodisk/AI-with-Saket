@@ -6,6 +6,7 @@ drafts/<edition>/newsletter/newsletter.json   the program's record
 drafts/<edition>/newsletter/v2/…              a finished version, which is never changed
 """
 
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -42,7 +43,7 @@ from saket_os.newsletter.master import (
 from saket_os.newsletter.package import PLACES, files_for, pictures
 from saket_os.newsletter.writing import IssueWriter, recommended_text
 from saket_os.research.answers import Audience, Language
-from saket_os.research.writing import cited
+from saket_os.research.writing import address, cited
 from saket_os.store import Store, checksum, load, save
 from saket_os.visuals.book import Made, is_outdated, load_shelf
 from saket_os.visuals.plan import Kind as VisualKind
@@ -54,6 +55,7 @@ Write under any heading, in your own words, or tell the program. Rough notes are
 A paragraph that starts with > is used word for word. Lines with "Question:" are only there to
 help you. Nothing here is published by itself."""
 PREVIEW = "-preview.pdf"
+LINK = re.compile(r"\]\([^)]*\)")
 AUDIENCES = {
     Kind.SUBSTACK: Audience.GENERAL,
     Kind.LINKEDIN_NEWSLETTER: Audience.PROFESSIONALS,
@@ -170,15 +172,19 @@ class Desk:
         )
         for name in (EMAIL, TITLE, PERSPECTIVE, RECOMMENDED):
             self.record.parts[name] = Kept(text=parts[name])
-        for name in (EMAIL, TITLE):
+        for name in (EMAIL, TITLE, RECOMMENDED):
             self.record.parts[name].claims = self._figures_from(parts[name])
         return {name: text for name, text in parts.items() if text}
 
     def _figures_from(self, text: str) -> dict[str, str]:
-        """The claims of the issue whose figures this text has. It cites none itself."""
-        claims = self.writer.material.claims
+        """The claims whose figures this text has: those of the issue, and of pages it links to.
+
+        It cites none itself."""
+        claims, sources = self.writer.material.claims, self.writer.material.sources
         told = {claim for part in self.record.parts.values() for claim in part.claims}
-        figures = {figure for figure in numbers(text) if len(figure) > 1}
+        linked = {n for n, source in sources.items() if source.url and address(source.url) in text}
+        told |= {name for name, claim in claims.items() if claim.source_id in linked}
+        figures = {figure for figure in numbers(LINK.sub("]", text)) if len(figure) > 1}
         return {
             name: fingerprint(claims[name])
             for name in sorted(told & set(claims))
@@ -311,6 +317,7 @@ class Desk:
         elif name == RECOMMENDED:
             items = recommended_text(self.writer.recommended(request, text), self.writer.material)
             parts[name] = kept.text = headed(heading_of(text), items)
+            kept.claims = self._figures_from(kept.text)
         else:
             blocks = text.split("\n\n")
             own = [block for block in blocks if block in kept.own]

@@ -69,6 +69,11 @@ class Source(Record):
     access: Access
     text: str
 
+    @property
+    def is_open(self) -> bool:
+        """Not something the owner saved for themselves."""
+        return self.access is not Access.PRIVATE_EXPORT
+
 
 class Claim(Record):
     id: str

@@ -48,10 +48,10 @@ Two tools look where this program doesn't. Muse searches Instagram, and Grok sea
 - **Access:** the folder is read as a service account that only this folder is shared with, with a read-only token that ends after 15 minutes. There is no key. The normal sign-in stays as narrow as it was.
 - **Which edition:** the day in the file's name decides, or the day it was changed if the name has none. An edition uses reports up to its own last day, at most 14 days old, of days that no other week has used.
 - **Once:** the same words are saved once, whatever the file is called, and the same post in two files counts once, with the newest words. A file with `test` in its name is never used.
-- **Late or missing:** the edition is made without it, and that is a gap. No paid search takes its place. The next `research run` in the same week makes a [revision](#revisions) with it, without a second email.
+- **Late or missing:** the edition is made without it, and that is a gap. No paid search takes its place. The next `research run` in the same week makes a [revision](#revisions) with it, without a second email. If nothing in it can be used, that is no failure.
 - **Kept briefly:** an edition's copy of the posts is deleted when it is delivered, and the report itself after 28 days. What stays is the claims, each with the few words that support it.
-- **What it counts as:** a report is the tool's word, so its claims have low confidence and say so. On X, only posts with an address become evidence. What the tool says around them gives the web search leads.
-- **Bookmarks are private.** A post under a heading about bookmarks, in a list with that name or in a file with that name is marked. It can be in the private report. It never reaches the newsletter, a draft or a script, unless the open part of a report has the same post.
+- **What it counts as:** a report is the tool's word, so its claims have low confidence and say so. On X, only posts with an address become evidence. What the tool says around them gives the web search leads, but never anything about bookmarks, because a search query leaves the house.
+- **Bookmarks are private.** A post under a heading about bookmarks, in a list or group with that name, at any depth, or in a file with that name is marked. So is one whose own words say it is bookmarked. A line that looks like a heading about bookmarks counts until the next marked heading: when the shape leaves a doubt, a post counts as private. It can be in the private report. It never reaches the newsletter, an idea, a draft or a script, unless the open part of a report has the same post. The names of earlier themes, which can come from one, are shown only to the private parts. In a week with bookmarks, code names each event after its first open headline, because the model that chose the events saw them. An event that rests only on bookmarks is never searched for. Editions from before 2026-12-30 don't say that they kept bookmarks apart. If one used a report about X, nothing public is made from its ideas, and its events are named after each source instead.
 
 ## Posts on X
 
@@ -114,7 +114,7 @@ A finished edition is never changed by the program. What renews it becomes a new
 
 - **A part at a time:** `research refresh` looks again at one or more of `news` (since the edition ended), `first-sources` (for its stories), `youtube`, `x` and `instagram`. Nothing else is collected or read again.
 - **What is written again:** the new claims join `sources.jsonl`, and a dated section joins `research.md`. The summary, trends, ideas and newsletter are written again from all claims. After Instagram alone, only the ideas are, for carousels too, because nothing else may rest on it. `learning.md` and `experiments.md` are copied.
-- **The owner's work:** `research.md` keeps their edits, and corrected or withdrawn claims stay so. Edits in a file that is written again stay in the older edition, and the manifest and the command name them.
+- **The owner's work:** `research.md` keeps their edits, and corrected or withdrawn claims stay so. A correction holds for every edition of its week, earlier and later ones and one made whole again, and the newest one counts. Edits in a file that is written again stay in the older edition, and the manifest and the command name them.
 - **Which one counts:** `editions/latest.json` names one edition for each week, the newest until the owner chooses another with `research use`. Drafts and posts are made from that one. `editions/history.md` lists every edition: what it came from, what was looked at, its claims, gaps and cost.
 - **Approvals:** if the newsletter was written again, posts made from the older one lose their approval. Other posts keep it. Going back with `research use` makes them valid again, but not approved.
 - **Cost:** `--estimate` says what the limits allow for that part. The manifest and the report hold what the revision itself used. `--paid` lets one refresh of `x` search X itself.
@@ -148,7 +148,7 @@ A source that is down, empty, switched off, without a credential, out of credit 
 
 ## Schedule
 
-`.github/workflows/research.yml` runs at 21:00 on Monday, again at 23:17, and collects at 07:07 every day, in New York time. It runs only from `main`, one at a time, and does nothing on a schedule until the repository variable `RESEARCH_SCHEDULE` is `on`. GitHub can delay or drop a scheduled run, and turns schedules off after 60 days without activity in a public repo.
+`.github/workflows/research.yml` runs at 21:00 on Monday, again at 23:17, and collects at 07:07 every day, in New York time. It runs only from `main`, in one queue with every other workflow that writes to Drive, and does nothing on a schedule until the repository variable `RESEARCH_SCHEDULE` is `on`. GitHub can delay or drop a scheduled run, and turns schedules off after 60 days without activity in a public repo.
 
 ## Storage
 

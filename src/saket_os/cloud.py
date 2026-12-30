@@ -28,6 +28,7 @@ from saket_os.workspace import has_google, open_workspace
 type Parser = Callable[[], argparse.ArgumentParser]
 
 WORKFLOW = "operate.yml"
+PUBLISHING = "publishing"  # the environment whose reviewer is the owner
 API = "https://api.github.com/repos"
 
 # What may be started, by the job that runs it. Each job has only the credentials it needs. The
@@ -223,6 +224,26 @@ def asked(event: Path, parser: Parser) -> list[str]:
     return checked(words, parser)
 
 
+def needs_the_owners_yes(repo: str, http: Http | None = None) -> None:
+    """GitHub makes a missing environment by itself, and that one lets everything through.
+
+    If it can't be seen that `publishing` asks somebody first, nothing is sent.
+    """
+    key = token(os.environ)
+    try:
+        found = (http or Http("GitHub")).json(
+            "GET", f"{API}/{repo}/environments/{PUBLISHING}", headers=bearer(key) if key else {}
+        )
+    except ServiceError:
+        found = {}
+    asks = any(rule.get("reviewers") for rule in found.get("protection_rules") or [])
+    if not asks or not found.get("deployment_branch_policy"):
+        raise OwnerError(
+            f"Nothing was sent. The environment {PUBLISHING} on GitHub must have a required "
+            "reviewer and allow only main. docs/SETUP.md has the steps"
+        )
+
+
 def run_on_github(run: Callable[[Sequence[str]], int], parser: Parser) -> int:
     """Runs what was asked for, and tells the owner how it ended."""
     title = "a command"
@@ -232,6 +253,8 @@ def run_on_github(run: Callable[[Sequence[str]], int], parser: Parser) -> int:
             words = asked(Path(os.environ["GITHUB_EVENT_PATH"]), parser)
             title = " ".join(words[:2])
             log(Event.CLOUD, command=PublicId("-".join(words[:2])))
+            if job_for(words) == "send":
+                needs_the_owners_yes(os.environ["GITHUB_REPOSITORY"])
             code = run(words)
         except OwnerError as error:
             log_error(error)

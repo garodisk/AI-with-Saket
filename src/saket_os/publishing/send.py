@@ -113,6 +113,7 @@ class Sender:
                 self._stop_if_late(post)
                 self._stop_if_paused()
         assets = [post.uploaded[checksum(content)] for _, content in files]
+        self._stop_if_changed(post)
         post.state, post.attempted, post.problem = State.SENDING, self.workspace.now(), ""
         self.save()
         try:
@@ -143,6 +144,7 @@ class Sender:
             address = uploader.start(post.public, size)
             post.upload = Upload(address=address, size=size, code=post.code)
         self._stop_if_paused()
+        self._stop_if_changed(post)
         post.state, post.attempted, post.problem = State.SENDING, self.workspace.now(), ""
         self.save()
         try:
@@ -171,6 +173,12 @@ class Sender:
     def _stop_if_paused(self) -> None:
         if is_paused(self.workspace.store):
             raise PausedError("Publishing is paused. `saket publish resume` starts it again")
+
+    def _stop_if_changed(self, post: Post) -> None:
+        """Another run on GitHub may have changed, dropped or withdrawn it a moment ago."""
+        now = {p.id: p for p in load_queue(self.workspace.store).posts}.get(post.id)
+        if now is None or now.state is not State.PREPARED or now.approved_code != post.code:
+            raise OwnerError("It was changed or withdrawn a moment ago, so it wasn't sent")
 
     def _stop_if_late(self, post: Post) -> None:
         if post.public.when and post.public.when <= self.workspace.now():

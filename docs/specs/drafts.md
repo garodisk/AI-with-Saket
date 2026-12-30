@@ -35,7 +35,8 @@ Drafts written from one edition's checked claims, or from one inbox item. Nothin
 - The owner can edit any draft file directly. That text is what gets published.
 - The newsletter is changed a part at a time, with its own command.
 - Running `create` again adds only what is missing.
-- `saket drafts correct c-1a2b3c4d5e --text "…"` corrects a claim, and `--withdraw` removes it. Every draft that used it is then shown as `outdated` until it is revised. A withdrawn claim can't be cited again.
+- `saket drafts correct c-1a2b3c4d5e --text "…"` corrects a claim, and `--withdraw` removes it. Every draft that used it is then shown as `outdated` until it is revised, also those made from another edition of the week. A withdrawn claim can't be cited again, and an idea that rests on a claim corrected since isn't used.
+- A correction takes back the approval of every waiting post that rests on the claim. It names posts that already went to their channel, because those can only be changed there. It also names claims in other editions of the week that rest on the same words: a model may have worded them differently, so the owner decides about those.
 
 ## In the cloud
 

@@ -1,7 +1,7 @@
 """Runs one edition from start to finish, and picks up where an interrupted run stopped."""
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
@@ -113,6 +113,7 @@ from saket_os.workspace import Workspace
 
 THEMES_FROM_EDITIONS = 4
 LATE = "late"  # the steps of what is added on Monday evening to an early edition
+LONGEST_TITLE = 120
 LEAD_LENGTH = 600
 MOST_ATTACHED = 17_000_000  # Gmail takes 25 MB, and an attachment grows by a third on the way
 
@@ -326,16 +327,23 @@ class Run:
             writer, workspace.web, chosen, read, most, characters, workspace.now()
         )
 
-    def posts(self, chosen: Selection, since: datetime, until: datetime) -> Posts:
+    def posts(
+        self, chosen: Selection, private: Collection[str], since: datetime, until: datetime
+    ) -> Posts:
         """A step of its own, so that an interrupted run doesn't pay for the search again."""
         if not self.settings.use.paid_x_search:
             return Posts(posts={}, gaps=[])
         x, gaps = self.optional_provider(Job.SEARCH_X, True, "Posts about the events")
         if x is None:
             return Posts(posts={}, gaps=gaps)
-        titles = [event.title for event in chosen.events]
+        # What rests only on the owner's bookmarks isn't looked for: a query leaves the house.
+        events = [n for n, e in enumerate(chosen.events) if set(e.headline_ids) - set(private)]
+        if not events:
+            return Posts(posts={}, gaps=[])
+        titles = [chosen.events[n].title for n in events]
         try:
-            found = search_x(x, titles, self.settings, since, until)
+            about = search_x(x, titles, self.settings, since, until)
+            found = {events[place]: some for place, some in about.items()}
         except OwnerError:
             failed = Gap(source="Posts about the events", reason=GapReason.PROVIDER_FAILED)
             return Posts(posts={}, gaps=[failed])
@@ -370,10 +378,18 @@ class Run:
         everything = [*posts_found, *headlines.items]
         writer = self.workspace.provider(Job.WRITE)
         known = about(items, feeds, videos)
-        chosen = self.step("events", Selection, lambda: select(writer, items, known, self.settings))
+        private = {source.id for source in x.sources if not source.is_open}
+        headlines_by_id = {item.id: item for item in everything}
+
+        def choose() -> Selection:
+            """What is saved has open titles only, because a later refresh reads it again."""
+            events = select(writer, items, known, self.settings)
+            return with_open_titles(events, headlines_by_id, private)
+
+        chosen = self.step("events", Selection, choose)
         read = self.step("sources", Read, lambda: self.read(chosen, everything, x.sources, videos))
         first = self.step("first-sources", FirstSources, lambda: self.first(chosen, read))
-        posts = self.step("posts", Posts, lambda: self.posts(chosen, since, until))
+        posts = self.step("posts", Posts, lambda: self.posts(chosen, private, since, until))
         sources = {source.id: source for source in read.sources}
         sources |= {page.id: page for found in first.pages.values() for page in found}
         sources |= {post.id: post for found in posts.posts.values() for post in found}
@@ -563,7 +579,8 @@ class Run:
             trends=self.step("trends", Trends, writer.trends),
             learning=self.step("learning", Learning, writer.learning),
             experiments=self.step("experiments", Experiments, writer.experiments),
-            ideas=self.step("ideas", Ideas, lambda: writer.ideas(learned)),
+            # Ideas become posts and scripts, so what the owner saved privately isn't in them.
+            ideas=self.step("ideas", Ideas, lambda: public.ideas(learned)),
             carousels=self.step(
                 "carousels",
                 CarouselIdeas,
@@ -572,9 +589,8 @@ class Run:
             newsletter=self.step("newsletter", Newsletter, public.newsletter),
         )
 
-    def put(self, name: str, text: str) -> None:
+    def put(self, name: str, content: bytes) -> None:
         """Delivers one file and saves its receipt at once."""
-        content = text.encode()
         path = f"{self.folder}/{name}"
         done = deliver(self.workspace.store, path, content, self.manifest.files, name)
         if done is Delivered.KEPT_EDIT:
@@ -588,12 +604,14 @@ class Run:
         if problems := file_problems(files, wanted, sources_file):
             raise OwnerError(f"The edition failed its last check: {'; '.join(problems)}")
         for name, text in files.items():
-            self.put(name, text)
+            self.put(name, text.encode())
 
     def finish_edition(self) -> Outcome:
         manifest = self.manifest
         on_x, reported = self.reports(X), self.reports(INSTAGRAM)
-        leads = [*on_x.notes, *(source.text for source in [*on_x.sources, *reported.sources])]
+        # A search query leaves the house, so nothing the owner saved privately is a lead.
+        open_posts = [source for source in on_x.sources if source.is_open]
+        leads = [*on_x.notes, *(source.text for source in [*open_posts, *reported.sources])]
         material, gaps, manifest.claims_dropped = self.gather(
             manifest.since,
             manifest.until,
@@ -810,7 +828,12 @@ def run_edition(
     if manifest is None:
         since, until = window(workspace, edition, settings, scheduled)
         manifest = Manifest(
-            edition=name, mode=workspace.mode, since=since, until=until, started=now
+            edition=name,
+            mode=workspace.mode,
+            since=since,
+            until=until,
+            started=now,
+            kept_apart=True,
         )
     manifest.runs += 1
     if manifest.stage is Stage.NO_EVIDENCE:
@@ -828,6 +851,26 @@ def run_edition(
             outcome = run.finish_late(manifest.late)
     run.forget_posts()
     return outcome, manifest
+
+
+def with_open_titles(
+    chosen: Selection, headlines: Mapping[str, Candidate], private: Collection[str]
+) -> Selection:
+    """An event's title goes with its claims into public texts, and into searches.
+
+    The model that wrote the titles saw the bookmarks, and may have used their words for any event.
+    So in a week that has some, an event is named after its first open headline, a page's before a
+    post's. An event without one keeps its title: all its claims are private too.
+    """
+    if not private:
+        return chosen
+    events = []
+    for event in chosen.events:
+        names = [headlines[n] for n in event.headline_ids if n not in private]
+        names.sort(key=lambda item: item.kind is SourceKind.X_POST)
+        title = names[0].title[:LONGEST_TITLE] if names else event.title
+        events.append(event.model_copy(update={"title": title}))
+    return Selection(events=events)
 
 
 def files_used(manifest: Manifest, about: About) -> list[str]:

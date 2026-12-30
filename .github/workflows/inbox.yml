@@ -14,9 +14,11 @@ on:
 permissions:
   contents: read
 
-# One at a time. Drive has no locks of its own.
+# One queue for everything that writes to Drive, which has no locks of its own. Without `max`, a
+# second waiting run would replace the first one, without a word.
 concurrency:
-  group: inbox
+  group: drive
+  queue: max
   cancel-in-progress: false
 
 jobs:

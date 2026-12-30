@@ -25,6 +25,10 @@ class PublicId(str):
         return super().__new__(cls, value)
 
 
+class OwnersName(PublicId):
+    """A name the owner may have chosen, such as a video project's. The public log hides it."""
+
+
 # Free text is missing on purpose: it could be a source's words, a draft or a key.
 SafeValue = int | float | Decimal | date | Enum | PublicId
 
@@ -55,10 +59,15 @@ def log(event: Event, **fields: SafeValue) -> None:
     for name, value in fields.items():
         if not isinstance(value, SafeValue):
             raise TypeError(f"{name} is a {type(value).__name__}, which isn't safe to log")
-    line = " ".join([event.value, *(f"{name}={_shown(value)}" for name, value in fields.items())])
-    print(line)
+    whole = [f"{name}={_shown(value)}" for name, value in fields.items()]
+    public = [
+        f"{name}=hidden" if isinstance(value, OwnersName) else said
+        for said, (name, value) in zip(whole, fields.items(), strict=True)
+    ]
+    anyone_reads = _kept is not None or os.environ.get("GITHUB_ACTIONS") == "true"
+    print(" ".join([event.value, *(public if anyone_reads else whole)]))
     if _kept is not None:
-        _kept.append(line)
+        _kept.append(" ".join([event.value, *whole]))
 
 
 def _shown(value: SafeValue) -> str:

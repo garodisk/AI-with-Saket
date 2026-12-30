@@ -30,10 +30,11 @@ The parts are the email's subjects and preview, title, opening, stories, a deep 
 - A new version is made only if something changed. Edits in a finished version stay there, and the command names them: the master is the place to edit.
 - A corrected claim marks the issue as outdated, and the command names the part, until that part is revised.
 - `newsletter to-drive` copies a practice issue to the same edition in Drive: all versions, the visuals with theirs, and no model. It stops if the issue was edited in Drive, or if Drive has another one.
-- When an edition is renewed, the owner's perspective moves to the new issue.
+- When an edition is renewed, the owner's perspective moves to the new issue, also from more than one edition back.
 
 ## Pictures
 
 - A cover, and at most three that the writer suggested. `newsletter illustrate <part> <kind>` adds or replaces one. They are [visuals](visuals.md), so they can be revised one by one, and the next `pack` uses the newest version.
+- They follow the same rule as the words: only published sources, never what people said on X or Instagram.
 - If one can't be drawn, the issue is packed without it. A picture that the owner took out doesn't come back.
 - Only visuals of one page fit. The alt text comes from the visual, unless the master has its own.

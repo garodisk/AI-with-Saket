@@ -9,7 +9,7 @@ Read `../saket/SKILL.md` first, if you haven't in this conversation: it says whi
 
 | They want | Do |
 |---|---|
-| This week's report | `research run`. If the week already has one, say so and offer `--new-revision`. Then read `executive-summary.md` in the edition's folder and tell them the main points, the gaps and the cost |
+| This week's report | Look first: `research versions`. If there is one, read it. If not, say so and ask before `research run`: it takes up to 40 minutes. `--new-revision` makes it again, only when they ask. Then read `executive-summary.md` in the edition's folder and tell them the main points, the gaps and the cost |
 | One part renewed: X, Instagram, YouTube, the news since then, or where the news came from | `research refresh x`, or `instagram`, `youtube`, `news`, `first-sources`. It makes a new edition next to the old one. Then offer to make the newsletter again. X itself is only searched with `--paid`: show the amount from `--estimate` and ask first |
 | The week as one PDF, or by email again | `research pdf`. With `--email` it goes to their own address, so only when they ask for the email. It is private: never offer it as the newsletter |
 | Which versions there are, or to go back | `research versions`, `research use <edition>` |

@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 
 from saket_os.asking import ask, instructions, voice
 from saket_os.evidence import (
-    Access,
     Claim,
     Nature,
     Passage,
@@ -74,11 +73,14 @@ class Material:
 
     @property
     def public(self) -> "Material":
-        """Without what the owner saved for themselves, for anything that strangers may read."""
-        private = {s.id for s in self.sources.values() if s.access is Access.PRIVATE_EXPORT}
+        """Without what the owner saved for themselves, for anything that strangers may read.
+
+        The names of earlier themes go too: those came from private material as well.
+        """
+        private = {s.id for s in self.sources.values() if not s.is_open}
         claims = {n: claim for n, claim in self.claims.items() if claim.source_id not in private}
         sources = {name: source for name, source in self.sources.items() if name not in private}
-        return replace(self, claims=claims, sources=sources)
+        return replace(self, claims=claims, sources=sources, earlier_themes=())
 
     @property
     def used(self) -> list[Source]:
