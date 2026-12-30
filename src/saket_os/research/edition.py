@@ -593,7 +593,9 @@ class Run:
     def finish_edition(self) -> Outcome:
         manifest = self.manifest
         on_x, reported = self.reports(X), self.reports(INSTAGRAM)
-        leads = [*on_x.notes, *(source.text for source in [*on_x.sources, *reported.sources])]
+        # A search query leaves the house, so nothing the owner saved privately is a lead.
+        open_posts = [s for s in on_x.sources if s.access is not Access.PRIVATE_EXPORT]
+        leads = [*on_x.notes, *(source.text for source in [*open_posts, *reported.sources])]
         material, gaps, manifest.claims_dropped = self.gather(
             manifest.since,
             manifest.until,

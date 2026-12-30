@@ -37,7 +37,7 @@ An edition's ID is the date of its Monday in New York, such as `2026-12-28`. A w
 
 | Job | Can be done by |
 |---|---|
-| `write` | `claude`, `codex`, `gemini`, `openrouter` |
+| `write`, `design` (visuals), `edit` (videos) | `claude`, `codex`, `gemini`, `openrouter` |
 | `search_web` | `claude`, `codex` |
 | `watch_video` | `gemini` |
 | `search_x` | `openrouter`, with a Grok model, or `grok` |
@@ -90,9 +90,11 @@ Only https pages at public addresses are read. The address is checked and then c
 
 `operate.yml` runs one of the program's own commands, asked for by an agent without credentials or by the owner's phone. There is no second set of logic.
 
-- **An allow-list** in `cloud.py` says which commands, and which of three jobs runs each. A job has only the credentials it needs. Making an edition, spending money, signing in and approving aren't on it.
+- **An allow-list** in `cloud.py` says which commands, and which of three jobs runs each. A job has only the credentials it needs. Making an edition, spending money, signing in and approving aren't on it. That GitHub's own settings are right can't be tested here: `SETUP.md` lists them.
 - **The command is checked twice** by the program's own parser: before it is started, and on GitHub. No shell sees it. Files are named by their inbox name, so a command can't read the computer's own files.
-- **Sending** is a job of its own, in an environment that waits for the owner's yes on GitHub. It also needs the post's approval, like everywhere.
+- **Sending** is a job of its own, in the environment `publishing`, which waits for the owner's yes on GitHub. It also needs the post's approval, like everywhere. GitHub makes a missing environment by itself, without that wait. So the program first asks GitHub whether `publishing` has a required reviewer and allows only chosen branches, and sends nothing if it hasn't, or if it can't tell.
+- **The key for uploading to YouTube** is only in `publishing`. Every other job runs without a reviewer, so none of them has it.
+- **One queue:** every workflow that writes to Drive shares one, and up to 100 runs wait their turn. Sending has a queue of its own, so that waiting for a yes holds up nothing else.
 - **Private words:** GitHub doesn't list a run's inputs publicly, and the program takes the command from the event's file, because GitHub prints environment variables. Answers, errors, costs and links go to the owner by email. The log has names and counts.
 - **Providers:** `[cloud]` in `config/providers.toml` replaces a provider that can't sign in there. It is a setting, not a fallback: if it fails, nothing else is tried.
 

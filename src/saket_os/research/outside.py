@@ -144,7 +144,7 @@ def sources_in(export: Export, about: About) -> list[Source]:
             for link in links:
                 posts.setdefault(link, []).append(part)
                 bookmarked[link] = bookmarked.get(link, True) and (private or export.bookmarks)
-        else:
+        elif not (about is X and (private or export.bookmarks)):  # no post, so of no use here
             starts = not general or part.startswith("#")
             if starts or len(general[-1]) + len(part) >= LONGEST_PART:
                 general.append(part)  # a new section, or more of a long one
@@ -211,6 +211,7 @@ def _opens_bookmarks(line: str, about: About) -> bool:
     return (
         bool(BOOKMARKS.search(line))
         and len(line) <= LONGEST_HEADING
+        and not line[:1].isspace()  # that belongs to the entry above it
         and not HEADING.match(line)
         and not about.post.search(line)
         and not COUNTED.search(line)

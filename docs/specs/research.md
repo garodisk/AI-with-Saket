@@ -50,8 +50,8 @@ Two tools look where this program doesn't. Muse searches Instagram, and Grok sea
 - **Once:** the same words are saved once, whatever the file is called, and the same post in two files counts once, with the newest words. A file with `test` in its name is never used.
 - **Late or missing:** the edition is made without it, and that is a gap. No paid search takes its place. The next `research run` in the same week makes a [revision](#revisions) with it, without a second email. If nothing in it can be used, that is no failure.
 - **Kept briefly:** an edition's copy of the posts is deleted when it is delivered, and the report itself after 28 days. What stays is the claims, each with the few words that support it.
-- **What it counts as:** a report is the tool's word, so its claims have low confidence and say so. On X, only posts with an address become evidence. What the tool says around them gives the web search leads.
-- **Bookmarks are private.** A post under a heading about bookmarks, in a list with that name or in a file with that name is marked. It can be in the private report. It never reaches the newsletter, an idea, a draft or a script, unless the open part of a report has the same post. The names of earlier themes, which can come from one, are shown only to the private parts. Editions from before 2026-12-30 have ideas that may rest on one, so nothing public is made from those.
+- **What it counts as:** a report is the tool's word, so its claims have low confidence and say so. On X, only posts with an address become evidence. What the tool says around them gives the web search leads, but never anything about bookmarks, because a search query leaves the house.
+- **Bookmarks are private.** A post under a heading about bookmarks, in a list or group with that name, at any depth, or in a file with that name is marked. So is one whose own words say it is bookmarked. A line that looks like a heading about bookmarks counts until the next marked heading: when the shape leaves a doubt, a post counts as private. It can be in the private report. It never reaches the newsletter, an idea, a draft or a script, unless the open part of a report has the same post. The names of earlier themes, which can come from one, are shown only to the private parts. Editions from before 2026-12-30 have ideas that may rest on one, so nothing public is made from those.
 
 ## Posts on X
 
@@ -148,7 +148,7 @@ A source that is down, empty, switched off, without a credential, out of credit 
 
 ## Schedule
 
-`.github/workflows/research.yml` runs at 21:00 on Monday, again at 23:17, and collects at 07:07 every day, in New York time. It runs only from `main`, one at a time, and does nothing on a schedule until the repository variable `RESEARCH_SCHEDULE` is `on`. GitHub can delay or drop a scheduled run, and turns schedules off after 60 days without activity in a public repo.
+`.github/workflows/research.yml` runs at 21:00 on Monday, again at 23:17, and collects at 07:07 every day, in New York time. It runs only from `main`, in one queue with every other workflow that writes to Drive, and does nothing on a schedule until the repository variable `RESEARCH_SCHEDULE` is `on`. GitHub can delay or drop a scheduled run, and turns schedules off after 60 days without activity in a public repo.
 
 ## Storage
 

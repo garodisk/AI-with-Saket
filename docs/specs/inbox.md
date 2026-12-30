@@ -39,14 +39,17 @@ The folder has shelves: `videos`, `pictures`, `voice` and `ideas`. Files directl
 - After a run that finished something, one alert says how many items are ready. It contains none of their text.
 - An item's name is `inbox-` with its date and eight letters. The commands in [drafts.md](drafts.md) accept that name in place of an edition's, so its drafts can be revised and its claims corrected.
 
+A Google Doc that can't be opened fails by itself, like any other item: the rest goes on, it is tried three times, and then the owner is told.
+
 ## Google Photos
 
 `saket photos pick` makes a link with Google's Picker, and `saket photos import` copies what was chosen to the inbox.
 
-- **Permission:** a sign-in of its own that only reads what the owner picks. It can't list, change or delete anything in the library. The sign-in is sent only to Google's own addresses.
+- **Permission:** a sign-in of its own that only reads what the owner picks. It can't list, change or delete anything in the library. The sign-in is sent only to Google's own addresses, also when Google sends a download on to another one.
 - **Once:** a file is known by Google's ID, or by its name, time and size, and then isn't fetched. One with content that is already in the inbox isn't kept twice.
 - **Quality:** photos come as they were taken, without their place. Videos come as Google's own copy, because the Picker offers no original. The item says so.
 - **Breaks:** each file is written down when it is finished, so the next import carries on. A video that Google is still preparing keeps the link open. An address that ran out is renewed, and a link that ended is explained.
+- **One bad file stops nothing.** A kind of file that isn't supported, such as a RAW photo (`.dng`) or a GIF, is named and never fetched. One that Google can't give, or that is damaged, is named too. If a file just didn't arrive, the link stays open and the next import tries it again.
 
 `saket inbox add` puts a file from the computer or a chat in the same place. `saket inbox media` lists recordings and pictures, and what each was used in.
 

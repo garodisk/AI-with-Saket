@@ -23,4 +23,5 @@ Any change to a post, its pictures or its time needs a new approval.
 | Other words or another time | `publish change <post> --text "…"`, or `--at` |
 | To post it by hand, such as on LinkedIn | `publish copy <post>`. With pictures or a PDF it makes one folder with everything. Afterwards `publish done <post> --url https://…`, so that its results count |
 | Whether it is out | `publish check` |
+| A post that shouldn't go out after all | `publish drop <post>` |
 | Everything stopped | `publish pause --mode production`. `publish resume --mode production` starts it again |
