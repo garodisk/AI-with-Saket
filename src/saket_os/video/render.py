@@ -19,6 +19,7 @@ from saket_os.video.ffmpeg import (
     ERRORS,
     SOUND_RATE,
     TO_NORMAL_COLOURS,
+    in_any,
     look_at,
     run,
     whole_frame,
@@ -196,7 +197,7 @@ class Render:
         for number, (scale, times) in enumerate(self._closer().items()):
             wide, tall = round(frame.width * scale / 2) * 2, round(frame.height * scale / 2) * 2
             down = round((tall - frame.height) * self.settings.zoom.toward)
-            during = "+".join(f"between(n,{start},{end - 1})" for start, end in times)
+            during = in_any([(start, end - 1) for start, end in times])
             graph.append(f"[{last}]split[whole{number}][near{number}]")
             graph.append(
                 f"[near{number}]scale={wide}:{tall},"

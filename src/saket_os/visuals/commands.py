@@ -11,7 +11,7 @@ from saket_os.feedback import asked_for
 from saket_os.inbox.library import brought_here, mark_used, named
 from saket_os.options import add_mode
 from saket_os.research.answers import Audience, CarouselIdea, Language
-from saket_os.research.ledger import batch_material, chosen_batch, still_usable
+from saket_os.research.ledger import batch_material, chosen_batch, rests_on, usable_claims
 from saket_os.research.writing import Material
 from saket_os.safe_log import Event, PublicId, log, show_private
 from saket_os.settings import Job, RunMode, load_provider_settings
@@ -161,7 +161,8 @@ def _carousel_idea(workspace: Workspace, batch: str, number: int) -> CarouselIde
     if not 1 <= number <= len(found.ideas):
         raise OwnerError(f"There are {len(found.ideas)} carousel ideas. Choose one by its number")
     idea = found.ideas[number - 1]
-    if not still_usable(workspace, batch, idea.claim_ids, written(workspace.store, batch)):
+    usable = usable_claims(workspace, batch, written(workspace.store, batch))
+    if not rests_on(idea.claim_ids, usable):
         raise OwnerError(f"{UNUSABLE_IDEA}, or find new ones: `saket visuals ideas --again`")
     return idea
 

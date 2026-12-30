@@ -8,7 +8,7 @@ from saket_os.cli import main
 from saket_os.drafts import commands
 from saket_os.drafts.book import Kind, State, load_book, state_of
 from saket_os.drafts.commands import create
-from saket_os.drafts.from_edition import edition_ideas, usable_ideas, writer_for
+from saket_os.drafts.from_edition import chosen_idea, edition_ideas, usable_ideas, writer_for
 from saket_os.drafts.settings import load_draft_settings
 from saket_os.drafts.writing import SAMPLES, Piece, Pieces, Script, x_length
 from saket_os.errors import OwnerError
@@ -156,6 +156,19 @@ def test_an_idea_from_a_bookmark_never_reaches_a_draft_a_script_or_a_visual(
     other = usable_ideas(world.workspace(), MONDAY)[-1]
     assert main(["drafts", "script", str(ideas.index(other) + 1)]) == 0
     assert f'"{other.title}"' in str(world.model.asked[-1].evidence)
+
+
+def test_nothing_is_made_from_the_ideas_of_an_old_edition_with_bookmarks(world: World) -> None:
+    """They were written by a step that saw the bookmarks, also those that cite only open claims."""
+    path = f"editions/{MONDAY}/manifest.json"
+    old = json.loads(world.store.text(path))
+    assert old.pop("open_ideas") is True
+    world.store.files[path] = json.dumps(old).encode()
+    assert usable_ideas(world.workspace(), MONDAY)  # there was no bookmark
+    with_a_bookmark(world)
+    assert usable_ideas(world.workspace(), MONDAY) == []
+    with pytest.raises(OwnerError, match="Choose another one"):
+        chosen_idea(world.workspace(), MONDAY, 2)
 
 
 @pytest.mark.parametrize("text", ["", "It says something else now"])

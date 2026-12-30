@@ -17,7 +17,7 @@ from saket_os.evidence import as_material
 from saket_os.providers import Provider, Request
 from saket_os.speech import Word
 from saket_os.video.answers import Take, Takes
-from saket_os.video.ffmpeg import SOUND_RATE, run, whole_frame
+from saket_os.video.ffmpeg import SOUND_RATE, in_any, run, whole_frame
 from saket_os.video.plan import bare, protected_in
 from saket_os.video.project import Cut, CutReason, Media, Span, checked_path
 from saket_os.video.settings import CutRules, VideoSettings
@@ -246,7 +246,7 @@ def put_together(
 def _pictures_of(media: Media, strips: Sequence[Strip], settings: VideoSettings, to: Path) -> None:
     """Counts pictures from the start of the recording, so that a cut is always the same one."""
     frame = settings.frame
-    wanted = "+".join(f"between(n,{s.first_frame},{s.last_frame - 1})" for s in strips)
+    wanted = in_any([(strip.first_frame, strip.last_frame - 1) for strip in strips])
     count = sum(strip.last_frame - strip.first_frame for strip in strips)
     run(
         "putting the recordings together",

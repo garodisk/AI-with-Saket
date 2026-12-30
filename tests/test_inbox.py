@@ -198,7 +198,12 @@ def test_a_google_doc_is_known_by_its_words(world: World) -> None:
     assert handle(world) == {}
 
 
-def test_a_google_doc_that_does_not_open_holds_up_nothing(world: World) -> None:
+@pytest.mark.parametrize(
+    "refusal", [OwnerError("no"), ServiceError("Google Drive", "couldn't send a file", 403)]
+)
+def test_a_google_doc_that_does_not_open_holds_up_nothing(
+    world: World, refusal: OwnerError
+) -> None:
     class Docs(Desk):
         shut = 1000  # how often it still fails
 
@@ -213,7 +218,7 @@ def test_a_google_doc_that_does_not_open_holds_up_nothing(world: World) -> None:
         def fetch(self, item: Item, to: Path) -> None:
             if item.name.startswith("a") and self.shut:
                 self.shut -= 1
-                raise OwnerError("Google can't export this Doc")
+                raise refusal
             super().fetch(item, to)
 
     world.inbox = Docs(world, a_txt="I think Docs are fine", b_txt="I think this is worth saying")

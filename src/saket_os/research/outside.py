@@ -23,7 +23,12 @@ BOOKMARKS = re.compile(r"bookmark", re.IGNORECASE)
 IS_BOOKMARKED = re.compile(r"bookmarked|(?:my|your|from|in|the owner's) bookmarks?", re.IGNORECASE)
 ONLY_BOOKMARKS = re.compile(r"\W*(?:\w+\W+)?bookmarks?\W*", re.IGNORECASE)
 FENCED = re.compile(r"\A\s*(?:[^\n{\[]*\n)?\s*```\w*\n(.*?)\n\s*```\s*\Z", re.DOTALL)
-COUNTED = re.compile(r"\d[KM]? bookmarks|bookmarks\W+\d", re.IGNORECASE)  # how many a post has
+# How many a post has, next to its other numbers. A number alone can be in a heading.
+COUNTED = re.compile(
+    r"\d[KM]?\W{0,3}(?:likes|views|reposts|retweets|replies|quotes)\b"
+    r"|\b(?:likes|views|reposts|retweets|replies|quotes)\W{1,3}\d",
+    re.IGNORECASE,
+)
 LONGEST_HEADING = 80
 LONGEST_PART = 3000
 KEPT_DAYS = 14  # as far back as an edition may look. Then only the report's name is kept

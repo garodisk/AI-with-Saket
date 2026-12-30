@@ -16,6 +16,11 @@ class ServiceError(OwnerError):
         super().__init__(f"{service} {problem}" + (f" (HTTP {status})" if status else ""))
         self.status = status
 
+    @property
+    def for_good(self) -> bool:
+        """It refused this one thing. Not the sign-in, too many requests or an outage."""
+        return 400 <= (self.status or 0) < 500 and self.status not in (401, 429)
+
 
 class NotSentError(ServiceError):
     """The request certainly never left, so sending it again is safe."""

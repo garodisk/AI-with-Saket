@@ -24,20 +24,22 @@ from saket_os.research.answers import (
     CarouselIdeas,
     ClaimList,
     Discussions,
+    Event,
     FoundPages,
     FoundPosts,
     Ideas,
     Newsletter,
     Report,
+    Selection,
     Signal,
     Summary,
     Theme,
     Trends,
 )
 from saket_os.research.edition import run_edition
-from saket_os.research.ledger import batch_material, correct
+from saket_os.research.ledger import batch_material, correct, ledger_lines
 from saket_os.research.outside import Export, X, about_what, sources_in
-from saket_os.research.refresh import late_reports, ledger_lines, refresh
+from saket_os.research.refresh import late_reports, refresh
 from saket_os.research.settings import ResearchSettings, load_research_settings, load_sources
 from saket_os.research.to_drive import to_drive
 from saket_os.research.versions import (
@@ -159,6 +161,10 @@ OPEN, KEPT = "https://x.com/builder/status/71", "https://x.com/saver/status/72"
         f"Posts:\n{OPEN}\n\nBookmarks:\n1. {KEPT}",
         f"Posts\n=====\n{OPEN}\n\nBookmarks\n=========\n{KEPT}",
         f"# Report\n1. {OPEN} 20 likes, 9 bookmarks\n2. {KEPT} (bookmarked by you)",
+        f"Posts\n- {OPEN}\n20 likes, 9 bookmarks\n\n**Your bookmarks (12)**\n\n- {KEPT}",
+        f"1. Posts (5)\n- {OPEN}\n\n2. Bookmarks (5)\n- {KEPT}",
+        f"Posts\n- {OPEN}\n\nBookmarks - 2026-12-28\n- {KEPT}",
+        f"Posts\n- {OPEN}\n\nTop 10 bookmarks by likes\n- {KEPT}",
     ],
 )
 def test_bookmarks_are_found_in_other_shapes_too(shape: str) -> None:
@@ -216,6 +222,41 @@ def test_bookmarks_reach_the_private_report_and_never_anything_public() -> None:
     for request in world.model.asked:
         if request.output in (Ideas, CarouselIdeas, Newsletter):
             assert SAVED not in str(request.evidence)
+
+
+def test_nothing_from_a_bookmark_is_in_a_search_or_names_an_event() -> None:
+    """The paid searches send their words to X. A title goes with its claims into public texts."""
+    leak = "Made-up teams keep invoice prompts private"
+
+    def together(request: Request[Selection]) -> Selection:
+        by_title = {h["title"]: h["id"] for h in json.loads(request.evidence)["headlines"]}
+        saved = next(name for title, name in by_title.items() if SAVED in title)
+        an_open = next(name for title, name in by_title.items() if "PaperKite" in title)
+        why = {"why_it_matters": "Made-up reason"}
+        return Selection(
+            events=[
+                Event(title=leak, headline_ids=[saved], **why),
+                Event(title=leak, headline_ids=[saved, an_open], **why),
+            ]
+        )
+
+    def about(request: Request[FoundPosts]) -> FoundPosts:
+        asked.extend(json.loads(request.evidence)["events"])
+        return FoundPosts(posts=[])
+
+    asked: list[str] = []
+    world = World(reports=Folder({GROK: FROM_GROK}))
+    world.model.answers |= {Selection: together, FoundPosts: about}
+    _, manifest = run_edition(world.workspace(), paid_x(SETTINGS), SOURCES)
+    searches = [r for r in world.model.asked if r.x_search or r.web_search]
+    assert {r.output for r in searches} == {FoundPages, FoundPosts, Discussions}
+    for request in searches:
+        assert SAVED[:40] not in request.evidence
+        assert leak not in request.evidence
+    assert asked == ["1"]  # the event that is only in the bookmarks isn't looked for
+    batch = batch_material(world.store, manifest.edition)
+    assert batch.claims
+    assert leak not in {claim.event for claim in batch.claims.values()}
 
 
 def test_a_theme_that_rests_on_a_bookmark_is_not_told_to_the_next_newsletter() -> None:
@@ -444,8 +485,13 @@ def test_a_late_report_that_fails_is_told_once_and_an_empty_one_is_no_failure(
     world.model.answers[ClaimList] = ClaimList(claims=[])
     assert main(["research", "run", "--last-try"]) == 0
     assert len(world.mail.sent) == 1  # the edition's own
+    world.reports.files[GROK] = "# X research\n\nA quiet week."  # no post, so nothing to use
+    assert main(["research", "run", "--last-try"]) == 0
+    assert len(world.mail.sent) == 1
     world.model.answers[ClaimList] = ServiceError("The model", "is down", 500)
-    world.reports.files[GROK] = FROM_GROK
+    world.reports.files["instagram-research-2026-12-27.md"] = f"{MARKDOWN}\nMore."
+    assert main(["research", "run"]) == 1  # a real failure isn't hidden by the empty report
+    world.reports.files["x-research-2026-12-27.md"] = FROM_GROK
     for _ in range(2):
         assert main(["research", "run", "--last-try"]) == 1
     assert [subject for subject, _ in world.mail.sent][1:] == [

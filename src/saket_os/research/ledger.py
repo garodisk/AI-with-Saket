@@ -85,12 +85,15 @@ def presentation_of(store: Store, batch: str) -> list[str]:
     return presentation(found)
 
 
+def ledger_lines(text: str) -> list[LedgerLine]:
+    return [LedgerLine.model_validate_json(line) for line in text.splitlines() if line.strip()]
+
+
 def _read(store: Store, batch: str, wanted: Callable[[LedgerLine], bool]) -> Material:
     content = store.read(f"{home(batch)}/sources.jsonl")
     if content is None:
         raise OwnerError(f"{batch} has no sources.jsonl")
-    every = [LedgerLine.model_validate_json(line) for line in content.decode().splitlines()]
-    lines = [line for line in every if wanted(line)]
+    lines = [line for line in ledger_lines(content.decode()) if wanted(line)]
     claims = [
         Claim(
             id=claim.id,
@@ -158,22 +161,25 @@ def corrections_for(store: Store, batch: str) -> dict[str, Correction]:
     return newest
 
 
-def still_usable(
-    workspace: Workspace, batch: str, claims: Collection[str], written: datetime | None = None
-) -> bool:
-    """Whether an idea that rests on these claims may become something public.
+def usable_claims(workspace: Workspace, batch: str, written: datetime | None = None) -> set[str]:
+    """The claims that an idea may rest on, if something public is to be made from it.
 
     An idea's own words can hold what was private, or what a claim said before it was corrected.
     `written` is when the idea was, if not together with its edition.
     """
+    store = workspace.store
     manifest = load_manifest(workspace, batch) if written is None else None
+    if manifest and not manifest.open_ideas:
+        ledger = store.read(f"{home(batch)}/sources.jsonl") or b""
+        if any(line.access == Access.PRIVATE_EXPORT for line in ledger_lines(ledger.decode())):
+            return set()  # its ideas were written by a step that saw the bookmarks
     since = written or (manifest.started if manifest else None)
-    changed = {
-        name
-        for name, change in corrections_for(workspace.store, batch).items()
-        if since and change.at > since
-    }
-    return set(claims) <= set(batch_material(workspace.store, batch).claims) - changed
+    changed = {n for n, c in corrections_for(store, batch).items() if since and c.at > since}
+    return set(batch_material(store, batch).claims) - changed
+
+
+def rests_on(claims: Collection[str], usable: Collection[str]) -> bool:
+    return bool(claims) and set(claims) <= set(usable)
 
 
 def corrected(store: Store, batch: str, claims: list[Claim]) -> dict[str, Claim]:

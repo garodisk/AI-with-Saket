@@ -26,7 +26,7 @@ from saket_os.research.answers import (
 from saket_os.research.collect import Candidate, Gap
 from saket_os.research.edition import Run, Spent, XFound, files_used
 from saket_os.research.first_sources import FirstSources
-from saket_os.research.ledger import batch_material
+from saket_os.research.ledger import batch_material, ledger_lines
 from saket_os.research.outside import INSTAGRAM, X
 from saket_os.research.settings import ResearchSettings, SourceSettings, Use
 from saket_os.research.steps import Claims, Read, extract_claims
@@ -49,7 +49,6 @@ from saket_os.research.writing import (
     COVERED_HEADING,
     GAPS_HEADING,
     LIMITS_HEADING,
-    LedgerLine,
     Material,
     Writer,
     carousel_files,
@@ -212,7 +211,7 @@ class Refresh:
         # The end of the period is now: a paid search can only find what it can still see.
         found = self.run.on_x(self.base.since, self.workspace.now(), reported)
         if not found.sources:  # not saved, so it can be tried again
-            raise OwnerError(
+            raise NothingNewError(
                 "There is nothing new from X. No new report came, and the paid searches "
                 + ("found nothing" if self.run.settings.use.paid_x_api else "are switched off")
             )
@@ -234,8 +233,8 @@ class Refresh:
         run, store, base = self.run, self.workspace.store, self.base
         manifest, day = run.manifest, f"{self.workspace.now():%Y-%m-%d}"
         old = f"{FOLDER}/{base.edition}"
-        # Not only text: the owner may have put a picture there. The PDF is made again.
-        names = [n for n in store.names(old) if n not in OWN_FILES and not n.endswith(".pdf")]
+        # Not only text: the owner may have put a picture there. The edition's PDF is made again.
+        names = [n for n in store.names(old) if n not in OWN_FILES and n != base.pdf]
         files = {name: store.read(f"{old}/{name}") or b"" for name in names}
         report = files["research.md"].decode()
         known = {line.id for line in ledger_lines(files["sources.jsonl"].decode())}
@@ -355,13 +354,12 @@ def refresh(
             refused.append(error)
     if not parts:
         _nothing(run)
-        raise (
-            refused[0]
-            if refused
-            else NothingNewError(
-                f"Nothing new was found, so {base.edition} stays the one that counts"
-            )
+        # A real failure is told before "nothing new", which a scheduled run takes for a success.
+        failed = [error for error in refused if not isinstance(error, NothingNewError)]
+        nothing = NothingNewError(
+            f"Nothing new was found, so {base.edition} stays the one that counts"
         )
+        raise [*failed, *refused, nothing][0]
     work.write(parts)
     manifest.refreshed = [part.component for part in parts]
     run.make_pdf()
@@ -401,6 +399,7 @@ def _started(workspace: Workspace, base: Manifest, wanted: list[Component]) -> M
         started=workspace.now(),
         based_on=base.edition,
         refreshed=wanted,
+        open_ideas=True,
         x_files=list(base.x_files),
         instagram_files=list(base.instagram_files),
         gaps=list(base.gaps),
@@ -442,7 +441,3 @@ def _insert(text: str, part: str, before: Sequence[str]) -> str:
         if place := re.search(rf"^{re.escape(heading)}$", text, re.MULTILINE):
             return f"{text[: place.start()]}{part}\n\n{text[place.start() :]}"
     return f"{text.rstrip()}\n\n{part}\n"
-
-
-def ledger_lines(text: str) -> list[LedgerLine]:
-    return [LedgerLine.model_validate_json(line) for line in text.splitlines() if line.strip()]

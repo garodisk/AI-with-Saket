@@ -34,6 +34,14 @@ class About:
     hdr: bool
 
 
+def in_any(times: Sequence[tuple[int, int]]) -> str:
+    """Whether a frame is in one of these, by first and last. FFmpeg refuses over 100 in a row."""
+    if len(times) == 1:
+        return f"between(n,{times[0][0]},{times[0][1]})"
+    half = len(times) // 2
+    return f"({in_any(times[:half])}+{in_any(times[half:])})"
+
+
 def _ffmpeg(arguments: Sequence[str], folder: Path | None = None) -> subprocess.CompletedProcess:
     tool = imageio_ffmpeg.get_ffmpeg_exe()
     return subprocess.run(  # noqa: S603 - a list of arguments, with no shell

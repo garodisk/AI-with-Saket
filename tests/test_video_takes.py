@@ -237,6 +237,19 @@ def test_parts_in_another_order_keep_every_picture_and_their_sound(
 
 
 @pytest.mark.slow
+def test_a_recording_with_hundreds_of_pauses_is_joined(
+    small: VideoSettings, tmp_path: Path
+) -> None:
+    """FFmpeg refuses a condition with more than 100 parts in a row."""
+    file = tmp_path / "long.mp4"
+    run("x", ["-f", "lavfi", "-i", "testsrc=s=54x96:r=30:d=32", str(file)], tmp_path)
+    strips = [Strip(0, at, at + 2) for at in range(0, 900, 4)]
+    assert len(forward_runs(strips)) == 1
+    put_together([commands.media_from(file, "long")], strips, small, tmp_path / "film.mp4")
+    assert look_at(tmp_path / "film.mp4").seconds == pytest.approx(450 / 30, abs=0.1)
+
+
+@pytest.mark.slow
 def test_a_cut_off_file_is_refused_and_a_missing_length_is_worked_out(tmp_path: Path) -> None:
     whole = made_up_recording(tmp_path / "whole.mp4", seconds=4, size="270x480")
     run("x", ["-i", "whole.mp4", "-c", "copy", "-movflags", "+faststart", "fast.mp4"], tmp_path)

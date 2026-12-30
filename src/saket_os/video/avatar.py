@@ -193,7 +193,9 @@ class Orders:
         name = self.name_of(script)
         order = self.find(script)
         if order and order.state is OrderState.READY and not self.file(name).exists():
-            order = order.model_copy(update={"state": OrderState.ORDERED})  # only its copy is gone
+            # Only its copy is gone. What it used was counted when it was made.
+            update = {"state": OrderState.ORDERED, "credits_before": None}
+            order = order.model_copy(update=update)
         open_one = order and order.state in (OrderState.SENDING, OrderState.ORDERED)
         if order and open_one and order.unit != self.settings.unit:
             raise OwnerError(

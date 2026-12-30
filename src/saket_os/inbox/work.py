@@ -263,7 +263,12 @@ class Handler:
         with tempfile.TemporaryDirectory() as folder:
             suffix = ".txt" if item.exported else Path(item.name).suffix.lower()
             place = Path(folder) / f"item{suffix}"
-            self.inbox.fetch(item, place)
+            try:
+                self.inbox.fetch(item, place)
+            except ServiceError as error:
+                if error.for_good:  # this item's fault, so it must not hold up the others
+                    raise OwnerError(str(error)) from None
+                raise
             if item.kind is Kind.VOICE:
                 return self.speech.transcribe(place).text
             return note_text(place)

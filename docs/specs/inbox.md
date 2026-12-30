@@ -49,7 +49,7 @@ A Google Doc that can't be opened fails by itself, like any other item: the rest
 - **Once:** a file is known by Google's ID, or by its name, time and size, and then isn't fetched. One with content that is already in the inbox isn't kept twice.
 - **Quality:** photos come as they were taken, without their place. Videos come as Google's own copy, because the Picker offers no original. The item says so.
 - **Breaks:** each file is written down when it is finished, so the next import carries on. A video that Google is still preparing keeps the link open. An address that ran out is renewed, and a link that ended is explained.
-- **One bad file stops nothing.** A kind of file that isn't supported, such as a RAW photo (`.dng`) or a GIF, is named and never fetched. One that Google can't give, or that is damaged, is named too. If a file just didn't arrive, the link stays open and the next import tries it again.
+- **One bad file stops nothing.** A kind of file that isn't supported, such as a RAW photo (`.dng`) or a GIF, is named and never fetched. One that Google can't give is named too, and so is a damaged video. If a file just didn't arrive, the link stays open and the next import tries it again.
 
 `saket inbox add` puts a file from the computer or a chat in the same place. `saket inbox media` lists recordings and pictures, and what each was used in.
 

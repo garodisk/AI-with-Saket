@@ -7,7 +7,7 @@ from saket_os.errors import OwnerError
 from saket_os.evidence import SourceKind
 from saket_os.feedback.examples import liked_texts
 from saket_os.research.answers import Idea, Ideas
-from saket_os.research.ledger import batch_material, still_usable
+from saket_os.research.ledger import batch_material, rests_on, usable_claims
 from saket_os.research.versions import FOLDER as EDITIONS
 from saket_os.settings import Job
 from saket_os.store import load
@@ -49,7 +49,8 @@ def edition_ideas(workspace: Workspace, edition: str) -> Ideas:
 def usable_ideas(workspace: Workspace, edition: str) -> list[Idea]:
     """Those that a public piece may be made from."""
     ideas = edition_ideas(workspace, edition).ideas
-    return [idea for idea in ideas if still_usable(workspace, edition, idea.claim_ids)]
+    usable = usable_claims(workspace, edition)
+    return [idea for idea in ideas if rests_on(idea.claim_ids, usable)]
 
 
 def chosen_idea(workspace: Workspace, edition: str, number: int) -> Idea:
@@ -58,6 +59,6 @@ def chosen_idea(workspace: Workspace, edition: str, number: int) -> Idea:
     if not 1 <= number <= len(ideas):
         raise OwnerError(f"The edition has {len(ideas)} ideas. Choose one by its number")
     idea = ideas[number - 1]
-    if not still_usable(workspace, edition, idea.claim_ids):
+    if not rests_on(idea.claim_ids, usable_claims(workspace, edition)):
         raise OwnerError(UNUSABLE_IDEA)
     return idea

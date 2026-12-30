@@ -19,7 +19,6 @@ from saket_os.google.photos import (
     PickKind,
     Readiness,
 )
-from saket_os.http import TRY_AGAIN
 from saket_os.inbox.folder import file_checksum, kind_of
 from saket_os.inbox.library import MEDIA, register
 from saket_os.inbox.work import Handled, load_log
@@ -145,8 +144,7 @@ def _bring_one(
         except ServiceError as error:
             if error.status == 401:  # the sign-in, so every file would fail
                 raise
-            for_good = 400 <= (error.status or 0) < 500 and error.status not in TRY_AGAIN
-            (result.failed if for_good else result.missed).append(f"{item.name} ({error})")
+            (result.failed if error.for_good else result.missed).append(f"{item.name} ({error})")
             return
         same = load_log(workspace.store).items.get(inbox.fingerprint(file))
         if same:
