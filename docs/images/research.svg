@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" role="img" aria-labelledby="title about" font-family="'IBM Plex Sans','Segoe UI',Helvetica,Arial,sans-serif">
+<title id="title">How one weekly edition is made</title>
+<desc id="about">Eight steps: collect, search, choose, read, claim, check, write, deliver.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker><marker id="t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0F766E"/></marker></defs>
+<rect width="1600" height="800" rx="24" fill="#F3F6F9"/>
+<text x="60" y="74" font-size="40" font-weight="700" fill="#0F172A" text-anchor="start">How one weekly edition is made</text>
+<text x="60" y="112" font-size="24" font-weight="400" fill="#475569" text-anchor="start">Each step is saved, so a run that stops continues where it was.</text>
+<rect x="60" y="170" width="342" height="170" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<circle cx="96" cy="206" r="18" fill="#0F766E"/>
+<text x="96" y="214" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="124" y="215" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Collect</text>
+<text x="82" y="250" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">Read feeds, videos and</text>
+<text x="82" y="279" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">reports. Remove copies</text>
+<path d="M402 255 L430 255" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="436" y="170" width="342" height="170" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<circle cx="472" cy="206" r="18" fill="#E0912F"/>
+<text x="472" y="214" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="500" y="215" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Look further</text>
+<text x="458" y="250" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">Search the web for what</text>
+<text x="458" y="279" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">the feeds missed</text>
+<path d="M778 255 L806 255" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="812" y="170" width="342" height="170" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<circle cx="848" cy="206" r="18" fill="#E0912F"/>
+<text x="848" y="214" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="876" y="215" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Choose</text>
+<text x="834" y="250" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">Pick the week&#x27;s events,</text>
+<text x="834" y="279" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">with a reason for each</text>
+<path d="M1154 255 L1182 255" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="1188" y="170" width="342" height="170" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<circle cx="1224" cy="206" r="18" fill="#0F766E"/>
+<text x="1224" y="214" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="1252" y="215" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Read</text>
+<text x="1210" y="250" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">Open the articles, then</text>
+<text x="1210" y="279" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">the page they are about</text>
+<rect x="60" y="420" width="342" height="170" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<circle cx="96" cy="456" r="18" fill="#E0912F"/>
+<text x="96" y="464" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="124" y="465" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Claim</text>
+<text x="82" y="500" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">List facts, each with</text>
+<text x="82" y="529" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">words from its source</text>
+<path d="M402 505 L430 505" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="436" y="420" width="342" height="170" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<circle cx="472" cy="456" r="18" fill="#0F766E"/>
+<text x="472" y="464" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">6</text>
+<text x="500" y="465" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Check the quotes</text>
+<text x="458" y="500" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">Are those words really</text>
+<text x="458" y="529" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">there? If not, drop it</text>
+<path d="M778 505 L806 505" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="812" y="420" width="342" height="170" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<circle cx="848" cy="456" r="18" fill="#E0912F"/>
+<text x="848" y="464" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">7</text>
+<text x="876" y="465" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Write</text>
+<text x="834" y="500" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">Report, summary, ideas,</text>
+<text x="834" y="529" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">only from the claims</text>
+<path d="M1154 505 L1182 505" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="1188" y="420" width="342" height="170" rx="14" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<circle cx="1224" cy="456" r="18" fill="#0F766E"/>
+<text x="1224" y="464" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">8</text>
+<text x="1252" y="465" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Check and deliver</text>
+<text x="1210" y="500" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">Citations and figures hold?</text>
+<text x="1210" y="529" font-size="21" font-weight="400" fill="#33524E" text-anchor="start">Save, then one email</text>
+<path d="M1359 340 L1359 378 L231 378 L231 412" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="60" y="630" width="1480" height="86" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="800.0" y="681" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">What comes out: report, summary, trends, content and carousel ideas, reading list, sources.jsonl, a private PDF</text>
+<path d="M1359 590 L1359 622" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="60" y="747" width="26" height="26" rx="6" fill="#E6F7F4" stroke="#0F766E" stroke-width="2.5"/>
+<text x="98" y="768" font-size="21" font-weight="400" fill="#475569" text-anchor="start">plain code</text>
+<rect x="245.0" y="747" width="26" height="26" rx="6" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<text x="283.0" y="768" font-size="21" font-weight="400" fill="#475569" text-anchor="start">a model, checked by code</text>
+<rect x="591.0" y="747" width="26" height="26" rx="6" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="629.0" y="768" font-size="21" font-weight="400" fill="#475569" text-anchor="start">private files</text>
+</svg>

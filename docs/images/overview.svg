@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title about" font-family="'IBM Plex Sans','Segoe UI',Helvetica,Arial,sans-serif">
+<title id="title">From the week&#x27;s AI news to a post you approved</title>
+<desc id="about">Sources feed research, which makes checked evidence. Evidence becomes newsletters, posts, carousels and videos. The owner approves, then pieces go to the channels, and results return as ideas.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker><marker id="t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0F766E"/></marker></defs>
+<rect width="1600" height="900" rx="24" fill="#F3F6F9"/>
+<text x="60" y="74" font-size="40" font-weight="700" fill="#0F172A" text-anchor="start">From the week&#x27;s AI news to a post you approved</text>
+<text x="60" y="112" font-size="24" font-weight="400" fill="#475569" text-anchor="start">Everything flows from checked evidence, and nothing leaves without the owner&#x27;s yes.</text>
+<rect x="60" y="150" width="330" height="560" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="84" y="188" font-size="22" font-weight="700" fill="#0F766E" text-anchor="start">WHAT COMES IN</text>
+<rect x="84" y="206" width="282" height="106" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="106" y="250" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">The open web</text>
+<text x="106" y="284" font-size="20" font-weight="400" fill="#475569" text-anchor="start">feeds, articles, papers</text>
+<rect x="84" y="330" width="282" height="106" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="106" y="374" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">YouTube</text>
+<text x="106" y="408" font-size="20" font-weight="400" fill="#475569" text-anchor="start">followed channels</text>
+<rect x="84" y="454" width="282" height="106" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="106" y="498" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">X and Instagram</text>
+<text x="106" y="532" font-size="20" font-weight="400" fill="#475569" text-anchor="start">reports by Grok and Muse</text>
+<rect x="84" y="578" width="282" height="106" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="106" y="622" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Your phone</text>
+<text x="106" y="656" font-size="20" font-weight="400" fill="#475569" text-anchor="start">links, voice notes, clips</text>
+<rect x="460" y="250" width="300" height="170" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<text x="482" y="297" font-size="26" font-weight="700" fill="#0F172A" text-anchor="start">Research</text>
+<text x="482" y="332" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">Choose the stories,</text>
+<text x="482" y="361" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">quote the sources,</text>
+<text x="482" y="390" font-size="21" font-weight="400" fill="#6B4E23" text-anchor="start">check every quote</text>
+<rect x="460" y="500" width="300" height="170" rx="14" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="482" y="547" font-size="26" font-weight="700" fill="#0F172A" text-anchor="start">Checked evidence</text>
+<text x="482" y="582" font-size="21" font-weight="400" fill="#4B4384" text-anchor="start">Claims with links,</text>
+<text x="482" y="611" font-size="21" font-weight="400" fill="#4B4384" text-anchor="start">confidence and</text>
+<text x="482" y="640" font-size="21" font-weight="400" fill="#4B4384" text-anchor="start">caveats</text>
+<rect x="830" y="150" width="330" height="560" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="854" y="188" font-size="22" font-weight="700" fill="#0F766E" text-anchor="start">WHAT IT MAKES</text>
+<rect x="854" y="206" width="282" height="106" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<text x="876" y="250" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Newsletter</text>
+<text x="876" y="284" font-size="20" font-weight="400" fill="#6B4E23" text-anchor="start">Substack and LinkedIn</text>
+<rect x="854" y="330" width="282" height="106" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<text x="876" y="374" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Posts and scripts</text>
+<text x="876" y="408" font-size="20" font-weight="400" fill="#6B4E23" text-anchor="start">LinkedIn, X, video</text>
+<rect x="854" y="454" width="282" height="106" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<text x="876" y="498" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Carousels, charts</text>
+<text x="876" y="532" font-size="20" font-weight="400" fill="#6B4E23" text-anchor="start">a story, slide by slide</text>
+<rect x="854" y="578" width="282" height="106" rx="14" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<text x="876" y="622" font-size="25" font-weight="700" fill="#0F172A" text-anchor="start">Short videos</text>
+<text x="876" y="656" font-size="20" font-weight="400" fill="#6B4E23" text-anchor="start">Reels and Shorts</text>
+<rect x="1230" y="250" width="310" height="170" rx="14" fill="#0F172A" stroke="#0F172A" stroke-width="2.5"/>
+<text x="1252" y="313" font-size="30" font-weight="700" fill="#FFFFFF" text-anchor="start">You</text>
+<text x="1252" y="348" font-size="21" font-weight="400" fill="#B6C2D1" text-anchor="start">Read, change, approve</text>
+<text x="1252" y="377" font-size="21" font-weight="400" fill="#B6C2D1" text-anchor="start">this exact version</text>
+<rect x="1230" y="500" width="310" height="170" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="1252" y="561" font-size="26" font-weight="700" fill="#0F172A" text-anchor="start">Channels</text>
+<text x="1252" y="596" font-size="21" font-weight="400" fill="#475569" text-anchor="start">Instagram, YouTube, X,</text>
+<text x="1252" y="625" font-size="21" font-weight="400" fill="#475569" text-anchor="start">LinkedIn, Substack</text>
+<path d="M390 335 L452 335" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M610 420 L610 492" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M760 585 L822 585" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M1160 335 L1222 335" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M1385 420 L1385 492" fill="none" stroke="#0F766E" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#t)"/>
+<text x="1470" y="465" font-size="21" font-weight="600" fill="#0F766E" text-anchor="middle">only after a yes</text>
+<path d="M1385 670 L1385 770 L225 770 L225 718" fill="none" stroke="#0F766E" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#t)" stroke-dasharray="9 7"/>
+<text x="805" y="755" font-size="21" font-weight="600" fill="#0F766E" text-anchor="middle">Results after 24 hours and 7 days shape the next ideas</text>
+<rect x="60" y="831" width="26" height="26" rx="6" fill="#FFF3E0" stroke="#E0912F" stroke-width="2.5"/>
+<text x="98" y="852" font-size="21" font-weight="400" fill="#475569" text-anchor="start">a model writes, code checks</text>
+<rect x="440.5" y="831" width="26" height="26" rx="6" fill="#ECE9FB" stroke="#6D5BD0" stroke-width="2.5"/>
+<text x="478.5" y="852" font-size="21" font-weight="400" fill="#475569" text-anchor="start">saved evidence</text>
+<rect x="671.5" y="831" width="26" height="26" rx="6" fill="#0F172A" stroke="#0F172A" stroke-width="2.5"/>
+<text x="709.5" y="852" font-size="21" font-weight="400" fill="#475569" text-anchor="start">the owner decides</text>
+<rect x="937.0" y="831" width="26" height="26" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+<text x="975.0" y="852" font-size="21" font-weight="400" fill="#475569" text-anchor="start">the outside world</text>
+</svg>
