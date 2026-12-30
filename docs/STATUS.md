@@ -1,6 +1,6 @@
 # Status
 
-**Now:** everything built so far is on `main`, merged on 2026-12-29. Nothing is scheduled and nothing has been published. Research, writing and visuals work with the real services on a Mac. The cloud, publishing and avatars still need their first live test.
+**Now:** everything built until 2026-12-29 is on `main`. A hardening round after an audit is on `fix/release-hardening`, waiting for the owner to merge it into `dev`. It is offline-tested only. Nothing is scheduled and nothing has been published. Research, writing and visuals work with the real services on a Mac. The cloud, publishing and avatars still need their first live test.
 
 ## Next steps
 
@@ -13,7 +13,7 @@ In this order. Whoever takes over, person or agent, starts at the first one that
 5. **HeyGen through the plan** (backlog 33) is built. The owner chooses an avatar and approves the credits for one short test. Then the mixed kind of video, with the editing by Codex.
 6. **The cloud engine and the phone:** both are built (stages 5 to 7 in `plan.md`). The engine can be tried once the secrets are on GitHub.
 7. **Publishing:** Buffer for Instagram, LinkedIn and X, then YouTube directly (backlog 25). Every test post needs the owner's approval.
-8. **The first cloud test,** now that the merge is done: the secrets on GitHub, one run started by hand, then the weekly schedule and the cloud's research folder (backlog 31). The switches are the owner's. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
+8. **The first cloud test,** once the hardening is on `main`: first the [locks on GitHub](SETUP.md#turn-on-the-cloud), which don't exist yet, then the secrets, one run started by hand, then the weekly schedule and the cloud's research folder (backlog 31). The switches are the owner's. Gemini images (stage 9 in `plan.md`) wait for a key with billing.
 
 Update this list in the same commit as the work.
 
@@ -92,6 +92,7 @@ Numbers are from `plan.md`.
 | 6 | Offline: `test_video.py` and `test_avatar.py`. Words that change the meaning survive, originals stay the same, a request changes only what it names, and an avatar is never ordered without approval or twice. An independent review found nine problems, all fixed with tests. Open: one real English and one real Hinglish recording |
 | 7 | Offline: `test_publishing.py`. Nothing goes out without approval of that exact content, every kind of change ends the approval, and a lost answer, a restart or a second command doesn't post twice. An independent review found three problems, all fixed with tests. Open: one approved test post on each platform |
 | 8 | Offline: `test_analytics.py`. Posts are compared only at the same age in the same place, small groups and missing numbers are named, and nothing reaches the next ideas until it is accepted. An independent review found seven problems, all fixed with tests. Open: a report on real posts |
+| Hardening | An audit's findings, each reproduced before it was fixed. Offline: `test_refresh.py`, `test_publishing.py`, `test_newsletter.py`, `test_inbox.py`, `test_video_takes.py`, `test_photos.py`, `test_avatar.py`, `test_cloud.py`, `test_workflows.py`, `test_injection.py`. Joining takes in another order needs 0.57 GB for a minute of video at any length tried, where half a minute needed 2.4 GB before. Open: everything that needs GitHub's own settings, Google Photos, HeyGen or Buffer |
 | Since the merge | Two independent reviews of everything new found 14 important problems, on 2026-12-29: in what a public log may show, in facts that were corrected, in the owner's own edits and in the newsletter's sources. All are fixed, each with a test that fails on the old code or a check of the real thing. The reviews read code and ran nothing |
 | 1.1 to 1.11 | Done. `make check` on a Mac and in CI, `test_checks.py`, `test_hooks.py`, `test_editions.py`, `test_providers.py`, `test_credentials.py`, `test_settings.py`, and two reviews |
 | 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.11 | Offline: `test_research.py` |

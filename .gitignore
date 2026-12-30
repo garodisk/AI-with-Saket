@@ -2,6 +2,8 @@
 .private/
 Saket-OS-Intent.md
 Saket-OS-Handoff*
+*release-audit*
+*release-readiness*
 
 # Secrets
 .env
@@ -40,6 +42,7 @@ preferences.json
 *.webm
 *.heic
 *.m4a
+*.pdf
 *.mp3
 *.wav
 *.db

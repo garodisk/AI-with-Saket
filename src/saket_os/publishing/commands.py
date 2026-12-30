@@ -30,7 +30,7 @@ from saket_os.publishing.settings import (
     load_publishing_settings,
 )
 from saket_os.research.answers import Audience
-from saket_os.safe_log import Event, PublicId, log, log_error, show_private
+from saket_os.safe_log import Event, OwnersName, log, log_error, show_private
 from saket_os.settings import RunMode
 from saket_os.store import save
 from saket_os.video.deliver import note_approvals
@@ -110,7 +110,7 @@ def moment(text: str) -> datetime:
 def _log(post: Post, holds: bool = True) -> None:
     log(
         Event.PUBLISH,
-        post=PublicId(post.id),
+        post=OwnersName(post.id),
         state=post.state,
         approved=post.approved and holds,
         send=post.public.send,

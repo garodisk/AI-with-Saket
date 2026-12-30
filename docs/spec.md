@@ -83,7 +83,7 @@ Only https pages at public addresses are read. The address is checked and then c
 
 ## Logs
 
-- A log line is a named event with numbers, dates, true or false values and fixed names. Free text is refused, so source text can't leak by accident.
+- A log line is a named event with numbers, dates, true or false values and fixed names. Free text is refused, so source text can't leak by accident. On GitHub a name the owner may have chosen, such as a video project's, shows as `hidden`, and the email has it.
 - An unexpected error prints its type and where it happened, never its message. An error written for the owner prints its message, which never holds a credential, source text or model output.
 
 ## Commands in the cloud
