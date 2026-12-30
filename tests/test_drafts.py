@@ -162,11 +162,19 @@ def test_nothing_is_made_from_the_ideas_of_an_old_edition_with_bookmarks(world: 
     """They were written by a step that saw the bookmarks, also those that cite only open claims."""
     path = f"editions/{MONDAY}/manifest.json"
     old = json.loads(world.store.text(path))
-    assert old.pop("open_ideas") is True
+    assert old.pop("kept_apart") is True
     world.store.files[path] = json.dumps(old).encode()
-    assert usable_ideas(world.workspace(), MONDAY)  # there was no bookmark
-    with_a_bookmark(world)
+    assert usable_ideas(world.workspace(), MONDAY)  # it used no report about X
+    world.store.files[path] = json.dumps(old | {"x_files": ["x-research.md"]}).encode()
     assert usable_ideas(world.workspace(), MONDAY) == []
+    ledger = f"editions/{MONDAY}/sources.jsonl"
+    lines = [json.loads(line) for line in world.store.text(ledger).splitlines()]
+    for claim in (claim for line in lines for claim in line["claims"]):
+        claim["event"] = SAVED
+    world.store.files[ledger] = "".join(f"{json.dumps(line)}\n" for line in lines).encode()
+    material = batch_material(world.store, MONDAY)
+    titles = {source.title for source in material.sources.values()}
+    assert {claim.event for claim in material.claims.values()} <= titles
     with pytest.raises(OwnerError, match="Choose another one"):
         chosen_idea(world.workspace(), MONDAY, 2)
 

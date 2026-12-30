@@ -378,9 +378,15 @@ class Run:
         everything = [*posts_found, *headlines.items]
         writer = self.workspace.provider(Job.WRITE)
         known = about(items, feeds, videos)
-        chosen = self.step("events", Selection, lambda: select(writer, items, known, self.settings))
         private = {source.id for source in x.sources if not source.is_open}
-        chosen = with_open_titles(chosen, {item.id: item for item in everything}, private)
+        headlines_by_id = {item.id: item for item in everything}
+
+        def choose() -> Selection:
+            """What is saved has open titles only, because a later refresh reads it again."""
+            events = select(writer, items, known, self.settings)
+            return with_open_titles(events, headlines_by_id, private)
+
+        chosen = self.step("events", Selection, choose)
         read = self.step("sources", Read, lambda: self.read(chosen, everything, x.sources, videos))
         first = self.step("first-sources", FirstSources, lambda: self.first(chosen, read))
         posts = self.step("posts", Posts, lambda: self.posts(chosen, private, since, until))
@@ -827,7 +833,7 @@ def run_edition(
             since=since,
             until=until,
             started=now,
-            open_ideas=True,
+            kept_apart=True,
         )
     manifest.runs += 1
     if manifest.stage is Stage.NO_EVIDENCE:

@@ -91,7 +91,8 @@ class Manifest(Record):
     refreshed: list[Component] = Field(default_factory=list)
     rewritten: list[str] = Field(default_factory=list)  # the rest was copied as it was
     edits_left_behind: list[str] = Field(default_factory=list)  # the owner's, in `based_on`
-    open_ideas: bool = False  # written without the owner's bookmarks, as since 2026-12-30
+    # Its ideas and event titles have no words from the owner's bookmarks, as since 2026-12-30.
+    kept_apart: bool = False
     # Only in editions from before 2026-12-29, when posts could still join a finished one.
     x_added: bool = False
     x_tries: int = 0

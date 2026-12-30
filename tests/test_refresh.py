@@ -257,6 +257,41 @@ def test_nothing_from_a_bookmark_is_in_a_search_or_names_an_event() -> None:
     batch = batch_material(world.store, manifest.edition)
     assert batch.claims
     assert leak not in {claim.event for claim in batch.claims.values()}
+    # The saved list of events is read again when their first sources are looked for.
+    saved = json.loads(world.store.text(f"editions/{WEEK}/state/main-events.json"))
+    assert [event["title"] == leak for event in saved["events"]] == [True, False]
+
+
+def test_an_old_edition_that_saw_bookmarks_gives_a_revision_without_their_words() -> None:
+    """Its saved titles are as the model wrote them, and only the new edition is changed."""
+    leak = "Made-up teams keep invoice prompts private"
+    world = edition()
+    lines = ledger_lines(world.store.text(f"editions/{WEEK}/sources.jsonl"))
+    for line in lines:
+        for claim in line.claims:
+            claim.event = leak
+    kept = [line for line in lines if line.kind != "origin"]
+    ledger = "".join(f"{line.model_dump_json()}\n" for line in kept).encode()
+    world.store.files[f"editions/{WEEK}/sources.jsonl"] = ledger
+    old = json.loads(world.store.text(f"editions/{WEEK}/manifest.json"))
+    old |= {"kept_apart": False, "x_files": ["x-research-2026-12-27.md"]}
+    world.store.files[f"editions/{WEEK}/manifest.json"] = json.dumps(old).encode()
+    events = f"editions/{WEEK}/state/main-events.json"
+    saved = json.loads(world.store.text(events))
+    for event in saved["events"]:
+        event["title"] = leak
+    world.store.files[events] = json.dumps(saved).encode()
+    world.pass_time(days=1)
+    first = again(world, Component.NEWS)
+    world.web = Linked()
+    world.model.asked.clear()
+    second = again(world, Component.FIRST_SOURCES)  # the stories are still the old edition's
+    for manifest in (first, second):
+        assert leak not in text(world, manifest, "sources.jsonl")
+    for request in world.model.asked:
+        if request.output in (Ideas, CarouselIdeas, Newsletter):
+            assert leak not in request.evidence
+    assert world.store.files[f"editions/{WEEK}/sources.jsonl"] == ledger
 
 
 def test_a_theme_that_rests_on_a_bookmark_is_not_told_to_the_next_newsletter() -> None:

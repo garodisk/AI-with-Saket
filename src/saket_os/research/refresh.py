@@ -26,7 +26,12 @@ from saket_os.research.answers import (
 from saket_os.research.collect import Candidate, Gap
 from saket_os.research.edition import Run, Spent, XFound, files_used
 from saket_os.research.first_sources import FirstSources
-from saket_os.research.ledger import batch_material, ledger_lines
+from saket_os.research.ledger import (
+    batch_material,
+    ledger_lines,
+    mixes_in_bookmarks,
+    with_own_titles,
+)
 from saket_os.research.outside import INSTAGRAM, X
 from saket_os.research.settings import ResearchSettings, SourceSettings, Use
 from saket_os.research.steps import Claims, Read, extract_claims
@@ -178,8 +183,9 @@ class Refresh:
         first = run.step("first-sources", FirstSources, lambda: run.first(chosen, read))
         writer = self.workspace.provider(Job.WRITE)
         claims, sources = {}, {}
+        mixed = mixes_in_bookmarks(self.workspace.store, whole.edition)  # it named the stories
         for number, pages in first.pages.items():
-            title = chosen.events[number].title
+            title = pages[0].title if mixed else chosen.events[number].title
             some = run.step(
                 f"claims-{number + 1}",
                 Claims,
@@ -239,6 +245,9 @@ class Refresh:
         report = files["research.md"].decode()
         known = {line.id for line in ledger_lines(files["sources.jsonl"].decode())}
         ledger = files["sources.jsonl"].decode()
+        if mixes_in_bookmarks(store, base.edition):  # the new edition says that it keeps them apart
+            lines = with_own_titles(ledger_lines(ledger))
+            ledger = "".join(f"{line.model_dump_json()}\n" for line in lines)
         gaps = [gap for gap in base.gaps if not _settled(gap, parts)]
         news, provider = self.known, self.workspace.provider(Job.WRITE)
         checked: dict[str, str] = {}
@@ -399,7 +408,7 @@ def _started(workspace: Workspace, base: Manifest, wanted: list[Component]) -> M
         started=workspace.now(),
         based_on=base.edition,
         refreshed=wanted,
-        open_ideas=True,
+        kept_apart=True,
         x_files=list(base.x_files),
         instagram_files=list(base.instagram_files),
         gaps=list(base.gaps),

@@ -3,7 +3,7 @@
 A batch is a research edition or one item from the inbox. Both keep their evidence the same way.
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -23,8 +23,10 @@ from saket_os.evidence import (
 from saket_os.research.versions import (
     EDITION_NAME,
     FOLDER,
+    Manifest,
     latest_delivered,
     load_manifest,
+    manifest_path,
 )
 from saket_os.research.writing import LedgerLine, Material, presentation
 from saket_os.store import Store, load, save
@@ -89,11 +91,35 @@ def ledger_lines(text: str) -> list[LedgerLine]:
     return [LedgerLine.model_validate_json(line) for line in text.splitlines() if line.strip()]
 
 
+def mixes_in_bookmarks(store: Store, batch: str) -> bool:
+    """An edition whose ideas and event titles may have words from the owner's bookmarks.
+
+    Bookmarks came only in reports about X, and a title can have their words without citing them.
+    """
+    if not EDITION_NAME.fullmatch(batch):
+        return False
+    manifest = load(store, manifest_path(batch), Manifest)
+    return manifest is not None and bool(manifest.x_files) and not manifest.kept_apart
+
+
+def with_own_titles(lines: Sequence[LedgerLine]) -> list[LedgerLine]:
+    """Each claim is about what its own source is called, not what a model called the event."""
+    return [
+        line.model_copy(
+            update={"claims": [c.model_copy(update={"event": line.title}) for c in line.claims]}
+        )
+        for line in lines
+    ]
+
+
 def _read(store: Store, batch: str, wanted: Callable[[LedgerLine], bool]) -> Material:
     content = store.read(f"{home(batch)}/sources.jsonl")
     if content is None:
         raise OwnerError(f"{batch} has no sources.jsonl")
-    lines = [line for line in ledger_lines(content.decode()) if wanted(line)]
+    every = ledger_lines(content.decode())
+    if mixes_in_bookmarks(store, batch):
+        every = with_own_titles(every)
+    lines = [line for line in every if wanted(line)]
     claims = [
         Claim(
             id=claim.id,
@@ -169,10 +195,8 @@ def usable_claims(workspace: Workspace, batch: str, written: datetime | None = N
     """
     store = workspace.store
     manifest = load_manifest(workspace, batch) if written is None else None
-    if manifest and not manifest.open_ideas:
-        ledger = store.read(f"{home(batch)}/sources.jsonl") or b""
-        if any(line.access == Access.PRIVATE_EXPORT for line in ledger_lines(ledger.decode())):
-            return set()  # its ideas were written by a step that saw the bookmarks
+    if written is None and mixes_in_bookmarks(store, batch):
+        return set()  # its ideas were written by a step that saw the bookmarks
     since = written or (manifest.started if manifest else None)
     changed = {n for n, c in corrections_for(store, batch).items() if since and c.at > since}
     return set(batch_material(store, batch).claims) - changed
